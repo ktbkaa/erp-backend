@@ -24,8 +24,8 @@ function db() {
   return require('../../db');
 }
 
-function isAuthRequired() {
-  return require('./authJwt').isAuthRequired();
+function isAuthRequired(req) {
+  return require('./authJwt').isAuthRequired(req);
 }
 
 function moduleList(user) {
@@ -143,7 +143,7 @@ function sendDenied(req, res, next, message, extra, { auditable = true } = {}) {
 }
 
 async function anonymousGate(req, res, next) {
-  if (await isAuthRequired()) {
+  if (await isAuthRequired(req)) {
     res.status(401).json({ hata: 'Kimlik doğrulama gerekli (Bearer JWT).' });
     return false;
   }

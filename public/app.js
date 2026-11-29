@@ -12173,6 +12173,7 @@ async function api(path, options = {}) {
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (_) { /* ignore */ }
   if (res.ok) notifyErpDataChanged(path, options?.method);
+  if (res.status === 401 && !String(path).startsWith('/auth/')) handleAuthRequired();
   if (!res.ok) {
     const msg = (data && (data.hata || data.detay)) || text || res.statusText;
     const err = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
@@ -14132,6 +14133,22 @@ function setLoginError(msg) {
   }
   el.hidden = false;
   el.textContent = msg;
+}
+
+/**
+ * Sunucu kimlik istiyorsa (401) token'sız "yerel oturum" ile boş ekranlar göstermek yerine
+ * giriş ekranına dön. Aynı anda gelen çok sayıda 401 için bir kez çalışır.
+ */
+let _authRequiredShown = false;
+function handleAuthRequired() {
+  if (_authRequiredShown || document.body.classList.contains('is-login')) return;
+  _authRequiredShown = true;
+  localStorage.removeItem('ktb_access_token');
+  localStorage.removeItem('ktb_cihaz_oturum');
+  if (state.session?._soft) state.session = null;
+  showLoginView();
+  setLoginError('Sunucu oturum açmanızı istiyor. Kullanıcı adı ve parolanızla giriş yapın.');
+  setTimeout(() => { _authRequiredShown = false; }, 3000);
 }
 
 function showLoginView() {

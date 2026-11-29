@@ -167,7 +167,8 @@ describe('ops altyapısı', () => {
     ].join('\n');
     const f = parseLeafFailures(tap);
     assert.deepEqual(f.map((x) => x.name), ['UI: bom-level hideSave + x', 'yeni']);
-    assert.ok(isKnown({ ...f[0], location: 'tests/sim_partial_fix.test.js' }));
-    assert.equal(isKnown({ ...f[1], location: 'tests/yeni.test.js' }), undefined);
+    const list = [{ match: 'UI: bom-level hideSave', file: 'tests/sim_partial_fix.test.js' }];
+    assert.ok(isKnown({ ...f[0], location: 'tests/sim_partial_fix.test.js' }, list));
+    assert.equal(isKnown({ ...f[1], location: 'tests/yeni.test.js' }, list), undefined);
   });
 });

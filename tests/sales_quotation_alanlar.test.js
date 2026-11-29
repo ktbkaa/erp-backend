@@ -27,7 +27,13 @@ describe('satış teklifi alan kalıcılığı', () => {
     app.use(authRequired);
     app.use('/sales_quotations', require('../routes/sales_quotations'));
 
-    const f = await pool.query('SELECT id FROM companies ORDER BY id LIMIT 1');
+    const f = await pool.query(
+      `SELECT c.id FROM companies c
+        WHERE EXISTS (SELECT 1 FROM partners p WHERE p.company_id = c.id AND p.partner_type IN ('Musteri','HerIkisi'))
+          AND EXISTS (SELECT 1 FROM items i WHERE i.company_id = c.id OR i.company_id IS NULL)
+        ORDER BY c.id LIMIT 1`
+    );
+    assert.ok(f.rows[0], 'test için cari ve stok tanımlı bir firma gerekli');
     companyId = f.rows[0].id;
     const p = await pool.query(
       `SELECT id FROM partners WHERE company_id = $1 AND partner_type IN ('Musteri','HerIkisi') ORDER BY id LIMIT 1`,
