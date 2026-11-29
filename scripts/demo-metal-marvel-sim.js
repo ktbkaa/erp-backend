@@ -7,6 +7,11 @@
  *
  *   node scripts/demo-metal-marvel-sim.js
  *   npm run demo:marvel
+ *
+ * Önkoşul: aynı .env ile sunucu ayakta (npm start). SEED_DEMO_DATA gerekmez.
+ * owner (parola DEMO_PASS / yerel Demo123!) yoksa oluşturulur; API çağrıları owner JWT’si ile.
+ * MARVEL firması tüm aktif kullanıcılara yetkilendirilir (MARVEL_YETKI_TUM_KULLANICILAR=0 → owner/admin/tester).
+ * Adım hatası varsa çıkış kodu 1.
  */
 require('dotenv').config();
 const fs = require('fs');
@@ -25,7 +30,8 @@ const {
   seedLicense,
   seedCalibration,
   ensurePoApprovalRule,
-  upsertErpUser,
+  ensureOwnerUser,
+  grantMarvelToUsers,
 } = require('./lib/marvel-org');
 const { seedMasterData } = require('./lib/marvel-master');
 const { runWeek1, runWeek2, runWeek3 } = require('./lib/marvel-process');
@@ -35,6 +41,7 @@ const OUT_DIR = path.join(__dirname, '..', 'docs', 'metal-marvel', 'evidence');
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   log('=== Metal Marvel simülasyonu ===');
+  await ensureOwnerUser();
   await ensureOwnerLogin();
 
   await purgeMarvelIfExists();
@@ -72,21 +79,7 @@ async function main() {
     log(`Firma ${firma.company_code}#${firma.id} · ${plant.plant_code}`);
   });
 
-  await db.query(
-    `INSERT INTO user_company_permissions (user_id, company_id)
-     SELECT u.id, $1 FROM users u
-     WHERE LOWER(COALESCE(u.user_code,'')) IN ('owner','admin','tester')
-     ON CONFLICT DO NOTHING`,
-    [firma.id],
-  );
-  await upsertErpUser(db, {
-    userCode: 'owner',
-    first: 'Kagan',
-    last: 'Admin',
-    title: 'Sistem',
-    role: 'ADMIN',
-    companyId: firma.id,
-  }).catch(() => null);
+  await grantMarvelToUsers(db, firma.id);
 
   // seedHrOrg HTTP API + SQL karışık; transaction kullanma (user_id görünürlüğü)
   try {
@@ -218,7 +211,7 @@ async function main() {
   log(`Hatalar: ${summary.errors.length}`);
   log(`İK: ${JSON.stringify(summary.hr.counts)}`);
   await db.end().catch(() => null);
-  process.exit(0);
+  process.exit(summary.errors.length ? 1 : 0);
 }
 
 main().catch(async (e) => {

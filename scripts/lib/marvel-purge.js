@@ -19,7 +19,7 @@ async function purgeMarvelIfExists() {
   log(`MARVEL (id=${firma.id}) mevcut — transactional veri temizleniyor...`);
   // Alt process'te purge — ana pool'u kapatma
   const root = path.join(__dirname, '../..');
-  const proc = spawnSync('node', ['scripts/purge-firma-veri.js', FIRMA_KODU], {
+  const proc = spawnSync(process.execPath, ['scripts/purge-firma-veri.js', FIRMA_KODU], {
     cwd: root,
     stdio: 'inherit',
     encoding: 'utf8',

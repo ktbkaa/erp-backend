@@ -88,16 +88,37 @@ async function apiAsUser(userCode, method, urlPath, body, firmaId) {
   return api(method, urlPath, body, firmaId, userCode);
 }
 
+/**
+ * owner ile JWT alır ve oturumu doğrular. Sunucu kapalıysa veya kimlik reddediliyorsa
+ * simülasyon her adımda 401 toplamak yerine burada açık mesajla durur.
+ */
 async function ensureOwnerLogin() {
+  let loginHata = null;
   try {
     const r = await fetch(`${BASE_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: 'owner', password: demoPassword() }),
     });
-    const j = await r.json();
+    const j = await r.json().catch(() => ({}));
     if (j.access_token) global.__MARVEL_TOKEN = j.access_token;
-  } catch { /* soft */ }
+    else loginHata = `${r.status}: ${j.hata || 'token yok'}`;
+  } catch (err) {
+    throw new Error(
+      `Sunucuya bağlanılamadı (${BASE_URL}): ${err.cause?.code || err.message}. `
+      + 'Önce aynı .env ile "npm start" çalıştırın (PORT / ERP_BASE uyumlu olmalı).',
+    );
+  }
+  const headers = { 'X-Kullanici-Kodu': 'owner' };
+  if (global.__MARVEL_TOKEN) headers.Authorization = `Bearer ${global.__MARVEL_TOKEN}`;
+  const me = await fetch(`${BASE_URL}/auth/me`, { headers });
+  if (!me.ok) {
+    throw new Error(
+      `owner oturumu açılamadı (${loginHata || `/auth/me ${me.status}`}). `
+      + 'Sunucu ile script aynı veritabanını (.env) kullanmalı; DEMO_PASS tanımlıysa her ikisinde aynı olmalı.',
+    );
+  }
+  log(`owner oturumu: ${global.__MARVEL_TOKEN ? 'JWT' : 'soft (X-Kullanici-Kodu)'}`);
 }
 
 function evidencePath() {

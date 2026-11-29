@@ -148,13 +148,56 @@ async function upsertErpUser(_client, { userCode, first, last, title, role, comp
       [u.id, first, last, title, hash],
     );
   }
-  await db.query(
-    `INSERT INTO user_company_permissions (user_id, company_id)
-     SELECT $1,$2 WHERE NOT EXISTS (
-       SELECT 1 FROM user_company_permissions WHERE user_id=$1 AND company_id=$2)`,
-    [u.id, companyId],
-  );
+  if (companyId) {
+    await db.query(
+      `INSERT INTO user_company_permissions (user_id, company_id)
+       SELECT $1,$2 WHERE NOT EXISTS (
+         SELECT 1 FROM user_company_permissions WHERE user_id=$1 AND company_id=$2)`,
+      [u.id, companyId],
+    );
+  }
   return u;
+}
+
+/**
+ * Simülasyonun API çağrıları owner JWT’si ile yapılır (AUTH_ZORUNLU=Evet varsayılanı):
+ * owner giriş denemesinden ÖNCE var, aktif, demo parolalı ve yönetici olmalı
+ * (lisans gibi yönetici uçları + tüm firmalar).
+ */
+async function ensureOwnerUser() {
+  const db = require('../../db');
+  const u = await upsertErpUser(db, {
+    userCode: 'owner', first: 'Kagan', last: 'Admin', title: 'Sistem', role: 'ADMIN',
+  });
+  const r = await db.query(`SELECT group_code, role FROM users WHERE id=$1`, [u.id]);
+  const row = r.rows[0] || {};
+  const admin = String(row.group_code || '').toUpperCase() === 'ADMIN'
+    || ['admin', 'yonetici', 'administrator'].includes(String(row.role || '').trim().toLowerCase());
+  if (!admin) {
+    await db.query(`UPDATE users SET role='ADMIN' WHERE id=$1`, [u.id]);
+    log('owner kullanıcısı yönetici rolüne alındı (role=ADMIN).');
+  }
+  return u;
+}
+
+/**
+ * MARVEL firmasını profil seçicide görünür kılar. Firma izolasyonunda yönetici olmayan
+ * kullanıcı yalnız user_company_permissions’taki firmaları görür; demo script’i bilinçli
+ * seed olduğundan varsayılan olarak tüm aktif kullanıcılara yetki yazar.
+ * MARVEL_YETKI_TUM_KULLANICILAR=0 → yalnız owner / admin / tester.
+ */
+async function grantMarvelToUsers(db, firmaId) {
+  const herkes = String(process.env.MARVEL_YETKI_TUM_KULLANICILAR || '').trim() !== '0';
+  const r = await db.query(
+    `INSERT INTO user_company_permissions (user_id, company_id)
+     SELECT u.id, $1 FROM users u
+     WHERE COALESCE(u.is_active, TRUE) = TRUE
+       AND ($2::boolean OR LOWER(COALESCE(u.user_code,'')) IN ('owner','admin','tester'))
+     ON CONFLICT DO NOTHING`,
+    [firmaId, herkes],
+  );
+  log(`MARVEL firma yetkisi: ${herkes ? 'tüm aktif kullanıcılar' : 'owner/admin/tester'} (+${r.rowCount || 0})`);
+  return r.rowCount || 0;
 }
 
 async function seedHrOrg(client, firmaId, apiCtx) {
@@ -424,4 +467,6 @@ module.exports = {
   seedCalibration,
   ensurePoApprovalRule,
   upsertErpUser,
+  ensureOwnerUser,
+  grantMarvelToUsers,
 };
