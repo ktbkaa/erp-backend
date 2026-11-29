@@ -110,8 +110,12 @@ node scripts/marvel-stok-10000.js
 | `npm run qa:db` | DB bütünlük denetimi |
 | `npm run qa:all` | QA paketi (seed + inventory + smoke + …) |
 | `npm run test:ebelge` | e-Belge: UBL-TR XSD/kural doğrulama, adaptör sözleşmesi, PDF, DB akışı (`docs/go-live/GIB_STRATEGY.md`) |
+| `node scripts/qa/firma-sizinti-denetimi.js` | Tüm liste uçlarını seçili firma ile çağırır; başka firmanın kaydı dönerse raporlar (sunucu ayakta) |
+| `node scripts/qa/ui-tam-tarama.mjs` | Tüm ekran + düğme taraması; rapor `docs/qa/ui-tarama/rapor.md` |
 
-`npm test` şu an tamamı yeşil (311/311). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
+Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süreci, tarama sonuçları, canlıya geçiş kontrol listesi).
+
+`npm test` şu an tamamı yeşil (322/322). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
 
 ## Alan kuralları (kritik)
 
@@ -119,9 +123,12 @@ node scripts/marvel-stok-10000.js
 2. **Sistem `item_warehouses` satırını asla otomatik oluşturmaz.** Bağı kullanıcı (stok kartı Depolar sekmesi), seed veya bilinçli demo script’i kurar.
 3. Negatif stok varsayılan engelli; bakiye yalnız hareket belgelerinden değişir.
 4. Belge numaraları numaratörden; firma kapsamı kayıtlarda `company_id` ile damgalanır.
-5. Parti: çıkışta lot kaynağı (FIFO / manuel); lotsuz çıkış kuralları `partiService` / üretim girişinde uygulanır.
+5. Parti: çıkışta lot kaynağı (FIFO / manuel). Parti seçilmeyen transfer, statü değişimi, irsaliye sevki, sayım farkı ve fason sevkte lot takipli stok `allocateConsumptionLots` ile FIFO dağıtılır; lot'lu bakiye varken **lotsuz** hareket yazılmaz (BUG-008).
 6. **Firma izolasyonu:** `companyContext` X-Firma-Id / `?company_id` / gövde `company_id` için `user_company_permissions` yetkisini zorunlu kılar (403 `FIRMA_YETKI_YOK`; yönetici hariç). `/:id` ve alt aksiyon uçları `src/middleware/firmaKayitKapsami.js` SPEC kaydıyla korunur (404 `FIRMA_KAPSAM`) — yeni firma kapsamlı router eklerken SPEC’e de ekleyin.
-7. **Demo seed:** Demo firmalar / örnek veri / demo yetkileri yalnız `SEED_DEMO_DATA=1` iken yazılır (açılış heal’i + 082/083 migration’ları). Canlıda bayrak tanımlanmaz.
+7. **Liste uçları da firma kapsamlıdır:** yeni liste ucu `companyIdFromReq(req)` ile süzülmeli; `firma-sizinti-denetimi.js` temiz kalmalı. SQL'de `A OR TRUE AND company_id=$1` gibi öncelik hatalarına dikkat.
+8. **Hata yanıtı:** route `catch` bloklarında `sendRouteError(res, err)` (veri hatası → 400/409, stok iş kodları → 400, 500 loglanır); ham `res.status(500).json({hata: err.message})` yazmayın. Boş `""` tarih / `*_id` alanları ara katmanda `null` olur (`src/middleware/bosAlanNull.js`).
+9. **e-Belge:** irsaliyeden fatura için e-İrsaliye gönderilmiş olmalı **veya** matbu seri+sıra girilmiş olmalı (mükellef olmayan alıcı). Firma gönderici ayarı: **e-Belge Ayarları** ekranı; alıcı etiketleri: **e-Belge Mükellefleri**. `GIB_CANLI=Hayir` iken gönderim sandbox.
+10. **Demo seed:** Demo firmalar / örnek veri / demo yetkileri yalnız `SEED_DEMO_DATA=1` iken yazılır (açılış heal’i + 082/083 migration’ları). Canlıda bayrak tanımlanmaz.
 
 ## Yetkilendirme (backend)
 
@@ -143,6 +150,8 @@ node scripts/marvel-stok-10000.js
 ## Açık bilinen konular
 
 - Yarı mamullerin WIP deposundan düşmesi (tüketim deposu kuralı) — takip edilmeli.
+- İrsaliyeden / mal kabulden fatura oluştururken fatura tarihi seçilemiyor (bugün).
+- `npm test` geliştirme veritabanına test kayıtları yazar (TST* firmaları, firmasız faturalar); temiz sonuç için `npm run test:isolated`.
 - `HOST=0.0.0.0` + IPv6 `localhost` bağlantı reddi (yukarıda).
 - Eski özellik dalları remote’ta duruyor; **silinmedi** (aşağıda liste). Yeni iş `main` üzerinden.
 
