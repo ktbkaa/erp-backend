@@ -119,7 +119,7 @@ async function saveSteps(client, rotaId, adimlar) {
         rolAdi || a.step_name || null,
         a.is_required,
         a.is_parallel,
-        a.min_amount != null ? a.min_amount : null,
+        a.min_amount != null && a.min_amount !== '' ? Number(a.min_amount) : null,
         a.send_mail,
         a.send_sms,
         a.value_editable,

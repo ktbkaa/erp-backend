@@ -9675,6 +9675,8 @@ const MODULES = [
         title: 'Firma Lisans Atamaları',
         endpoint: '/lisanslar/firma/liste',
         crud: true,
+        resourceEndpoint: '/lisanslar/firma',
+        listActions: ['yeni', 'incele'],
         codeField: 'id',
         nameField: 'license_name',
         columns: [
@@ -9967,6 +9969,7 @@ const MODULES = [
         endpoint: '/audit-log',
         crud: false,
         readOnly: true,
+        listActions: [],
         filters: [
           { key: 'table_name', label: 'Tablo', queryParam: true },
           { key: 'ekran', label: 'Ekran / yol', queryParam: true },
@@ -23027,6 +23030,7 @@ function readFieldValue(el, field) {
     return el.checked;
   }
   if (field.type === 'number') return el.value === '' ? null : Number(el.value);
+  if (['date', 'datetime', 'datetime-local', 'time'].includes(field.type) && String(el.value || '').trim() === '') return null;
   if (field.type === 'lookup' && (field.valueKey === 'id' || /_id$/.test(field.key))) {
     return el.value === '' ? null : (Number.isNaN(Number(el.value)) ? el.value : Number(el.value));
   }
