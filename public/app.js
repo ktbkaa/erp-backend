@@ -4158,6 +4158,7 @@ const MODULES = [
         endpoint: '/mrp/calismalar',
         crud: false,
         readOnly: true,
+        listActions: [],
         mrpTalepAction: true,
         mrpUretimAction: true,
         mrpSonucMode: true,
@@ -17804,7 +17805,8 @@ function fieldControl(field, value, attrName = 'data-master', extraAttrs = '', c
       if (!fieldControl._segSeq) fieldControl._segSeq = 0;
       fieldControl._segSeq += 1;
       const radioName = `seg_${String(attrName || 'f').replace(/[^a-z0-9]+/gi, '_')}_${field.key}_${fieldControl._segSeq}`;
-      const cur = (v === '' || v == null) ? optVal(opts[0]) : v;
+      // Yeni kayıtta ilk seçenek varsayılan; mevcut kayıtta boş değer boş kalır (kayıtta değer uydurulmaz)
+      const cur = (v === '' || v == null) ? (state.formMode === 'yeni' ? optVal(opts[0]) : null) : v;
       return `<div class="seg-toggle" role="radiogroup" aria-label="${escAttr(field.label || field.key)}">${opts.map((o) => {
         const ov = optVal(o);
         const on = String(cur) === String(ov);
@@ -23021,6 +23023,7 @@ function enableDetailTableColumnResize(screen) {
 
 function readFieldValue(el, field) {
   if (!el) return undefined;
+  if (el.type === 'radio' && !el.checked) return null;
   if (field.type === 'checkbox') {
     if (field.checkValue != null) {
       return el.checked ? field.checkValue : (field.uncheckValue ?? null);

@@ -100,7 +100,7 @@ async function saveSteps(client, rotaId, adimlar) {
       const rr = await client.query('SELECT role_name FROM approval_roles WHERE id=$1', [rolId]);
       // keep role_id for optional link; name from assignment
     }
-    const sn = a.line_no != null ? Number(a.line_no) : sira;
+    const sn = a.line_no != null && a.line_no !== '' ? Number(a.line_no) : sira;
     await client.query(
       `
       INSERT INTO approval_route_steps (
@@ -123,7 +123,7 @@ async function saveSteps(client, rotaId, adimlar) {
         a.send_mail,
         a.send_sms,
         a.value_editable,
-        a.send_back_line != null ? a.send_back_line : null,
+        a.send_back_line != null && a.send_back_line !== '' ? Number(a.send_back_line) : null,
         a.description || null,
       ],
     );
