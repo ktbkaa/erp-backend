@@ -263,6 +263,16 @@ router.get('/mukellefler', async (req, res) => {
   }
 });
 
+router.get('/mukellefler/:id', async (req, res) => {
+  try {
+    const r = await pool.query(`SELECT * FROM e_document_registered_users WHERE id=$1`, [Number(req.params.id)]);
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Mükellef kaydı bulunamadı.' });
+    res.json(r.rows[0]);
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 router.post('/mukellefler', txRoute(async (client, req) => svc.registerUserManual(client, {
   taxId: req.body?.tax_id || req.body?.vkn,
   documentKind: req.body?.document_kind || req.body?.tur || 'EFATURA',
