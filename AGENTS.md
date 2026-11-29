@@ -54,8 +54,14 @@ npm run migrate
 # Yerel demo DB: demo firmalar + GIDA örnek veri (canlıda kullanmayın)
 SEED_DEMO_DATA=1 npm run migrate
 
-# Metal Marvel orta-büyük simülasyon (çok firma / üretim / stok)
+# SEED_DEMO_DATA=1 iken sunucu açılışı (canlı dışı) 'owner' yönetici kullanıcısını yoksa oluşturur;
+# parola DEMO_PASS ya da scripts/lib/demoCredentials.js yerel varsayılanı. Kullanıcı yoksa ne UI'ya
+# ne demo script'lerine girilebilir (AUTH_ZORUNLU). Önce `npm start`, sonra demo script'leri.
+
+# Metal Marvel orta-büyük simülasyon (çok firma / üretim / stok) — sunucu ayakta olmalı
 npm run demo:marvel
+# GIDA / DOKUM / ELEK / KILIF zengin örnek veri
+npm run qa:ornek-all
 
 # Genel demo döngüsü
 npm run demo:cycle
