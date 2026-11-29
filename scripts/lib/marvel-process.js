@@ -77,16 +77,23 @@ async function onaylaCkk(firmaId, ueId, tag, targetWh) {
 async function runPoApproval(firmaId, poId, tag) {
   try {
     const rec = await startApproval(pool, {
-      screenId: 'satin-alma-siparisleri',
-      documentId: poId,
-      companyId: firmaId,
-      description: `[${tag}] SA onay`,
+      screen_id: 'satin-alma-siparisleri',
+      module_code: 'SATINALMA',
+      document_id: poId,
+      company_id: firmaId,
+      document_summary: `[${tag}] SA onay`,
     });
     if (rec?.id) {
       for (let i = 0; i < 5; i++) {
+        const st = (await pool.query('SELECT status_code FROM approval_records WHERE id=$1', [rec.id])).rows[0];
+        if (st && st.status_code !== 'BEKLIYOR') break;
         try {
-          await onaylaAdim(pool, { recordId: rec.id, userCode: 'owner', approve: true, note: tag });
-        } catch { break; }
+          const owner = (await pool.query(`SELECT * FROM users WHERE user_code='owner' LIMIT 1`)).rows[0];
+          await onaylaAdim(pool, rec.id, owner, { notes: tag });
+        } catch (err) {
+          log(`  Onay adımı: ${err.message}`);
+          break;
+        }
       }
     }
   } catch (err) {
@@ -103,10 +110,13 @@ async function runWeek1(ctx) {
 
   log(`\n=== ${tag} — CRM → Satış → Satınalma → Mal Kabul ===`);
   const docs = {};
+  const cyc = Number(ctx.cycle || 0);
+  const mus = (cyc % 2 === 1 && master.partners.mus2) ? master.partners.mus2 : master.partners.mus1;
+  const qty = 100 + 20 * (cyc % 4);
 
   const lead = await apiAsUser(userSales, 'POST', '/crm-adaylar', {
     company_id: firma.id,
-    lead_name: 'Kaplan Koleksiyon — Iron Man ön sipariş',
+    lead_name: `${mus.partner_name || 'Kaplan Koleksiyon'} — Iron Man ön sipariş ${tag}`,
     status: 'Nitelikli',
     owner_id: ownerId,
     priority: 'Yuksek',
@@ -122,22 +132,22 @@ async function runWeek1(ctx) {
   const opp = await apiAsUser(userSales, 'POST', '/crm-firsatlar', {
     company_id: firma.id,
     opportunity_name: 'Iron Man Limited Run',
-    subject: '100 adet döküm figür',
+    subject: `${qty} adet döküm figür`,
     customer_type: 'Musteri',
-    partner_id: master.partners.mus1.id,
+    partner_id: mus.id,
     lead_id: lead.id,
     stage_id: 3,
     created_by_user_id: ownerId,
     followed_by_id: ownerId,
-    expected_revenue: 420000,
+    expected_revenue: qty * 4200,
     plant_id: plant.id,
     description: tag,
-    satirlar: [{ item_id: master.fgCast.id, quantity: 100, unit_price: 4200, line_no: 10 }],
+    satirlar: [{ item_id: master.fgCast.id, quantity: qty, unit_price: 4200, line_no: 10 }],
   }, firma.id);
   docs.opportunity = opp;
 
   const teklif = await apiAsUser(userSales, 'POST', '/satis-teklifleri', {
-    partner_id: master.partners.mus1.id,
+    partner_id: mus.id,
     plant_id: plant.id,
     company_id: firma.id,
     warehouse_id: wh.mam.id,
@@ -147,13 +157,13 @@ async function runWeek1(ctx) {
     opportunity_id: opp.id,
     lead_id: lead.id,
     description: `[${tag}] Satış teklifi`,
-    satirlar: [{ item_id: master.fgCast.id, quantity: 100, unit_price: 4200 }],
+    satirlar: [{ item_id: master.fgCast.id, quantity: qty, unit_price: 4200 }],
   }, firma.id);
   docs.quotation = teklif;
 
   const so = await apiAsUser(userSales, 'POST', '/sales_orders', {
     order_type: 'SatisSiparis',
-    partner_id: master.partners.mus1.id,
+    partner_id: mus.id,
     order_date: DATES.w1Mid,
     status: 'Onayli',
     company_id: firma.id,
@@ -165,13 +175,14 @@ async function runWeek1(ctx) {
     price_list_id: master.priceList?.id,
     kalemler: [{
       item_id: master.fgCast.id,
-      quantity: 100,
+      quantity: qty,
       unit_price: 4200,
       stock_uom: 'AD',
       warehouse_id: wh.mam.id,
     }],
   }, firma.id);
   docs.salesOrder = so;
+  docs.qty = qty;
 
   const poPack = await apiAsUser(userSa, 'POST', '/satin-alma-siparisleri', {
     partner_id: master.partners.tedPack.id,
@@ -271,8 +282,9 @@ async function runWeek1(ctx) {
     purchase_order_id: poAlloy.id,
     warehouse_id: mkWh.id,
     company_id: firma.id,
-    description: `[${tag}] Mal kabul alaşım`,
+    description: `[${tag}] Mal kabul alaşım (kısmi)`,
     incoming_qc_required: true,
+    satirlar: [{ item_id: master.items['MM-ZN-AL'].id, quantity: 600 }],
   }, firma.id);
   await onaylaGkk(firma.id, mk.id, wh.hmd.id, tag);
   docs.goodsReceipt = mk;
@@ -325,17 +337,20 @@ async function runWeek2(ctx) {
     component_warehouse_id: wh.hmd.id,
     fg_warehouse_id: wh.mam.id,
     wip_warehouse_id: wh.dok_wip.id,
-    planned_quantity: 100,
+    planned_quantity: Number(w1.salesOrder?.kalemler?.[0]?.quantity || w1.qty || 100),
     order_type_id: 3,
     sales_order_id: soId,
     planned_firm: 'Kesin',
     order_date: DATES.w2Start,
     description: `[${tag}] Döküm UE`,
   }, firma.id);
-  await apiAsUser('marvel.uretim.dokum', 'POST', `/uretim-emirleri/${ueDok.id}/onayla`, {}, firma.id).catch(() => null);
+  if (['Taslak', 'OnayBekliyor'].includes(ueDok.status)) {
+    await apiAsUser('marvel.uretim.dokum', 'POST', `/uretim-emirleri/${ueDok.id}/onayla`, {}, firma.id).catch(() => null);
+  }
   await apiAsUser('marvel.uretim.dokum', 'POST', `/uretim-emirleri/${ueDok.id}/baslat`, {}, firma.id).catch(() => null);
+  const dokQty = Number(ueDok.planned_quantity || 100);
   for (let i = 0; i < 3; i++) {
-    await apiAsUser('marvel.uretim.dokum', 'POST', `/uretim-emirleri/${ueDok.id}/operasyon-tamamla`, { quantity: 100 }, firma.id).catch(() => null);
+    await apiAsUser('marvel.uretim.dokum', 'POST', `/uretim-emirleri/${ueDok.id}/operasyon-tamamla`, { quantity: dokQty }, firma.id).catch(() => null);
   }
   await onaylaCkk(firma.id, ueDok.id, tag, wh.mam.id);
   docs.ueDokum = ueDok;
@@ -355,7 +370,9 @@ async function runWeek2(ctx) {
     order_date: DATES.w2Mid,
     description: `[${tag}] CNC UE`,
   }, firma.id);
-  await apiAsUser('marvel.uretim.cnc', 'POST', `/uretim-emirleri/${ueCnc.id}/onayla`, {}, firma.id).catch(() => null);
+  if (['Taslak', 'OnayBekliyor'].includes(ueCnc.status)) {
+    await apiAsUser('marvel.uretim.cnc', 'POST', `/uretim-emirleri/${ueCnc.id}/onayla`, {}, firma.id).catch(() => null);
+  }
   await apiAsUser('marvel.uretim.cnc', 'POST', `/uretim-emirleri/${ueCnc.id}/baslat`, {}, firma.id).catch(() => null);
   await apiAsUser('marvel.uretim.cnc', 'POST', `/uretim-emirleri/${ueCnc.id}/operasyon-tamamla`, { quantity: 40 }, firma.id).catch(() => null);
   await onaylaCkk(firma.id, ueCnc.id, tag, wh.mam.id);
@@ -446,18 +463,46 @@ async function runWeek3(ctx, client) {
     docs.shipment = sevk;
     if (sevk?.id) {
       const irs = await apiAsUser('marvel.satis', 'POST', '/delivery_notes/sevk-emrinden', {
-        ship_id: sevk.id,
+        shipment_order_id: sevk.id,
         description: tag,
       }, firma.id).catch(() => null);
       docs.deliveryNote = irs;
       if (irs?.id) {
+        const musteri = Object.values(master.partners || {}).find((p) => Number(p.id) === Number(so.partner_id));
+        const eIrsaliyeMukellef = musteri && musteri.id === master.partners.mus1?.id;
+        // Sevk sorumlusu onaydan önce adres + taşıyıcıyı, mükellef olmayan alıcıda matbu seri/sırayı girer
+        await apiAsUser('marvel.satis', 'PUT', `/delivery_notes/${irs.id}`, {
+          ship_city: musteri?.province || 'İstanbul',
+          ship_district: musteri?.district || 'Kadıköy',
+          ship_country: 'TR',
+          ship_postal_code: musteri?.postal_code || '34710',
+          carrier_title: 'Marmara Lojistik A.Ş.',
+          carrier_tax_id: '6120000001',
+          ...(eIrsaliyeMukellef ? {} : {
+            paper_series: 'MM',
+            paper_sequence: String(irs.id).padStart(6, '0'),
+            paper_document_date: DATES.w3Start,
+          }),
+        }, firma.id).catch(() => null);
         await apiAsUser('marvel.satis', 'POST', `/delivery_notes/${irs.id}/onayla`, {}, firma.id).catch(() => null);
+        if (eIrsaliyeMukellef) {
+          // e-İrsaliye mükellefi alıcı: hazırla + GİB'e gönder (GIB_CANLI=Hayir iken sandbox)
+          docs.eIrsaliye = await apiAsUser('marvel.satis', 'POST', '/e-belge/belge-gonder', {
+            document_type: 'Irsaliye',
+            document_id: irs.id,
+          }, firma.id).catch(() => null);
+        }
         const inv = await apiAsUser('marvel.finans', 'POST', `/delivery_notes/${irs.id}/fatura-olustur`, {
           description: `[${tag}] satış faturası`,
         }, firma.id).catch(() => null);
         docs.salesInvoice = inv;
         if (inv?.id) {
+          // Fatura onayı/muhasebe sonrası e-Fatura (mükellef) veya e-Arşiv
           await apiAsUser('marvel.finans', 'POST', `/invoices/${inv.id}/muhasebelestir`, {}, firma.id).catch(() => null);
+          docs.eFatura = await apiAsUser('marvel.finans', 'POST', '/e-belge/belge-gonder', {
+            document_type: 'Fatura',
+            document_id: inv.id,
+          }, firma.id).catch(() => null);
         }
       }
     }
@@ -472,6 +517,7 @@ async function runWeek3(ctx, client) {
       description: `[${tag}] kapanış mal kabul`,
     }, firma.id).catch(() => null);
     if (mk2?.id) {
+      await onaylaGkk(firma.id, mk2.id, wh.hmd.id, tag);
       const alisInv = await apiAsUser('marvel.finans', 'POST', `/mal-kabuller/${mk2.id}/fatura-olustur`, {
         description: `[${tag}] alış faturası`,
       }, firma.id).catch(() => null);
@@ -509,7 +555,7 @@ async function runWeek3(ctx, client) {
   if (emp?.id) {
     const types = await apiAsUser(ikUser, 'GET', '/hr-izin/turler', null, firma.id).catch(() => []);
     const yillik = Array.isArray(types) && types.find((t) => t.leave_code === 'YILLIK');
-    if (yillik?.id) {
+    if (yillik?.id && !ctx.cycle) {
       await apiAsUser(ikUser, 'POST', '/hr-izin/bakiyeler/accrue', {
         company_id: firma.id,
         employee_id: emp.id,
@@ -531,19 +577,34 @@ async function runWeek3(ctx, client) {
         docs.leave = leave;
       }
     }
+    if (yillik?.id && ctx.cycle) {
+      const leave = await apiAsUser(ikUser, 'POST', '/hr-izin/talepler', {
+        company_id: firma.id,
+        employee_id: emp.id,
+        leave_type_id: yillik.id,
+        start_date: DATES.w3Start,
+        end_date: DATES.w3Start,
+        quantity: 1,
+      }, firma.id).catch(() => null);
+      if (leave?.id) {
+        await apiAsUser(ikUser, 'POST', `/hr-izin/talepler/${leave.id}/gonder`, {}, firma.id).catch(() => null);
+        await apiAsUser(ikUser, 'POST', `/hr-izin/talepler/${leave.id}/onayla`, {}, firma.id).catch(() => null);
+        docs.leave = leave;
+      }
+    }
     await apiAsUser(ikUser, 'POST', '/hr-puantaj/ham', {
       company_id: firma.id,
       employee_id: emp.id,
       event_time: `${DATES.w3Start}T08:00:00`,
       event_type: 'Giris',
-      source_record_id: `MM-${emp.id}-in`,
+      source_record_id: `MM-${emp.id}-${DATES.w3Start}-in`,
     }, firma.id).catch(() => null);
     await apiAsUser(ikUser, 'POST', '/hr-puantaj/ham', {
       company_id: firma.id,
       employee_id: emp.id,
       event_time: `${DATES.w3Start}T17:00:00`,
       event_type: 'Cikis',
-      source_record_id: `MM-${emp.id}-out`,
+      source_record_id: `MM-${emp.id}-${DATES.w3Start}-out`,
     }, firma.id).catch(() => null);
     await apiAsUser(ikUser, 'POST', '/hr-puantaj/isle', {
       company_id: firma.id,
@@ -551,10 +612,11 @@ async function runWeek3(ctx, client) {
       work_date: DATES.w3Start,
     }, firma.id).catch(() => null);
 
-    const period = await apiAsUser(ikUser, 'POST', '/hr-bordro/donemler', {
+    const payDate = new Date(`${DATES.w3Start}T12:00:00Z`);
+    const period = ctx.monthEnd === false ? null : await apiAsUser(ikUser, 'POST', '/hr-bordro/donemler', {
       company_id: firma.id,
-      year_no: 2026,
-      month_no: 11,
+      year_no: payDate.getUTCFullYear(),
+      month_no: payDate.getUTCMonth() + 1,
     }, firma.id).catch(() => null);
     if (period?.id) {
       const run = await apiAsUser(ikUser, 'POST', '/hr-bordro/calismalar', {
@@ -587,7 +649,7 @@ async function runWeek3(ctx, client) {
       nonconformance_id: ncr.id,
       title: 'Boya proses CAPA',
       description: tag,
-      status: 'Planlandi',
+      status: 'Acik',
     }, firma.id).catch(() => null);
     docs.capa = capa;
   }

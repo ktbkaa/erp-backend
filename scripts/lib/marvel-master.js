@@ -81,6 +81,23 @@ async function seedMasterData(client, ctx) {
     }),
   };
 
+  // Vergi / adres künyesi: e-Fatura, e-İrsaliye ve e-Arşiv için zorunlu alıcı bilgileri
+  const kunye = {
+    tedAlloy: ['1234567801', 'Gebze', 'Kocaeli', 'Gebze', '41400'],
+    tedResin: ['1234567802', 'Tuzla', 'İstanbul', 'Tuzla', '34940'],
+    tedPack: ['1234567803', 'Nilüfer', 'Bursa', 'Nilüfer', '16140'],
+    mus1: ['1234567804', 'Kadıköy', 'İstanbul', 'Kadıköy', '34710'],
+    mus2: ['1234567805', 'Çankaya', 'Ankara', 'Çankaya', '06690'],
+  };
+  for (const [k, [vkn, vd, il, ilce, pk]] of Object.entries(kunye)) {
+    const r = await client.query(
+      `UPDATE partners SET tax_id=$2, tax_office=$3, province=$4, district=$5, postal_code=$6
+       WHERE id=$1 RETURNING *`,
+      [partners[k].id, vkn, vd, il, ilce, pk],
+    );
+    partners[k] = r.rows[0] || partners[k];
+  }
+
   const items = {};
   const hmSpecs = [
     ['MM-ZN-AL', 'Zn-Al Döküm Alaşımı', 'KG', 180],

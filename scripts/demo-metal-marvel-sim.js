@@ -7,6 +7,10 @@
  *
  *   node scripts/demo-metal-marvel-sim.js
  *   npm run demo:marvel
+ *   node scripts/demo-metal-marvel-sim.js --hafta=13 --baslangic=2026-08-31   # 3 aylık süreç
+ *
+ * --hafta>1 iken her hafta W1/W2/W3 döngüsü tarih kaydırılarak tekrarlanır; bordro ay sonunda.
+ * Tüm API çağrıları docs/metal-marvel/evidence/marvel-sim-api-log.json'a yazılır.
  */
 require('dotenv').config();
 const fs = require('fs');
@@ -14,7 +18,7 @@ const path = require('path');
 const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const {
-  FIRMA_KODU, TAG, log, ensureOwnerLogin, evidencePath,
+  FIRMA_KODU, TAG, DATES, log, api, ensureOwnerLogin, evidencePath,
 } = require('./lib/marvel-common');
 const { purgeMarvelIfExists } = require('./lib/marvel-purge');
 const {
@@ -32,9 +36,43 @@ const { runWeek1, runWeek2, runWeek3 } = require('./lib/marvel-process');
 
 const OUT_DIR = path.join(__dirname, '..', 'docs', 'metal-marvel', 'evidence');
 
+function argVal(name) {
+  const a = process.argv.find((x) => x.startsWith(`--${name}=`));
+  return a ? a.slice(name.length + 3) : null;
+}
+const WEEKS = Math.max(1, Number(argVal('hafta') || process.env.MARVEL_WEEKS || 1));
+const START = argVal('baslangic') || process.env.MARVEL_START || null;
+
+function isoAdd(iso, days) {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Döngü c için DATES/TAG'i yerinde günceller (süreç modülleri bu nesneleri okur). */
+function setCycle(c) {
+  if (!START) return { monthEnd: true };
+  const mon = isoAdd(START, 7 * c);
+  Object.assign(DATES, {
+    w1Start: mon,
+    w1Mid: isoAdd(mon, 1),
+    w2Start: isoAdd(mon, 2),
+    w2Mid: isoAdd(mon, 3),
+    w3Start: isoAdd(mon, 4),
+    w3Mid: isoAdd(mon, 4),
+    w3End: isoAdd(mon, 5),
+  });
+  const p = String(c + 1).padStart(2, '0');
+  Object.assign(TAG, { W1: `MM-H${p}-W1`, W2: `MM-H${p}-W2`, W3: `MM-H${p}-W3` });
+  const monthEnd = isoAdd(DATES.w3Start, 7).slice(0, 7) !== DATES.w3Start.slice(0, 7);
+  return { monthEnd };
+}
+
 async function main() {
   fs.mkdirSync(OUT_DIR, { recursive: true });
   log('=== Metal Marvel simülasyonu ===');
+  global.__SIM_API_LOG = [];
+  global.__SIM_TAG = 'KURULUM';
   await ensureOwnerLogin();
 
   await purgeMarvelIfExists();
@@ -137,6 +175,35 @@ async function main() {
     master = { items: {}, partners: {}, boms: {} };
   }
 
+  // e-Belge: firma gönderici ayarları + e-Fatura/e-İrsaliye mükellefi müşteri (mus1); mus2 matbu/e-Arşiv
+  try {
+    await api('POST', '/e-belge/ayarlar', {
+      street_name: 'Organize Sanayi Bölgesi 5. Cadde',
+      building_number: '12',
+      district: 'Gebze',
+      city: 'Kocaeli',
+      postal_code: '41400',
+      country_name: 'Türkiye',
+      despatch_sender_alias: 'urn:mail:defaultgb@metalmarvel.demo',
+      invoice_sender_alias: 'urn:mail:defaultgb@metalmarvel.demo',
+      provider_code: 'MOCK',
+    }, firma.id);
+    const m1 = master.partners?.mus1;
+    if (m1?.tax_id) {
+      for (const tur of ['EFATURA', 'EIRSALIYE']) {
+        await api('POST', '/e-belge/mukellefler', {
+          tax_id: m1.tax_id,
+          document_kind: tur,
+          alias: 'urn:mail:defaultpk@kaplankoleksiyon.demo',
+          title: m1.partner_name,
+        }, firma.id).catch((e) => log(`  mükellef ${tur}: ${e.message}`));
+      }
+    }
+  } catch (e) {
+    log(`e-Belge ayar: ${e.message}`);
+    summary.errors.push({ step: 'e-belge-ayar', hata: e.message });
+  }
+
   summary.firma = { id: firma.id, code: firma.company_code, name: firma.company_name };
   summary.org = {
     plant: { id: plant.id, code: plant.plant_code },
@@ -168,31 +235,55 @@ async function main() {
     out: summary,
   };
 
-  log('\n--- Hafta 1 (CRM → satış → SA talep/direkt) ---');
-  try {
-    summary.week1 = await runWeek1(ctx);
-  } catch (e) {
-    log(`W1 fatal: ${e.message}`);
-    summary.errors.push({ step: 'W1', hata: e.message });
+  summary.cycles = [];
+  for (let c = 0; c < WEEKS; c++) {
+    const { monthEnd } = setCycle(c);
+    ctx.cycle = WEEKS > 1 ? c : 0;
+    ctx.monthEnd = WEEKS > 1 ? monthEnd : true;
+    const cyc = { hafta: c + 1, baslangic: DATES.w1Start, ay_sonu: ctx.monthEnd, hatalar: [] };
+
+    log(`\n--- Hafta ${c + 1}/${WEEKS} · ${DATES.w1Start} (CRM → satış → SA talep/direkt) ---`);
+    global.__SIM_TAG = TAG.W1;
+    try {
+      summary.week1 = await runWeek1(ctx);
+    } catch (e) {
+      log(`W1 fatal: ${e.message}`);
+      cyc.hatalar.push({ step: 'W1', hata: e.message });
+    }
+
+    log(`--- Hafta ${c + 1} (üretim / proje / kalite) ---`);
+    global.__SIM_TAG = TAG.W2;
+    try {
+      summary.week2 = await runWeek2(ctx);
+    } catch (e) {
+      log(`W2 fatal: ${e.message}`);
+      cyc.hatalar.push({ step: 'W2', hata: e.message });
+    }
+
+    log(`--- Hafta ${c + 1} (sevk / fatura / İK / CAPA / MRP) ---`);
+    global.__SIM_TAG = TAG.W3;
+    try {
+      await withTransaction(db, async (client) => {
+        summary.week3 = await runWeek3(ctx, client);
+      });
+    } catch (e) {
+      log(`W3 fatal: ${e.message}`);
+      cyc.hatalar.push({ step: 'W3', hata: e.message });
+    }
+    summary.errors.push(...cyc.hatalar.map((h) => ({ ...h, hafta: c + 1 })));
+    summary.cycles.push(cyc);
   }
 
-  log('\n--- Hafta 2 (üretim / proje / kalite) ---');
-  try {
-    summary.week2 = await runWeek2(ctx);
-  } catch (e) {
-    log(`W2 fatal: ${e.message}`);
-    summary.errors.push({ step: 'W2', hata: e.message });
+  const apiLog = global.__SIM_API_LOG;
+  const failed = apiLog.filter((x) => x.status >= 400);
+  const byEndpoint = {};
+  for (const f of failed) {
+    const key = `${f.method} ${f.path.replace(/\/\d+(?=\/|$)/g, '/:id')} → ${f.status}`;
+    byEndpoint[key] = byEndpoint[key] || { adet: 0, ornek_hata: f.hata, kod: f.kod };
+    byEndpoint[key].adet += 1;
   }
-
-  log('\n--- Hafta 3 (sevk / fatura / İK / CAPA / MRP) ---');
-  try {
-    await withTransaction(db, async (client) => {
-      summary.week3 = await runWeek3(ctx, client);
-    });
-  } catch (e) {
-    log(`W3 fatal: ${e.message}`);
-    summary.errors.push({ step: 'W3', hata: e.message });
-  }
+  summary.api = { toplam: apiLog.length, basarisiz: failed.length, hata_gruplari: byEndpoint };
+  fs.writeFileSync(path.join(OUT_DIR, 'marvel-sim-api-log.json'), JSON.stringify({ summary: summary.api, calls: apiLog }, null, 2));
 
   const shotIds = {
     firmaId: firma.id,
@@ -217,6 +308,8 @@ async function main() {
 
   log(`\nÖzet: ${ozetPath}`);
   log(`Hatalar: ${summary.errors.length}`);
+  log(`API: ${summary.api.toplam} çağrı · ${summary.api.basarisiz} başarısız`);
+  for (const [k, v] of Object.entries(summary.api.hata_gruplari)) log(`  ${v.adet}× ${k} · ${v.ornek_hata}`);
   log(`İK: ${JSON.stringify(summary.hr.counts)}`);
   await db.end().catch(() => null);
   process.exit(0);
