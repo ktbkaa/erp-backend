@@ -51,6 +51,7 @@ app.use(helmetMiddleware());
 app.use(corsMiddleware());
 bodyParsers(app);
 app.use(require('./src/middleware/bosAlanNull').bosAlanNull);
+app.use(require('./src/middleware/hataMetni').hataMetni);
 app.use((req, res, next) => {
     if (req.path === '/' || req.path.endsWith('.html') || req.path.endsWith('.js') || req.path.endsWith('.css')) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');

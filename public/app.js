@@ -5799,6 +5799,7 @@ const MODULES = [
         businessNameEn: 'SubcontractConsignmentStockScreen',
         title: 'Fasoncu Emanet Stokları',
         endpoint: '/fason/emanet-stok',
+        listActions: [],
         crud: false,
         codeField: 'item_code',
         nameField: 'item_name',
