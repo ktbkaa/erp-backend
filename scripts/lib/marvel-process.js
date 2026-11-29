@@ -2,7 +2,6 @@
  * Metal Marvel — MMARVEL-W1 / W2 / W3 süreç döngüleri
  */
 const pool = require('../../db');
-const { mrpCalistir } = require('../../src/services/mrpService');
 const { startApproval, onaylaAdim } = require('../../src/services/onayService');
 const {
   TAG, DATES, log, api, apiAsUser,
@@ -671,19 +670,14 @@ async function runWeek3(ctx, client) {
     description: `[${tag}] periyodik kalibrasyon`,
   }, firma.id).catch((e) => log(`  kalibrasyon W3: ${e.message}`));
 
-  if (client) {
-    try {
-      const mrp = await mrpCalistir(client, {
-        companyId: firma.id,
-        plantId: plant.id,
-        description: `[${tag}] MRP çalıştırma`,
-        horizonDays: 30,
-      });
-      docs.mrp = { run_id: mrp?.runId, message: mrp?.message };
-    } catch (err) {
-      log(`  MRP: ${err.message}`);
-    }
-  }
+  // Planlama: MRP Çalıştır (arayüzdeki düğme ile aynı uç; sonuçlar kaydedilir)
+  const mrp = await apiAsUser('marvel.planlama', 'POST', '/mrp/calistir', {
+    company_id: firma.id,
+    plant_id: plant.id,
+    description: `[${tag}] Haftalık MRP`,
+    parametre: { horizon_days: 30, start_date: DATES.w3Start },
+  }, firma.id).catch((err) => { log(`  MRP: ${err.message}`); return null; });
+  docs.mrp = mrp ? { run_id: mrp.run_id || mrp.runId || mrp.id || null } : null;
 
   out.week3 = docs;
   return docs;
