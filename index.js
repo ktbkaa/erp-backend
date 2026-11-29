@@ -267,6 +267,9 @@ server.listen(listenOpts, () => {
         try {
           const { ensureDemoFirms } = require('./src/bootstrap/ensureDemoFirms');
           const { ensureDemoData } = require('./src/bootstrap/ensureDemoData');
+          const { ensureDemoUsers } = require('./src/bootstrap/ensureDemoUsers');
+          const users = await ensureDemoUsers(pool);
+          if (users?.created) console.log(`[heal] demo kullanıcı oluşturuldu: ${users.created.join(',')}`);
           const firms = await ensureDemoFirms(pool);
           if (!firms?.skipped) {
             console.log(`[heal] firma profilleri: ${firms.count} · yeni: ${(firms.created || []).join(',') || '—'} · yetki+${firms.grants || 0}`);
