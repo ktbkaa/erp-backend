@@ -377,7 +377,7 @@ router.get('/:id', async (req, res) => {
 
 router.put('/:id', (req, res) => {
     kilitHatasiYanit(res, new BelgeKilitHatasi(
-        'Mal kabul stok hareketi üretir; düzenlenemez. Düzeltme için iade (POST /mal-kabuller/:id/iade) yapıp yeni mal kabul girin.',
+        'Mal kabul stok hareketi üretir; düzenlenemez. Düzeltme için «İade» işlemi yapıp yeni mal kabul girin.',
         { kod: 'BELGE_STOK_ISLENMIS', tablo: 'goods_receipts', id: Number(req.params.id), alternatif: `İade: POST /mal-kabuller/${req.params.id}/iade` }
     ), req);
 });

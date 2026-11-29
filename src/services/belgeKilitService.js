@@ -875,11 +875,22 @@ async function kilitDurumu(client, tip, row) {
     return (await kural.kilit.call(kural, row, client)) || null;
 }
 
+const AKSIYON_ADI = {
+    iade: 'İade', iptal: 'İptal', 'ters-kayit': 'Ters kayıt', baslat: 'Başlat',
+};
+
+/** Yapılandırılmış alternatif metnini (API yolu içerir) kullanıcı diline çevirir. */
+function alternatifKullaniciMetni(alt) {
+    return String(alt || '')
+        .replace(/POST \/[^\s·,]*\/(iade|iptal|ters-kayit|baslat)\b/g, (_, a) => `«${AKSIYON_ADI[a] || a}» işlemi`)
+        .replace(/PUT \{"status":"([^"]+)"\}/g, (_, d) => `durumu «${d}» yapın`)
+        .replace(/POST \/[^\s·,]+/g, 'ilgili işlem');
+}
+
 function kilitHatasi(kural, row, kilit, islem, ek = {}) {
     const fiil = islem === 'DELETE' ? 'silinemez' : 'düzenlenemez';
-    const alanMetni = ek.alanlar?.length ? ` (değişmek istenen: ${ek.alanlar.join(', ')})` : '';
     return new BelgeKilitHatasi(
-        `${belgeAdi(kural, row)} ${kilit.neden}; ${fiil}${alanMetni}. ${kural.alternatif(row)}`,
+        `${belgeAdi(kural, row)} ${kilit.neden}; ${fiil}. ${alternatifKullaniciMetni(kural.alternatif(row))}`,
         {
             kod: kilit.kod, tablo: kural.tablo, id: row.id, durum: durumOf(row),
             alternatif: kural.alternatif(row), islem, alanlar: ek.alanlar || null,
