@@ -22604,7 +22604,8 @@ function renderFormUnsafe(screen) {
       const ebType = eBelgeDocumentType(screen);
       const gonderildi = ['Gonderildi', 'Kabul', 'KabulEdildi', 'Kuyrukta'].includes(String(rec.e_document_status || ''));
       const alisBelgesi = /alis|alış/i.test(String(rec.invoice_type || rec.delivery_type || rec.document_direction || ''));
-      const ebShow = Boolean(ebType && !alisBelgesi && rec.id && state.formMode !== 'yeni' && state.formMode !== 'kopyala'
+      const matbu = Boolean(String(rec.paper_series || '').trim() && String(rec.paper_sequence || '').trim());
+      const ebShow = Boolean(ebType && !alisBelgesi && !(ebType === 'Irsaliye' && matbu) && rec.id && state.formMode !== 'yeni' && state.formMode !== 'kopyala'
         && !['Taslak', 'Iptal'].includes(String(rec.status || '')) && !gonderildi);
       ebBtn.hidden = !ebShow;
       ebBtn.dataset.ebType = ebType || '';
