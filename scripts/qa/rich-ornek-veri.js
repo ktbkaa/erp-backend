@@ -486,7 +486,11 @@ async function seedSector(def) {
     // BOM
     const fg = items[def.bomFg];
     let bom = (await client.query(
-      `SELECT * FROM boms WHERE company_id=$1 AND bom_code=$2`, [org.firma.id, `${def.prefix}-BOM-01`]
+      `SELECT * FROM boms
+        WHERE company_id=$1
+          AND (bom_code=$2 OR (finished_good_item_id=$3 AND alternative_no='00'))
+        ORDER BY (bom_code=$2) DESC LIMIT 1`,
+      [org.firma.id, `${def.prefix}-BOM-01`, fg?.id ?? null]
     )).rows[0];
     if (!bom && fg) {
       bom = (await client.query(
@@ -519,7 +523,11 @@ async function seedSector(def) {
       if (!efg) continue;
       await safe(client, `bom-${eb.code}`, async () => {
         let ebom = (await client.query(
-          `SELECT * FROM boms WHERE company_id=$1 AND bom_code=$2`, [org.firma.id, eb.code]
+          `SELECT * FROM boms
+            WHERE company_id=$1
+              AND (bom_code=$2 OR (finished_good_item_id=$3 AND alternative_no='00'))
+            ORDER BY (bom_code=$2) DESC LIMIT 1`,
+          [org.firma.id, eb.code, efg.id]
         )).rows[0];
         if (!ebom) {
           ebom = (await client.query(
