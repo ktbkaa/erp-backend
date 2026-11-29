@@ -87,6 +87,7 @@ async function main() {
     role: 'ADMIN',
     companyId: firma.id,
   }).catch(() => null);
+  if (!global.__MARVEL_TOKEN) await ensureOwnerLogin();
 
   // seedHrOrg HTTP API + SQL karışık; transaction kullanma (user_id görünürlüğü)
   try {
