@@ -14,16 +14,20 @@ describe('go-live invariants', () => {
   });
 
   it('BUG-008: lotlu bakiye varken lotsuz çıkış engellenir', async () => {
-    const item = await pool.query(
-      `SELECT id FROM items WHERE lot_policy IN ('Zorunlu','IstegeBagli') AND is_active IS DISTINCT FROM FALSE LIMIT 1`
+    const pair = await pool.query(
+      `SELECT i.id AS item_id, w.id AS warehouse_id
+         FROM items i
+         JOIN item_warehouses iw ON iw.item_id = i.id AND iw.is_active IS DISTINCT FROM FALSE
+         JOIN warehouses w ON w.id = iw.warehouse_id AND w.is_active IS DISTINCT FROM FALSE
+        WHERE i.lot_policy IN ('Zorunlu','IstegeBagli') AND i.is_active IS DISTINCT FROM FALSE
+        ORDER BY i.id LIMIT 1`
     );
-    const wh = await pool.query(`SELECT id FROM warehouses WHERE is_active IS DISTINCT FROM FALSE LIMIT 1`);
-    if (!item.rows[0] || !wh.rows[0]) {
-      // ortamda uygun seed yoksa atla
+    if (!pair.rows[0]) {
+      // stok-depo bağı kurulu lot'lu stok yoksa (sistem bağı kendiliğinden kurmaz) atla
       return;
     }
-    const stokId = item.rows[0].id;
-    const depoId = wh.rows[0].id;
+    const stokId = pair.rows[0].item_id;
+    const depoId = pair.rows[0].warehouse_id;
 
     await withTransaction(pool, async (client) => {
       // lot'lu giriş

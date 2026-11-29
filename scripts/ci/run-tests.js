@@ -60,8 +60,8 @@ function parseLeafFailures(tap) {
   return failures;
 }
 
-function isKnown(f) {
-  return known.find((k) => {
+function isKnown(f, list = known) {
+  return list.find((k) => {
     if (k.file && f.location && !f.location.endsWith(k.file.replace(/^\.\//, ''))) return false;
     return f.name.includes(k.match);
   });

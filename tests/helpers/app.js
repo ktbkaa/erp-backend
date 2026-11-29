@@ -5,6 +5,8 @@
  */
 require('dotenv').config();
 if (process.env.ERP_AUTH_SOFT == null) process.env.ERP_AUTH_SOFT = '1';
+// Yerel .env'deki varsayılan kullanıcı, kimliksiz istek (401) beklentilerini bozmasın
+process.env.ERP_LOCAL_DEFAULT_USER = '';
 
 function createApp() {
   // index.js listen eder; test için router-only mini app

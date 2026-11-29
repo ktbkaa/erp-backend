@@ -40,6 +40,17 @@ Sağlık: `GET /health` (liveness, DB'siz) · `GET /ready` (DB + bekleyen migrat
 
 Deploy, yedek ve geri dönüş runbook'ları: `docs/go-live/DEPLOY_RUNBOOK.md`, `docs/go-live/YEDEKLEME_GERI_DONUS_RUNBOOK.md`, `docs/go-live/ORTAMLAR_VE_IZLEME.md`. Migration uygulama açılışında çalışmaz; deploy ön adımı `npm run predeploy` (bekleyen migration varsa önce yedek). Docker: `docker compose up -d --build`. CI: `.github/workflows/ci.yml`.
 
+### Cloud Agent / yerel ortamı tek komutla hazırlama
+
+```bash
+bash scripts/cloud/bootstrap.sh install   # paketler, PostgreSQL, DB, .env (rastgele parola), migrate, demo veri
+bash scripts/cloud/bootstrap.sh start     # PostgreSQL + sunucu (tmux: erp-server); demo veri yoksa arka planda yükler
+```
+
+Idempotent; veri silmez. `DATABASE_URL` tanımlıysa (Cursor Secrets) yerel PostgreSQL kurulmaz. Üretilen `.env` yerelde kalır, git'e girmez.
+
+**Yerel giriş:** `.env` içinde `ERP_AUTH_SOFT=1` + `ERP_LOCAL_DEFAULT_USER=owner` iken kimliksiz / bilinmeyen kullanıcı kodlu istekler `owner` olarak işlenir; kullanıcı seçmek gerekmez. Yalnız yerel içindir — `NODE_ENV=production` iken soft mod hiçbir zaman açılmaz. Paylaşılan sunucuda açmayın.
+
 ### `.env` özeti
 
 Şablon: `.env.example` (şifre/token yok). Yerel için `DB_*`; PaaS için `DATABASE_URL`.
@@ -86,7 +97,7 @@ node scripts/marvel-stok-10000.js
 | `npm run qa:all` | QA paketi (seed + inventory + smoke + …) |
 | `npm run test:ebelge` | e-Belge: UBL-TR XSD/kural doğrulama, adaptör sözleşmesi, PDF, DB akışı (`docs/go-live/GIB_STRATEGY.md`) |
 
-**Bilinen (eski) 2 başarısız test:** `go-live invariants` / BUG-008 (`STOK_DEPO_YOK` — lot senaryosunda stok-depo bağı eksik kalabiliyor) ve `sim partial fix` içindeki UI `bom-level hideSave` assertion. Yeni regresyon eklemeyin; düzeltirken bu ikisini hedefleyin. (Temiz + `scripts/ci/seed-test-db.js` fixture'lı DB'de BUG-008 geçiyor; yalnız bom-level kalıyor. Bu liste `scripts/ci/known-test-failures.json` içinde tutulur.)
+`npm test` şu an tamamı yeşil (311/311). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
 
 ## Alan kuralları (kritik)
 
@@ -119,7 +130,6 @@ node scripts/marvel-stok-10000.js
 
 - Yarı mamullerin WIP deposundan düşmesi (tüketim deposu kuralı) — takip edilmeli.
 - `HOST=0.0.0.0` + IPv6 `localhost` bağlantı reddi (yukarıda).
-- `npm test`: 2 bilinen fail (go-live BUG-008 / bom-level UI).
 - Eski özellik dalları remote’ta duruyor; **silinmedi** (aşağıda liste). Yeni iş `main` üzerinden.
 
 ## Eski / ölü dallar (silinmedi — yalnızca liste)

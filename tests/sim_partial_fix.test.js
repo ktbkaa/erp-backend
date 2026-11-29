@@ -185,11 +185,10 @@ describe('sim partial fix (PR #129)', () => {
     });
   });
 
-  it('UI: bom-level hideSave + finans-vergi country lookup + hr today default', () => {
+  it('UI: bom-level yerine bom-patlatma + finans-vergi country lookup + hr today default', () => {
     const appJs = fs.readFileSync(path.join(__dirname, '../public/app.js'), 'utf8');
-    const bom = appJs.indexOf("id: 'bom-level-listesi'");
-    assert.ok(bom >= 0);
-    assert.ok(appJs.slice(bom, bom + 400).includes('hideSave: true'));
+    assert.ok(appJs.indexOf("id: 'bom-level-listesi'") < 0, 'bom-level-listesi ekranı kaldırıldı');
+    assert.ok(appJs.indexOf("id: 'bom-patlatma'") >= 0, 'işlev bom-patlatma ile karşılanır');
     const tax = appJs.indexOf("id: 'finans-vergi-kodlari'");
     assert.ok(tax >= 0);
     assert.ok(appJs.slice(tax, tax + 2500).includes("lookup: 'country-tanimi'"));
