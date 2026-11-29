@@ -18,6 +18,16 @@ async function isAuthRequired() {
 }
 
 /**
+ * Yalnız soft (yerel/test) modda: kimliği olmayan veya bilinmeyen kullanıcı kodu gelen
+ * isteği ERP_LOCAL_DEFAULT_USER kullanıcısı olarak işler. Production'da soft mod kapalı
+ * olduğundan bu yol hiç çalışmaz.
+ */
+function localDefaultUserCode() {
+  const kod = String(process.env.ERP_LOCAL_DEFAULT_USER || '').trim();
+  return kod || null;
+}
+
+/**
  * JWT veya (soft modda) X-Kullanici-Kodu ile kimlik.
  */
 async function authOptional(req, res, next) {
@@ -42,11 +52,18 @@ async function authOptional(req, res, next) {
     // Soft modda yalnız X-Kullanici-Kodu başlığı kimliktir (gövde/sorgu user_code veri alanıdır)
     if (!req.user && !zorunlu) {
       const kod = req.get('x-kullanici-kodu') || null;
-      if (kod) {
-        const u = await getUser(pool, kod);
-        if (u && u.is_active !== false) {
-          req.user = u;
-          req.auth = { type: 'header', user_code: kod };
+      const u = kod ? await getUser(pool, kod) : null;
+      if (u && u.is_active !== false) {
+        req.user = u;
+        req.auth = { type: 'header', user_code: kod };
+      } else {
+        const varsayilan = localDefaultUserCode();
+        if (varsayilan) {
+          const vu = await getUser(pool, varsayilan);
+          if (vu && vu.is_active !== false) {
+            req.user = vu;
+            req.auth = { type: 'local_default', user_code: varsayilan };
+          }
         }
       }
     }
