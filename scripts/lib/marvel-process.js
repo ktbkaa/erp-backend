@@ -681,4 +681,104 @@ async function runWeek3(ctx, client) {
   return docs;
 }
 
-module.exports = { runWeek1, runWeek2, runWeek3, onaylaGkk, onaylaCkk };
+
+/** Ay sonu: tahsilat / ödeme, hammadde sayımı, fason sipariş + sevk, (2. ay) satış iadesi. */
+async function runMonthEnd(ctx) {
+  const tag = `${TAG.W3}-AYSONU`;
+  const { firma, plant, wh, master } = ctx;
+  log(`\n=== ${tag} — Tahsilat/Ödeme, Sayım, Fason, İade ===`);
+  const docs = { tahsilat: 0, odeme: 0 };
+
+  const acik = (await pool.query(
+    `SELECT i.id, i.partner_id, i.invoice_type, COALESCE(i.total_amount, 0) AS tutar
+       FROM invoices i
+      WHERE i.company_id=$1 AND i.invoice_type IN ('Satis','Alis')
+        AND NOT EXISTS (SELECT 1 FROM receipts_payments r WHERE r.invoice_id = i.id)
+      ORDER BY i.id`,
+    [firma.id],
+  )).rows;
+  for (const inv of acik) {
+    const tahsilat = inv.invoice_type === 'Satis';
+    const kayit = await apiAsUser('marvel.finans', 'POST', '/tahsilat-odemeler', {
+      type: tahsilat ? 'Tahsilat' : 'Odeme',
+      partner_id: inv.partner_id,
+      invoice_id: inv.id,
+      amount: Number(inv.tutar),
+      currency_code: 'TRY',
+      payment_method: 'Havale',
+      document_date: DATES.w3End,
+      description: `[${tag}] ${tahsilat ? 'tahsilat' : 'ödeme'} fatura #${inv.id}`,
+    }, firma.id).catch(() => null);
+    if (kayit?.id) {
+      await apiAsUser('marvel.finans', 'POST', `/tahsilat-odemeler/${kayit.id}/onayla`, {}, firma.id).catch(() => null);
+      docs[tahsilat ? 'tahsilat' : 'odeme'] += 1;
+    }
+  }
+
+  const alasim = master.items['MM-ZN-AL'];
+  const bakiye = Number((await pool.query(
+    `SELECT COALESCE(SUM(l.quantity * l.direction), 0) AS b
+       FROM stock_movement_lines l JOIN stock_movements m ON m.id = l.movement_id
+      WHERE m.warehouse_id=$1 AND l.item_id=$2`,
+    [wh.hmd.id, alasim.id],
+  )).rows[0].b);
+  if (bakiye > 5) {
+    const sayim = await apiAsUser('marvel.depo', 'POST', '/sayim-belgeleri', {
+      company_id: firma.id,
+      plant_id: plant.id,
+      warehouse_id: wh.hmd.id,
+      description: `[${tag}] Ay sonu hammadde sayımı (fire)`,
+      satirlar: [{ item_id: alasim.id, counted_quantity: bakiye - 3 }],
+    }, firma.id).catch(() => null);
+    if (sayim?.id) {
+      await apiAsUser('marvel.depo', 'POST', `/sayim-belgeleri/${sayim.id}/onayla`, {}, firma.id).catch(() => null);
+    }
+    docs.sayim = sayim?.id || null;
+  }
+
+  const fason = await apiAsUser('marvel.planlama', 'POST', '/fason/siparisler', {
+    partner_id: master.partners.tedResin.id,
+    plant_id: plant.id,
+    company_id: firma.id,
+    warehouse_id: wh.mam.id,
+    description: `[${tag}] Fason reçine dolum hizmeti`,
+    satirlar: [{ item_id: master.items['MM-EPOXY'].id, quantity: 10, uom_code: 'KG', unit_price: 35 }],
+  }, firma.id).catch(() => null);
+  if (fason?.id) {
+    // Fasoncunun emanet deposuna ürün bağını kullanıcı kurar (sistem stok-depo bağını kendiliğinden açmaz)
+    const emanet = (await pool.query(
+      `SELECT w.id FROM warehouses w WHERE w.warehouse_code LIKE 'FAS-%' AND w.warehouse_name ILIKE $1 ORDER BY w.id DESC LIMIT 1`,
+      [`%${master.partners.tedResin.partner_name.split(' ')[0]}%`],
+    )).rows[0];
+    if (emanet) {
+      await apiAsUser('marvel.depo', 'POST', '/stok-depo', {
+        item_id: master.items['MM-EPOXY'].id, warehouse_id: emanet.id, plant_id: plant.id, is_active: true,
+      }, firma.id).catch(() => null);
+    }
+    await apiAsUser('marvel.planlama', 'POST', `/fason/siparisler/${fason.id}/sevk`, {
+      from_warehouse_id: wh.hmd.id,
+      satirlar: [{ item_id: master.items['MM-EPOXY'].id, quantity: 10, uom_code: 'KG' }],
+      description: `[${tag}] fason sevk`,
+    }, firma.id).catch(() => null);
+  }
+  docs.fason = fason?.id || null;
+
+  if (ctx.cycle >= 4 && !ctx.iadeYapildi) {
+    const irs = (await pool.query(
+      `SELECT id FROM delivery_notes WHERE company_id=$1 AND status='Onayli' AND delivery_note_type <> 'IADE'
+       ORDER BY id DESC LIMIT 1`,
+      [firma.id],
+    )).rows[0];
+    if (irs) {
+      const satir = (await pool.query(`SELECT id FROM delivery_note_lines WHERE delivery_note_id=$1 ORDER BY id LIMIT 1`, [irs.id])).rows[0];
+      docs.iade = await apiAsUser('marvel.satis', 'POST', `/delivery_notes/${irs.id}/iade`, {
+        description: `[${tag}] Müşteri iadesi — boya hatası`,
+        miktarlar: satir ? { [satir.id]: 2 } : undefined,
+      }, firma.id).catch(() => null);
+      ctx.iadeYapildi = true;
+    }
+  }
+  return docs;
+}
+
+module.exports = { runWeek1, runWeek2, runWeek3, runMonthEnd, onaylaGkk, onaylaCkk };

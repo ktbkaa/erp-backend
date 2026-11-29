@@ -32,7 +32,7 @@ const {
   upsertErpUser,
 } = require('./lib/marvel-org');
 const { seedMasterData } = require('./lib/marvel-master');
-const { runWeek1, runWeek2, runWeek3 } = require('./lib/marvel-process');
+const { runWeek1, runWeek2, runWeek3, runMonthEnd } = require('./lib/marvel-process');
 
 const OUT_DIR = path.join(__dirname, '..', 'docs', 'metal-marvel', 'evidence');
 
@@ -188,6 +188,13 @@ async function main() {
       invoice_sender_alias: 'urn:mail:defaultgb@metalmarvel.demo',
       provider_code: 'MOCK',
     }, firma.id);
+    await api('POST', '/finans-nakit/banka-hesaplari', {
+      account_code: 'MM-GAR-TL', account_name: 'Metal Marvel Garanti TL', currency_code: 'TRY',
+      iban: 'TR320006200000000012345678',
+    }, firma.id).catch((e) => log(`  banka hesabı: ${e.message}`));
+    await api('POST', '/finans-nakit/kasa-hesaplari', {
+      cash_code: 'MM-KASA-TL', cash_name: 'Metal Marvel Merkez Kasa', currency_code: 'TRY',
+    }, firma.id).catch((e) => log(`  kasa: ${e.message}`));
     const m1 = master.partners?.mus1;
     if (m1?.tax_id) {
       for (const tur of ['EFATURA', 'EIRSALIYE']) {
@@ -269,6 +276,15 @@ async function main() {
     } catch (e) {
       log(`W3 fatal: ${e.message}`);
       cyc.hatalar.push({ step: 'W3', hata: e.message });
+    }
+    if (WEEKS > 1 && ctx.monthEnd) {
+      global.__SIM_TAG = `${TAG.W3}-AYSONU`;
+      try {
+        cyc.ay_sonu_islemleri = await runMonthEnd(ctx);
+      } catch (e) {
+        log(`Ay sonu fatal: ${e.message}`);
+        cyc.hatalar.push({ step: 'AYSONU', hata: e.message });
+      }
     }
     summary.errors.push(...cyc.hatalar.map((h) => ({ ...h, hafta: c + 1 })));
     summary.cycles.push(cyc);
