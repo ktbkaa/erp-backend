@@ -50,6 +50,7 @@ app.use(helmetMiddleware());
 // ALLOWED_ORIGINS (canlı); boşken geliştirmede her origin (Cursor Ports / önizleme)
 app.use(corsMiddleware());
 bodyParsers(app);
+app.use(require('./src/middleware/bosAlanNull').bosAlanNull);
 app.use((req, res, next) => {
     if (req.path === '/' || req.path.endsWith('.html') || req.path.endsWith('.js') || req.path.endsWith('.css')) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
