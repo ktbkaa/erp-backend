@@ -134,7 +134,7 @@ router.post('/eksikleri-tamamla', async (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const params = [];
-    const where = ['p.is_active = TRUE OR TRUE']; // liste: aktif+pasif
+    const where = ['TRUE']; // liste: aktif+pasif
     const firmaId = companyIdFromReq(req);
     if (firmaId) {
       params.push(firmaId);

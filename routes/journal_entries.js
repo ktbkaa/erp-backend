@@ -44,7 +44,7 @@ router.get('/', async (req, res) => {
     const liste = await pool.query(
       `
       SELECT id FROM journal_entries
-      WHERE ($1::int IS NULL OR company_id=$1 OR company_id IS NULL)
+      WHERE ($1::int IS NULL OR company_id=$1)
       ORDER BY id DESC
       LIMIT 500
       `,

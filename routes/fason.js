@@ -31,6 +31,20 @@ router.get('/parametreler', async (req, res) => {
   }
 });
 
+router.get('/parametreler/:id', async (req, res) => {
+  try {
+    const firmaId = companyId(req);
+    const r = await pool.query(
+      `SELECT * FROM subcontract_parameters WHERE id=$1 AND ($2::int IS NULL OR company_id=$2 OR company_id IS NULL)`,
+      [Number(req.params.id), firmaId || null],
+    );
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Fason parametresi bulunamadı.' });
+    res.json(r.rows[0]);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
 router.post('/parametreler', async (req, res) => {
   try {
     const cid = companyId(req) || req.body.company_id;
@@ -568,8 +582,10 @@ router.get('/sevkiyatlar', async (req, res) => {
       FROM subcontract_shipments s
       JOIN partners c ON c.id=s.partner_id
       JOIN subcontract_orders o ON o.id=s.order_id
+      WHERE ($1::int IS NULL OR s.company_id = $1)
       ORDER BY s.id DESC LIMIT 300
       `,
+      [companyId(req) || null],
     );
     res.json(r.rows);
   } catch (err) {
@@ -585,8 +601,10 @@ router.get('/tuketimler', async (req, res) => {
       FROM subcontract_consumptions t
       JOIN partners c ON c.id=t.partner_id
       JOIN subcontract_orders o ON o.id=t.order_id
+      WHERE ($1::int IS NULL OR t.company_id = $1)
       ORDER BY t.id DESC LIMIT 300
       `,
+      [companyId(req) || null],
     );
     res.json(r.rows);
   } catch (err) {

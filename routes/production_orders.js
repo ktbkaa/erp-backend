@@ -703,8 +703,10 @@ router.get('/siparis-adaylari', async (req, res) => {
               AND s.status IN ('Onayli', 'Acik', 'KismiSevk', 'SevkEdildi')
               AND st.item_type IN ('Mamul', 'YariMamul')
               AND sd.quantity > COALESCE(ue_sum.uretim_plan, 0)
+              AND ($1::int IS NULL OR s.company_id = $1)
             ORDER BY s.order_date DESC NULLS LAST, s.id DESC, sd.id
-            `
+            `,
+            [companyIdFromReq(req) || null]
         );
         res.json(result.rows);
     } catch (err) {

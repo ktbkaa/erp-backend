@@ -22,6 +22,7 @@ function trimOrNull(v) {
 }
 
 function num(v) {
+    if (v === null || v === undefined || v === '') return null;
     const n = Number(v);
     return Number.isFinite(n) ? n : null;
 }
@@ -47,6 +48,11 @@ router.get('/bagimsiz-ihtiyaclar', async (req, res, next) => {
         const params = [];
         if (req.query.is_active === 'true') where.push('b.is_active = TRUE');
         if (req.query.is_active === 'false') where.push('b.is_active = FALSE');
+        const firmaId = companyIdFromReq(req);
+        if (firmaId) {
+            params.push(firmaId);
+            where.push(`b.company_id = $${params.length}`);
+        }
         if (req.query.item_id) {
             params.push(Number(req.query.item_id));
             where.push(`b.item_id = $${params.length}`);
