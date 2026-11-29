@@ -366,6 +366,11 @@ router.post('/siparisler', async (req, res) => {
       }
 
       await client.query(`UPDATE partners SET is_subcontractor=TRUE WHERE id=$1 AND is_subcontractor=FALSE`, [b.partner_id]);
+      // Emanet deposu sipariş anında açılır: kullanıcı sevkten önce ürünleri bu depoya bağlayabilsin
+      // (stok-depo bağı otomatik kurulmaz; sevk içinde açılan depo hata halinde geri alınıyordu)
+      await fason.ensureEmanetWarehouse(client, {
+        companyId: companyId(req) || b.company_id || null, plantId: b.plant_id || null, partnerId: b.partner_id,
+      });
       const no = b.order_no || await nextDocumentNo(client, 'FASON_SIPARIS');
       const baslik = await client.query(
         `

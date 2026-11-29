@@ -79,13 +79,27 @@ function pgErrorResponse(err) {
 /**
  * Route içi catch bloklarında: veri hatasını 4xx'e çevirir, gerçek sunucu hatasını loglayıp 500 döner.
  */
+/** Stok motorunun iş kuralı hataları (err.status taşımaz) kullanıcı hatasıdır. */
+const BUSINESS_ERROR_CODES = new Set([
+  'YETERSIZ_STOK', 'PARTI_CIKIS_ENGEL', 'PARTI_ZORUNLU', 'PARTI_BULUNAMADI', 'STOK_DEPO_YOK', 'STOK_NEGATIF',
+]);
+
+function errorStatus(err) {
+  if (err?.status || err?.statusCode) return err.status || err.statusCode;
+  if (BUSINESS_ERROR_CODES.has(err?.code)) return 400;
+  return 500;
+}
+
 function sendRouteError(res, err, req = res.req) {
   if (res.headersSent) return undefined;
   const pg = pgErrorResponse(err);
   if (pg) return res.status(pg.status).json(pg.body);
-  const status = err?.status || err?.statusCode || 500;
+  const status = errorStatus(err);
   if (status >= 500) console.error('[API]', req?.method, req?.originalUrl, err);
-  return res.status(status).json({ hata: err?.message || 'Sunucu hatası', kod: err?.kod || defaultErrorCode(status) });
+  return res.status(status).json({
+    hata: err?.message || 'Sunucu hatası',
+    kod: err?.kod || (BUSINESS_ERROR_CODES.has(err?.code) ? err.code : defaultErrorCode(status)),
+  });
 }
 
 function errorHandler(err, req, res, next) {
@@ -103,7 +117,7 @@ function errorHandler(err, req, res, next) {
   }
   const { kilitHatasiYanit } = require('../services/belgeKilitService');
   if (kilitHatasiYanit(res, err, req)) return undefined;
-  const status = err.status || err.statusCode || 500;
+  const status = errorStatus(err);
   const body = {
     hata: err.message || 'Sunucu hatası',
     kod: err.kod || defaultErrorCode(status),
