@@ -124,7 +124,7 @@ router.post('/login', limiters.login, validateBody(schemas.login), async (req, r
       if (!parola || !dogrulaParola(parola, u.password_hash)) {
         return res.status(401).json({ hata: 'Parola hatalı.' });
       }
-    } else if (await isAuthRequired()) {
+    } else if (await isAuthRequired(req)) {
       // Parolasız kullanıcı, zorunlu kimlikte (production / AUTH_ZORUNLU) hangi parola gelirse gelsin giremez
       return res.status(401).json({
         hata: 'Parola tanımlı değil; yönetici parola atamalı.',
@@ -231,7 +231,7 @@ router.get('/me', async (req, res, next) => {
     if (bearer) {
       kod = verifiedUserCode(bearer);
       if (!kod) return res.status(401).json({ hata: 'Token geçersiz veya süresi dolmuş.' });
-    } else if (!(await isAuthRequired())) {
+    } else if (!(await isAuthRequired(req))) {
       kod = req.get('x-kullanici-kodu') || null;
     }
     if (!kod) return res.status(401).json({ hata: 'Kimlik yok.' });

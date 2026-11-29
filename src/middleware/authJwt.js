@@ -7,12 +7,24 @@ const { parametreAl, getUser } = require('../utils/yetki');
  * - NODE_ENV=production → her zaman zorunlu (ERP_AUTH_SOFT yok sayılır)
  * - ERP_AUTH_SOFT=1 → soft (lokal/CI)
  * - ERP_AUTH_REQUIRED=true → zorunlu (parametreye bakmadan)
+ * - Üretim dışında aynı makineden (loopback, proxy başlığı yok) gelen istek → soft
+ *   (kapatmak için ERP_AUTH_LOCAL_BYPASS=0)
  * - Aksi halde system_parameters.AUTH_ZORUNLU (varsayılan Evet)
  */
-async function isAuthRequired() {
+const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
+
+function isLocalMachineRequest(req) {
+  if (!req) return false;
+  if (String(process.env.ERP_AUTH_LOCAL_BYPASS || '').trim() === '0') return false;
+  if (req.get?.('x-forwarded-for') || req.get?.('forwarded') || req.get?.('x-real-ip')) return false;
+  return LOOPBACK.has(String(req.socket?.remoteAddress || ''));
+}
+
+async function isAuthRequired(req) {
   if (String(process.env.NODE_ENV || '').toLowerCase() === 'production') return true;
   if (String(process.env.ERP_AUTH_SOFT || '').trim() === '1') return false;
   if (String(process.env.ERP_AUTH_REQUIRED || '').toLowerCase() === 'true') return true;
+  if (isLocalMachineRequest(req)) return false;
   const v = String(await parametreAl(pool, 'AUTH_ZORUNLU', 'Evet')).toLowerCase();
   return v === 'evet';
 }
@@ -48,7 +60,7 @@ async function authOptional(req, res, next) {
         /* geçersiz token — zorunluluk aşağıda */
       }
     }
-    const zorunlu = await isAuthRequired();
+    const zorunlu = await isAuthRequired(req);
     // Soft modda yalnız X-Kullanici-Kodu başlığı kimliktir (gövde/sorgu user_code veri alanıdır)
     if (!req.user && !zorunlu) {
       const kod = req.get('x-kullanici-kodu') || null;
@@ -76,7 +88,7 @@ async function authOptional(req, res, next) {
 async function authRequired(req, res, next) {
   const p = req.path || '';
   if (p === '/health' || p.startsWith('/auth/')) return next();
-  const zorunlu = await isAuthRequired();
+  const zorunlu = await isAuthRequired(req);
   if (!req.user && zorunlu) {
     return res.status(401).json({ hata: 'Kimlik doğrulama gerekli (Bearer JWT).' });
   }
@@ -138,4 +150,5 @@ module.exports = {
   assertModulePermission,
   parseJsonArr,
   isAuthRequired,
+  isLocalMachineRequest,
 };

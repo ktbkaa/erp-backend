@@ -49,7 +49,7 @@ bash scripts/cloud/bootstrap.sh start     # PostgreSQL + sunucu (tmux: erp-serve
 
 Idempotent; veri silmez. `DATABASE_URL` tanımlıysa (Cursor Secrets) yerel PostgreSQL kurulmaz. Üretilen `.env` yerelde kalır, git'e girmez.
 
-**Yerel giriş:** `.env` içinde `ERP_AUTH_SOFT=1` + `ERP_LOCAL_DEFAULT_USER=owner` iken kimliksiz / bilinmeyen kullanıcı kodlu istekler `owner` olarak işlenir; kullanıcı seçmek gerekmez. Yalnız yerel içindir — `NODE_ENV=production` iken soft mod hiçbir zaman açılmaz. Paylaşılan sunucuda açmayın.
+**Yerel giriş:** Üretim dışında (`NODE_ENV` ≠ `production`) aynı makineden gelen (loopback, proxy başlığı yok) istekler kimlik istemez; `.env` ayarı gerekmez (kapatmak: `ERP_AUTH_LOCAL_BYPASS=0`). Docker/Render `NODE_ENV=production` ile çalıştığı için orada her zaman giriş zorunludur. Ek olarak `.env` içinde `ERP_AUTH_SOFT=1` + `ERP_LOCAL_DEFAULT_USER=owner` iken kimliksiz / bilinmeyen kullanıcı kodlu istekler `owner` olarak işlenir; kullanıcı seçmek gerekmez. Yalnız yerel içindir — `NODE_ENV=production` iken soft mod hiçbir zaman açılmaz. Paylaşılan sunucuda açmayın.
 
 ### `.env` özeti
 
