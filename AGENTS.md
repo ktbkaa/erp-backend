@@ -51,6 +51,10 @@ Idempotent; veri silmez. `DATABASE_URL` tanımlıysa (Cursor Secrets) yerel Post
 
 **Yerel giriş:** Üretim dışında (`NODE_ENV` ≠ `production`) aynı makineden gelen (loopback, proxy başlığı yok) istekler kimlik istemez; `.env` ayarı gerekmez (kapatmak: `ERP_AUTH_LOCAL_BYPASS=0`). Docker/Render `NODE_ENV=production` ile çalıştığı için orada her zaman giriş zorunludur. Ek olarak `.env` içinde `ERP_AUTH_SOFT=1` + `ERP_LOCAL_DEFAULT_USER=owner` iken kimliksiz / bilinmeyen kullanıcı kodlu istekler `owner` olarak işlenir; kullanıcı seçmek gerekmez. Yalnız yerel içindir — `NODE_ENV=production` iken soft mod hiçbir zaman açılmaz. Paylaşılan sunucuda açmayın.
 
+### Windows'ta güncelle + yeniden başlat (tek tık)
+
+`tools/ERP-GUNCELLE-BASLAT.bat`: ERP klasörünü bulur, `main`'e geçip çeker (yerel değişiklikler stash'e alınır, eski dal silinmez), `npm install` + `migrate` çalıştırır, 3000 portundaki eski sunucuyu kapatıp yenisini açar. Kod güncellense de çalışan Node süreci yeniden başlatılmadıkça eski kod çalışmaya devam eder; yerel panel (`tools/erp-local-panel`) senkronu sunucuyu yeniden başlatmaz.
+
 ### `.env` özeti
 
 Şablon: `.env.example` (şifre/token yok). Yerel için `DB_*`; PaaS için `DATABASE_URL`.
