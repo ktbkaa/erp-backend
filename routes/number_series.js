@@ -9,6 +9,7 @@ const {
     peekStockMovementNo,
 } = require('../src/utils/kodUretici');
 const { requireAdmin } = require('../src/middleware/authorize');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 router.get('/', async (req, res) => {
     try {
@@ -37,7 +38,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -64,7 +65,7 @@ router.get('/stok-hareket/peek', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -86,7 +87,7 @@ router.post('/stok-hareket/peek', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -111,7 +112,7 @@ router.post('/stok-hareket/ayir', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -140,7 +141,7 @@ router.post('/ayir-prefixed', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -161,7 +162,7 @@ router.get('/:seriKodu', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -187,7 +188,7 @@ router.post('/:seriKodu/ayir', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -226,7 +227,7 @@ router.put('/:seriKodu', requireAdmin, async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -256,7 +257,7 @@ router.post('/', requireAdmin, async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -277,7 +278,7 @@ router.delete('/:seriKodu', requireAdmin, async (req, res) => {
                 kod: 'ERR-FK-23503',
             });
         }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

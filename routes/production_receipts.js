@@ -7,6 +7,7 @@ const { allocateConsumptionLots } = require('../src/services/partiService');
 const { getProductionParams } = require('../src/services/productionParamsService');
 const { assertWarehousePermission, assertModulePermission } = require('../src/middleware/authJwt');
 const { auditYaz } = require('../src/services/auditService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getReceipt(id) {
     const g = await pool.query(
@@ -214,7 +215,7 @@ router.get('/onizleme', async (req, res) => {
             operasyonlar: emir.operasyonlar || [],
         });
     } catch (err) {
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -250,7 +251,7 @@ router.get('/', async (req, res) => {
                 kod: 'ERR-FK-23503',
             });
         }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -260,7 +261,7 @@ router.get('/:id', async (req, res) => {
         if (!giris) return res.status(404).json({ hata: 'Üretim girişi bulunamadı.' });
         res.json(giris);
     } catch (err) {
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -359,7 +360,7 @@ router.delete('/:id', async (req, res) => {
         if (err.code === '23503') {
             return res.status(409).json({ hata: 'Bağlı stok hareketleri nedeniyle silinemedi.' });
         }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

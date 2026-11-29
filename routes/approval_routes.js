@@ -4,6 +4,7 @@ const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getRouting(id) {
   const r = await pool.query(
@@ -66,7 +67,7 @@ router.get('/', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -82,7 +83,7 @@ router.get('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -99,7 +100,7 @@ async function saveSteps(client, rotaId, adimlar) {
       const rr = await client.query('SELECT role_name FROM approval_roles WHERE id=$1', [rolId]);
       // keep role_id for optional link; name from assignment
     }
-    const sn = a.line_no != null ? Number(a.line_no) : sira;
+    const sn = a.line_no != null && a.line_no !== '' ? Number(a.line_no) : sira;
     await client.query(
       `
       INSERT INTO approval_route_steps (
@@ -118,11 +119,11 @@ async function saveSteps(client, rotaId, adimlar) {
         rolAdi || a.step_name || null,
         a.is_required,
         a.is_parallel,
-        a.min_amount != null ? a.min_amount : null,
+        a.min_amount != null && a.min_amount !== '' ? Number(a.min_amount) : null,
         a.send_mail,
         a.send_sms,
         a.value_editable,
-        a.send_back_line != null ? a.send_back_line : null,
+        a.send_back_line != null && a.send_back_line !== '' ? Number(a.send_back_line) : null,
         a.description || null,
       ],
     );
@@ -173,7 +174,7 @@ router.post('/', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -224,7 +225,7 @@ router.put('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -240,7 +241,7 @@ router.delete('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

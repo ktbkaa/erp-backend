@@ -426,6 +426,17 @@ async function transferStockStatus(client, {
     if (!STATULER.includes(kaynakStatu) || !STATULER.includes(hedefStatu)) {
         throw new Error('Geçersiz statü transferi.');
     }
+    let parcalar = [{ lot_id: partiId, quantity }];
+    if (!partiId) {
+        const { allocateConsumptionLots } = require('./partiService');
+        const alloc = await allocateConsumptionLots(client, {
+            depoId,
+            itemId: stokId,
+            quantity,
+            stokStatu: kaynakStatu,
+        });
+        if (alloc.tracked) parcalar = alloc.lines.map((l) => ({ lot_id: l.lot_id, quantity: l.quantity }));
+    }
     return createStockMovement(client, {
         hareketTipi: 'DUZELTME',
         isYeriId,
@@ -434,26 +445,26 @@ async function transferStockStatus(client, {
         belgeId,
         description: description || `Statü ${kaynakStatu} → ${hedefStatu}`,
         depoZorunluAtla: true,
-        satirlar: [
+        satirlar: parcalar.flatMap((p) => [
             {
                 item_id: stokId,
-                quantity,
+                quantity: p.quantity,
                 direction: -1,
                 uom_code,
-                lot_id: partiId,
+                lot_id: p.lot_id,
                 stock_status: kaynakStatu,
                 statu_cikis_izin: true,
             },
             {
                 item_id: stokId,
-                quantity,
+                quantity: p.quantity,
                 direction: 1,
                 uom_code,
-                lot_id: partiId,
+                lot_id: p.lot_id,
                 stock_status: hedefStatu,
                 otomatik_parti: false,
             },
-        ],
+        ]),
     });
 }
 
@@ -475,7 +486,19 @@ async function transferBetweenWarehouses(client, {
     statuCikisIzin = false,
     depoZorunluAtla = false,
 }) {
-    // Çıkış
+    // Lot verilmediyse lot takipli stokta kaynak depodaki partiler FIFO taşınır; aksi halde
+    // lot'lu bakiye varken lotsuz çıkış kuralı (BUG-008) transferi reddeder.
+    let parcalar = [{ lot_id: partiId, quantity }];
+    if (!partiId) {
+        const { allocateConsumptionLots } = require('./partiService');
+        const alloc = await allocateConsumptionLots(client, {
+            depoId: kaynakDepoId,
+            itemId: stokId,
+            quantity,
+            stokStatu,
+        });
+        if (alloc.tracked) parcalar = alloc.lines.map((l) => ({ lot_id: l.lot_id, quantity: l.quantity }));
+    }
     const cikis = await createStockMovement(client, {
         hareketTipi: 'TRANSFER',
         isYeriId,
@@ -485,15 +508,15 @@ async function transferBetweenWarehouses(client, {
         belgeId,
         description: description || `Transfer → depo ${hedefDepoId}`,
         depoZorunluAtla,
-        satirlar: [{
+        satirlar: parcalar.map((p) => ({
             item_id: stokId,
-            quantity,
+            quantity: p.quantity,
             direction: -1,
             uom_code,
-            lot_id: partiId,
+            lot_id: p.lot_id,
             stock_status: stokStatu,
             statu_cikis_izin: statuCikisIzin,
-        }],
+        })),
     });
     const giris = await createStockMovement(client, {
         hareketTipi: 'TRANSFER',
@@ -504,15 +527,15 @@ async function transferBetweenWarehouses(client, {
         description: description || `Transfer ← depo ${kaynakDepoId}`,
         bagliHareketId: cikis.hareket.id,
         depoZorunluAtla,
-        satirlar: [{
+        satirlar: parcalar.map((p) => ({
             item_id: stokId,
-            quantity,
+            quantity: p.quantity,
             direction: 1,
             uom_code,
-            lot_id: partiId,
+            lot_id: p.lot_id,
             stock_status: stokStatu,
             otomatik_parti: false,
-        }],
+        })),
     });
     return { cikis, giris };
 }

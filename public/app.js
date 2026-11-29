@@ -1149,7 +1149,7 @@ const MODULES = [
       {
         id: 'e-belge',
         title: 'e-Belge',
-        screenIds: ['e-belge-kuyruk'],
+        screenIds: ['e-belge-kuyruk', 'e-belge-ayarlari', 'e-belge-mukellefler'],
       },
     ],
     screens: [
@@ -1400,6 +1400,7 @@ const MODULES = [
         endpoint: '/cari-mutabakat',
         crud: false,
         readOnly: true,
+        listActions: [],
         banner: 'Açık fatura bakiyesi ile cari hareket net bakiyesini karşılaştırır. Muhasebeleştirilmemiş faturalar ayrıca işaretlenir.',
         filters: [
           { key: 'partner_id', label: 'Cari', type: 'lookup', lookup: 'partners', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', queryParam: true },
@@ -1443,6 +1444,73 @@ const MODULES = [
           { key: 'last_error', label: 'Hata' },
           { key: 'queued_at', label: 'Kuyruk' },
           { key: 'sent_at', label: 'Gönderim' },
+        ],
+      },
+      {
+        id: 'e-belge-ayarlari',
+        techId: 'FIN-EDOC-SET-001',
+        businessNameEn: 'EDocumentSettingsScreen',
+        title: 'e-Belge Ayarları',
+        endpoint: '/e-belge/ayarlar',
+        crud: true,
+        listActions: ['yeni', 'incele', 'duzelt'],
+        banner: 'Seçili firmanın e-Fatura / e-Arşiv / e-İrsaliye gönderici bilgileri. Gönderici adresinde il ve ilçe zorunludur; eksikse e-Belge hazırlanamaz. Firma başına tek kayıt.',
+        filters: [],
+        columns: [
+          { key: 'company_code', label: 'Firma', mono: true },
+          { key: 'company_name', label: 'Firma adı' },
+          { key: 'city', label: 'İl' },
+          { key: 'district', label: 'İlçe' },
+          { key: 'despatch_sender_alias', label: 'İrsaliye etiketi' },
+          { key: 'invoice_sender_alias', label: 'Fatura etiketi' },
+          { key: 'provider_code', label: 'Sağlayıcı' },
+        ],
+        masterFields: [
+          { key: 'street_name', label: 'Cadde / sokak', required: true },
+          { key: 'building_number', label: 'Bina no' },
+          { key: 'district', label: 'İlçe', required: true },
+          { key: 'city', label: 'İl', required: true },
+          { key: 'postal_code', label: 'Posta kodu' },
+          { key: 'country_name', label: 'Ülke' },
+          { key: 'despatch_sender_alias', label: 'e-İrsaliye gönderici etiketi (urn:mail:…)' },
+          { key: 'invoice_sender_alias', label: 'e-Fatura gönderici etiketi (urn:mail:…)' },
+          { key: 'provider_code', label: 'Sağlayıcı', type: 'select', options: ['', 'MOCK', 'REST', 'GIB_PORTAL'] },
+          { key: 'despatch_prefix', label: 'İrsaliye seri öneki (3 hane)' },
+          { key: 'invoice_prefix', label: 'e-Fatura seri öneki (3 hane)' },
+          { key: 'archive_prefix', label: 'e-Arşiv seri öneki (3 hane)' },
+          { key: 'default_profile', label: 'Varsayılan senaryo', type: 'select', options: ['TICARIFATURA', 'TEMELFATURA'] },
+          { key: 'iban', label: 'IBAN' },
+          { key: 'bank_name', label: 'Banka' },
+          { key: 'pdf_template', label: 'PDF şablonu', type: 'select', options: ['standart', 'matbu'] },
+          { key: 'pdf_footer_note', label: 'PDF alt not', type: 'textarea' },
+        ],
+      },
+      {
+        id: 'e-belge-mukellefler',
+        techId: 'FIN-EDOC-REG-001',
+        businessNameEn: 'EDocumentRegisteredUsersScreen',
+        title: 'e-Belge Mükellefleri',
+        endpoint: '/e-belge/mukellefler',
+        crud: true,
+        listActions: ['yeni', 'incele'],
+        banner: 'GİB e-Fatura / e-İrsaliye kayıtlı kullanıcıları (alıcı posta kutusu etiketleri). Cari kartındaki VKN/TCKN bu listede varsa e-Belge, yoksa e-Arşiv / matbu irsaliye kullanılır.',
+        filters: [
+          { key: 'tax_id', label: 'VKN / TCKN', queryParam: true },
+          { key: 'document_kind', label: 'Tür', queryParam: true },
+        ],
+        columns: [
+          { key: 'tax_id', label: 'VKN / TCKN', mono: true },
+          { key: 'document_kind', label: 'Tür' },
+          { key: 'alias', label: 'Etiket' },
+          { key: 'title', label: 'Unvan' },
+          { key: 'source', label: 'Kaynak' },
+          { key: 'updated_at', label: 'Güncelleme' },
+        ],
+        masterFields: [
+          { key: 'tax_id', label: 'VKN / TCKN', required: true },
+          { key: 'document_kind', label: 'Tür', type: 'select', options: ['EFATURA', 'EIRSALIYE'], required: true },
+          { key: 'alias', label: 'Posta kutusu etiketi (urn:mail:…)', required: true },
+          { key: 'title', label: 'Unvan' },
         ],
       },
     ],
@@ -3824,6 +3892,7 @@ const MODULES = [
         endpoint: '/bom/patlatma',
         crud: false,
         readOnly: true,
+        listActions: [],
         codeField: 'list_code',
         nameField: 'description',
         banner: 'Mamul/ağaç + miktar ile çok seviyeli patlatma (yarı mamul ağaçları dahil, seviye yolu + toplam ihtiyaç). Fire % satırdan uygulanır.',
@@ -4089,6 +4158,7 @@ const MODULES = [
         endpoint: '/mrp/calismalar',
         crud: false,
         readOnly: true,
+        listActions: [],
         mrpTalepAction: true,
         mrpUretimAction: true,
         mrpSonucMode: true,
@@ -4960,6 +5030,7 @@ const MODULES = [
         endpoint: '/is-merkezi-yuku',
         crud: false,
         readOnly: true,
+        listActions: [],
         banner: 'Açık iş emri operasyonlarından kapasite / yük. CRP_OP_TIME=Evet iken rota op_time kullanılır (finite çizelge değil).',
         filters: [
           { key: 'horizon_days', label: 'Ufuk (gün)', type: 'number', queryParam: true },
@@ -5398,6 +5469,7 @@ const MODULES = [
         endpoint: '/uretim-parametreleri/dogrula',
         crud: false,
         readOnly: true,
+        listActions: [],
         listResponseKey: 'satirlar',
         banner: 'Tüm firmalarda parametre kapsamı ve fazla üretim engeli senaryosu (plan=100, üretilen=90, giriş=15).',
         columns: [
@@ -5638,7 +5710,9 @@ const MODULES = [
         businessNameEn: 'SubcontractShipmentScreen',
         title: 'Fasona Malzeme Sevki',
         endpoint: '/fason/sevkiyatlar',
-        crud: true,
+        crud: false,
+        readOnly: true,
+        listActions: [],
         codeField: 'shipment_no',
         nameField: 'partner_name',
         filters: [{ key: 'shipment_no', label: 'Sevk no' }],
@@ -5665,7 +5739,9 @@ const MODULES = [
         businessNameEn: 'SubcontractConsumptionScreen',
         title: 'Fason Malzeme Tüketimi',
         endpoint: '/fason/tuketimler',
-        crud: true,
+        crud: false,
+        readOnly: true,
+        listActions: [],
         codeField: 'consumption_no',
         nameField: 'partner_name',
         filters: [{ key: 'consumption_no', label: 'Belge no' }],
@@ -5690,7 +5766,9 @@ const MODULES = [
         businessNameEn: 'SubcontractReceiptScreen',
         title: 'Fason Ürün Teslim Alma',
         endpoint: '/fason/teslimatlar',
-        crud: true,
+        crud: false,
+        readOnly: true,
+        listActions: [],
         codeField: 'receipt_no',
         nameField: 'partner_name',
         filters: [{ key: 'receipt_no', label: 'Teslim no' }],
@@ -5722,6 +5800,7 @@ const MODULES = [
         businessNameEn: 'SubcontractConsignmentStockScreen',
         title: 'Fasoncu Emanet Stokları',
         endpoint: '/fason/emanet-stok',
+        listActions: [],
         crud: false,
         codeField: 'item_code',
         nameField: 'item_name',
@@ -6258,6 +6337,7 @@ const MODULES = [
         title: 'Muhasebe Dönemleri',
         endpoint: '/muhasebe-donemleri',
         crud: false,
+        listActions: ['incele'],
         codeField: 'period_no',
         nameField: 'status',
         approveAction: { label: 'Dönemi Kapat', path: '/muhasebe-donemleri/{id}/kapat' },
@@ -6386,6 +6466,7 @@ const MODULES = [
         endpoint: '/fatura-kontrolleri',
         crud: false,
         readOnly: true,
+        listActions: [],
         filters: [
           { key: 'invoice_no', label: 'Fatura' },
           { key: 'result', label: 'Sonuç' },
@@ -6691,6 +6772,7 @@ const MODULES = [
         businessNameEn: 'TrialBalanceReport',
         title: 'Mizan',
         endpoint: '/mizan',
+        listActions: [],
         crud: false,
         codeField: 'account_code',
         nameField: 'account_name',
@@ -6714,6 +6796,7 @@ const MODULES = [
         businessNameEn: 'JournalReport',
         title: 'Yevmiye Defteri',
         endpoint: '/finans-raporlar/yevmiye',
+        listActions: [],
         crud: false,
         codeField: 'document_no',
         nameField: 'account_code',
@@ -6737,6 +6820,7 @@ const MODULES = [
         businessNameEn: 'BalanceSheetReport',
         title: 'Bilanço',
         endpoint: '/finans-raporlar/bilanco',
+        listActions: [],
         crud: false,
         codeField: 'sinif',
         nameField: 'first_name',
@@ -6757,6 +6841,7 @@ const MODULES = [
         businessNameEn: 'IncomeStatementReport',
         title: 'Gelir Tablosu',
         endpoint: '/finans-raporlar/gelir-tablosu',
+        listActions: [],
         crud: false,
         codeField: 'account_code',
         nameField: 'account_name',
@@ -6780,6 +6865,7 @@ const MODULES = [
         businessNameEn: 'CockpitDashboardScreen',
         title: 'Kokpit',
         endpoint: '/kokpit',
+        listActions: [],
         crud: false,
         readOnly: true,
         filters: [
@@ -7473,6 +7559,7 @@ const MODULES = [
         businessNameEn: 'ProjectDashboardScreen',
         title: 'Proje Özeti',
         endpoint: '/prj-dashboard/overview',
+        listActions: [],
         crud: false,
         codeField: 'project_code',
         nameField: 'project_name',
@@ -7533,6 +7620,7 @@ const MODULES = [
         businessNameEn: 'ProjectPortfolioScreen',
         title: 'Portföy Özeti',
         endpoint: '/prj-dashboard/portfolio',
+        listActions: [],
         crud: false,
         codeField: 'project_code',
         nameField: 'project_name',
@@ -7560,6 +7648,7 @@ const MODULES = [
         businessNameEn: 'ProjectBoardScreen',
         title: 'Kanban',
         endpoint: '/prj-board',
+        listActions: [],
         crud: false,
         codeField: 'board_code',
         nameField: 'board_name',
@@ -7713,6 +7802,7 @@ const MODULES = [
         businessNameEn: 'ProjectWorkloadScreen',
         title: 'Kaynak İş Yükü',
         endpoint: '/prj-planning/workload',
+        listActions: [],
         crud: false,
         codeField: 'user_code',
         nameField: 'user_name',
@@ -7737,6 +7827,7 @@ const MODULES = [
         businessNameEn: 'ProjectBudgetScreen',
         title: 'Proje Bütçesi',
         endpoint: '/prj-budget',
+        listActions: [],
         crud: false,
         codeField: 'project_code',
         nameField: 'project_code',
@@ -8382,6 +8473,7 @@ const MODULES = [
         businessNameEn: 'AttendanceDayScreen',
         title: 'Günlük Puantaj',
         endpoint: '/hr-puantaj/gunluk',
+        listActions: [],
         crud: false,
         readOnly: true,
         columns: [
@@ -8511,6 +8603,7 @@ const MODULES = [
         businessNameEn: 'LeaveBalanceScreen',
         title: 'İzin Bakiyeleri',
         endpoint: '/hr-izin/bakiyeler',
+        listActions: [],
         crud: false,
         readOnly: true,
         columns: [
@@ -8913,6 +9006,7 @@ const MODULES = [
         crud: false,
         readOnly: false,
         approvalInbox: true,
+        resourceEndpoint: '/onay-kayitlari',
         listActions: ['incele'],
         codeField: 'approval_no',
         nameField: 'document_summary',
@@ -9005,6 +9099,8 @@ const MODULES = [
         crud: false,
         readOnly: false,
         approvalInbox: true,
+        resourceEndpoint: '/onay-kayitlari',
+        listActions: ['incele'],
         codeField: 'approval_no',
         nameField: 'document_summary',
         approveAction: { label: 'Onayla', path: '/onay-kayitlari/{id}/onayla' },
@@ -9580,6 +9676,8 @@ const MODULES = [
         title: 'Firma Lisans Atamaları',
         endpoint: '/lisanslar/firma/liste',
         crud: true,
+        resourceEndpoint: '/lisanslar/firma',
+        listActions: ['yeni', 'incele'],
         codeField: 'id',
         nameField: 'license_name',
         columns: [
@@ -9872,6 +9970,7 @@ const MODULES = [
         endpoint: '/audit-log',
         crud: false,
         readOnly: true,
+        listActions: [],
         filters: [
           { key: 'table_name', label: 'Tablo', queryParam: true },
           { key: 'ekran', label: 'Ekran / yol', queryParam: true },
@@ -12508,6 +12607,15 @@ function isDeliveryNoteManagementScreen(screenOrId) {
   return canonicalScreenId(screenOrId) === 'irsaliye-yonetimi';
 }
 
+/** İrsaliye / satış faturası ekranlarında e-Belge türü (gönderim düğmesi için). */
+function eBelgeDocumentType(screen) {
+  if (!screen) return null;
+  const ep = String(screen.endpoint || '').split('?')[0];
+  if (ep === '/delivery_notes' || isDeliveryNoteManagementScreen(screen)) return 'Irsaliye';
+  if (ep === '/invoices' || isInvoiceManagementScreen(screen)) return 'Fatura';
+  return null;
+}
+
 function isInvoiceManagementScreen(screenOrId) {
   return canonicalScreenId(screenOrId) === 'fatura-yonetimi';
 }
@@ -13158,7 +13266,7 @@ function updateFormCrudButtons(screen) {
   );
   // İş akışı (crud:false): formda Yeni/Kopyala/Sil yok; İncele→Düzelt geçişi kalabilir
   const canYeni = listActs.has('yeni') && screen.crud !== false;
-  const canDuzelt = listActs.has('duzelt') || listActs.has('incele');
+  const canDuzelt = !screen.readOnly && !screen.approvalInbox && (listActs.has('duzelt') || listActs.has('incele'));
   const canKopyala = listActs.has('kopyala') && screen.crud !== false;
   const canSil = listActs.has('sil') && screen.crud !== false;
 
@@ -17211,6 +17319,8 @@ const LOOKUP_ENDPOINTS = {
   'mrp-calismalar': '/mrp/calismalar',
   'cari-mutabakat': '/cari-mutabakat',
   'e-belge-kuyruk': '/e-belge',
+  'e-belge-ayarlari': '/e-belge/ayarlar',
+  'e-belge-mukellefler': '/e-belge/mukellefler',
   'uretim-planlari': '/uretim-planlari',
   'uretim-emri-tipleri': '/uretim-emri-tipleri?is_active=true',
   'stok-depo': '/stok-depo?is_active=true',
@@ -17695,7 +17805,8 @@ function fieldControl(field, value, attrName = 'data-master', extraAttrs = '', c
       if (!fieldControl._segSeq) fieldControl._segSeq = 0;
       fieldControl._segSeq += 1;
       const radioName = `seg_${String(attrName || 'f').replace(/[^a-z0-9]+/gi, '_')}_${field.key}_${fieldControl._segSeq}`;
-      const cur = (v === '' || v == null) ? optVal(opts[0]) : v;
+      // Yeni kayıtta ilk seçenek varsayılan; mevcut kayıtta boş değer boş kalır (kayıtta değer uydurulmaz)
+      const cur = (v === '' || v == null) ? (state.formMode === 'yeni' ? optVal(opts[0]) : null) : v;
       return `<div class="seg-toggle" role="radiogroup" aria-label="${escAttr(field.label || field.key)}">${opts.map((o) => {
         const ov = optVal(o);
         const on = String(cur) === String(ov);
@@ -22494,6 +22605,17 @@ function renderFormUnsafe(screen) {
       secBtn.hidden = !secShow;
       if (secShow) secBtn.textContent = secLabel;
     }
+    const ebBtn = $('#btnFormEBelge');
+    if (ebBtn) {
+      const ebType = eBelgeDocumentType(screen);
+      const gonderildi = ['Gonderildi', 'Kabul', 'KabulEdildi', 'Kuyrukta'].includes(String(rec.e_document_status || ''));
+      const alisBelgesi = /alis|alış/i.test(String(rec.invoice_type || rec.delivery_type || rec.document_direction || ''));
+      const matbu = Boolean(String(rec.paper_series || '').trim() && String(rec.paper_sequence || '').trim());
+      const ebShow = Boolean(ebType && !alisBelgesi && !(ebType === 'Irsaliye' && matbu) && rec.id && state.formMode !== 'yeni' && state.formMode !== 'kopyala'
+        && !['Taslak', 'Iptal'].includes(String(rec.status || '')) && !gonderildi);
+      ebBtn.hidden = !ebShow;
+      ebBtn.dataset.ebType = ebType || '';
+    }
     if (screen.id === 'crm-gorevler') {
       show = Boolean(screen.approveAction && ['Acik', 'Devam'].includes(rec.status));
     }
@@ -22901,6 +23023,7 @@ function enableDetailTableColumnResize(screen) {
 
 function readFieldValue(el, field) {
   if (!el) return undefined;
+  if (el.type === 'radio' && !el.checked) return null;
   if (field.type === 'checkbox') {
     if (field.checkValue != null) {
       return el.checked ? field.checkValue : (field.uncheckValue ?? null);
@@ -22910,6 +23033,7 @@ function readFieldValue(el, field) {
     return el.checked;
   }
   if (field.type === 'number') return el.value === '' ? null : Number(el.value);
+  if (['date', 'datetime', 'datetime-local', 'time'].includes(field.type) && String(el.value || '').trim() === '') return null;
   if (field.type === 'lookup' && (field.valueKey === 'id' || /_id$/.test(field.key))) {
     return el.value === '' ? null : (Number.isNaN(Number(el.value)) ? el.value : Number(el.value));
   }
@@ -26611,6 +26735,29 @@ async function openForm(mode, opts = {}) {
     refreshRequiredFieldKeySelect(record.screen_id || '', record.field_key || '');
   }
   renderTabBar();
+  if (mode === 'duzelt' && record.id) warnIfDocumentLocked(screen, record.id);
+}
+
+/** Kilitli belge tabloları: Düzelt açılırken kullanıcı önceden uyarılır (kaydette sürpriz olmasın). */
+const BELGE_KILIT_TABLOLARI = {
+  '/invoices': 'invoices',
+  '/sales_orders': 'sales_orders',
+  '/satin-alma-siparisleri': 'purchase_orders',
+  '/uretim-emirleri': 'production_orders',
+  '/mal-kabuller': 'goods_receipts',
+  '/delivery_notes': 'delivery_notes',
+  '/muhasebe-belgeleri': 'journal_entries',
+  '/stok-hareketleri': 'stock_movements',
+};
+
+async function warnIfDocumentLocked(screen, id) {
+  const base = String(screen.resourceEndpoint || screenApiBase(screen.endpoint) || '').split('?')[0];
+  const tablo = BELGE_KILIT_TABLOLARI[base];
+  if (!tablo) return;
+  try {
+    const k = await api(`/belge-kilit/${tablo}/${id}`);
+    if (k?.kilitli && state.formMode === 'duzelt') toastWarn(k.mesaj, k.kod);
+  } catch (_) { /* bilgi amaçlı */ }
 }
 
 function playNestedEnterAnimation() {
@@ -28308,6 +28455,31 @@ function bindEvents() {
     if (!w) throw new Error('Açılır pencere engellendi — tarayıcı izin verin.');
     w.document.write(body);
     w.document.close();
+  }
+
+  const btnEBelge = $('#btnFormEBelge');
+  if (btnEBelge) {
+    btnEBelge.addEventListener('click', async () => {
+      const screen = findScreen(state.screenId);
+      const rec = state.formRecord;
+      const type = btnEBelge.dataset.ebType;
+      if (!screen || !rec?.id || !type) return;
+      btnEBelge.disabled = true;
+      try {
+        const out = await api('/e-belge/belge-gonder', {
+          method: 'POST',
+          body: JSON.stringify({ document_type: type, document_id: rec.id }),
+        });
+        const no = out?.gib_number ? ` · ${out.gib_number}` : '';
+        const mod = out?.is_simulated ? ' (sandbox)' : '';
+        toast(`e-Belge ${out?.status || 'gönderildi'}${no}${mod}`);
+        await openRecordById(screen.id, rec.id, 'incele');
+      } catch (err) {
+        toast(err.message || 'e-Belge gönderilemedi');
+      } finally {
+        btnEBelge.disabled = false;
+      }
+    });
   }
 
   const btnSecondary = $('#btnFormSecondary');

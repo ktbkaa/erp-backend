@@ -15,8 +15,10 @@ const {
     onerilenDepolar,
 } = require('../src/utils/belgeOmurga');
 const { rezervasyonTuket } = require('../src/services/rezervasyonService');
+const { allocateConsumptionLots } = require('../src/services/partiService');
 const { documentHtml } = require('../src/services/belgePdfService');
 const eBelge = require('../src/services/eBelgeAdapterService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 const {
     pickFields,
     appendInsert,
@@ -282,7 +284,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -303,7 +305,7 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -322,7 +324,7 @@ router.get('/:id/depo-kontrol', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -375,7 +377,7 @@ router.get('/:id/zincir', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -713,7 +715,7 @@ router.post('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -788,7 +790,7 @@ router.put('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -844,6 +846,28 @@ router.post('/:id/onayla', async (req, res) => {
                 await client.query(`UPDATE delivery_notes SET movement_code_id=$2 WHERE id=$1`, [ir.id, hkId]);
             }
 
+            // Satırda parti seçilmediyse lot takipli stokta FIFO parti dağıtımı (aynı belgede tekrar sayılmaz)
+            const ayrilan = new Map();
+            const cikisSatirlari = [];
+            for (const s of ir.satirlar) {
+                const alloc = await allocateConsumptionLots(client, {
+                    depoId,
+                    itemId: s.item_id,
+                    quantity: s.quantity,
+                    lotId: s.lot_id || null,
+                    lotNo: s.lot_id ? null : (s.lot_no || null),
+                    reserved: ayrilan,
+                });
+                for (const l of alloc.lines) {
+                    cikisSatirlari.push({
+                        item_id: s.item_id,
+                        quantity: l.quantity,
+                        direction: -1,
+                        uom_code: s.uom_code,
+                        lot_id: l.lot_id,
+                    });
+                }
+            }
             const hareket = await createStockMovement(client, {
                 hareketTipi: 'SATIS_CIKIS',
                 depoId,
@@ -851,12 +875,7 @@ router.post('/:id/onayla', async (req, res) => {
                 belgeId: ir.id,
                 description: `İrsaliye ${ir.delivery_note_no}`,
                 hareketKoduId: hkId,
-                satirlar: ir.satirlar.map((s) => ({
-                    item_id: s.item_id,
-                    quantity: s.quantity,
-                    direction: -1,
-                    uom_code: s.uom_code,
-                })),
+                satirlar: cikisSatirlari,
             });
 
             // Açık quantity: sipariş satırlarında irsaliye_edilen artır + rezervasyon tüket
@@ -882,7 +901,8 @@ router.post('/:id/onayla', async (req, res) => {
         });
         res.json(await getDeliveryNote(ir.id));
     } catch (err) {
-        const status = err.code === 'YETERSIZ_STOK' ? 400 : 500;
+        const status = err.status || (['YETERSIZ_STOK', 'PARTI_CIKIS_ENGEL', 'PARTI_ZORUNLU', 'STOK_DEPO_YOK'].includes(err.code) ? 400 : 500);
+        if (status >= 500) console.error('[API]', req.method, req.originalUrl, err);
         res.status(status).json({
             hata: err.message,
             kod: err.code || undefined,
@@ -977,7 +997,7 @@ router.post('/sevk-emrinden', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -992,9 +1012,11 @@ router.post('/:id/fatura-olustur', async (req, res) => {
                 kod: 'IRSALIYE_DURUM_KILIDI',
             });
         }
-        if (String(ir.e_document_status || '') !== 'Gonderildi') {
+        // e-İrsaliye mükellefi olmayan alıcıya matbu irsaliye kesilir; seri+sıra girilmişse e-belge şartı aranmaz
+        const matbu = Boolean(String(ir.paper_series || '').trim() && String(ir.paper_sequence || '').trim());
+        if (!matbu && String(ir.e_document_status || '') !== 'Gonderildi') {
             return res.status(400).json({
-                hata: 'Fatura oluşturmak için irsaliyenin e-belge durumu GİB’e gönderilmiş (Gonderildi) olmalıdır.',
+                hata: 'Fatura oluşturmak için irsaliyenin e-belge durumu GİB’e gönderilmiş (Gonderildi) olmalıdır. Alıcı e-İrsaliye mükellefi değilse irsaliyeye matbu seri ve sıra numarası girin.',
                 kod: 'IRSALIYE_GIB_KILIDI',
                 e_document_status: ir.e_document_status || null,
             });
@@ -1230,7 +1252,7 @@ router.post('/:id/fatura-olustur', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -1260,7 +1282,7 @@ router.get('/:id/yazdir', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 /** GET /delivery_notes/:id/pdf?sablon=standart|matbu — UTF-8 fontlu, GİB QR kodlu PDF (e-belge kaydı yoksa TASLAK). */
@@ -1276,7 +1298,7 @@ router.get('/:id/pdf', async (req, res) => {
         res.set('Content-Disposition', `${req.query.indir ? 'attachment' : 'inline'}; filename="${encodeURIComponent(out.fileName)}"`);
         res.send(out.buffer);
     } catch (err) {
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -1387,7 +1409,7 @@ router.delete('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

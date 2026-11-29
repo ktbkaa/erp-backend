@@ -8,6 +8,7 @@ const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { getUser, reqUserCode, isTamYetkili } = require('../src/utils/yetki');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 const {
   getRecord, onaylaAdim, reddetAdim, benimBekleyenler,
 } = require('../src/services/onayService');
@@ -54,7 +55,7 @@ router.get('/', async (req, res) => {
     }
     res.json(rows);
   } catch (err) {
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -82,7 +83,7 @@ async function bulk(req, res, action) {
     }
     res.json({ basarili, hatali, basarili_sayisi: basarili.length, hata_sayisi: hatali.length });
   } catch (err) {
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 }
 

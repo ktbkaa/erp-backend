@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { runAutomation } = require('../src/services/prjAutomationService');
@@ -15,6 +16,11 @@ router.get('/', async (req, res, next) => {
   try {
     const params = [];
     let where = 'WHERE r.is_active=TRUE';
+    const firmaId = companyIdFromReq(req);
+    if (firmaId) {
+      params.push(firmaId);
+      where += ` AND p.company_id=$${params.length}`;
+    }
     if (req.query.project_id) {
       params.push(req.query.project_id);
       where += ` AND r.project_id=$${params.length}`;

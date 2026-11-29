@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 function trimOrNull(v) {
     if (v === undefined || v === null) return null;
@@ -35,7 +36,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -51,7 +52,7 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -115,7 +116,7 @@ router.post('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -147,7 +148,7 @@ router.put('/:id', async (req, res) => {
         res.json(upd.rows[0]);
     } catch (err) {
         if (err.code === '23505') return res.status(409).json({ hata: 'İlçe kodu zaten var.' });
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -163,7 +164,7 @@ router.delete('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

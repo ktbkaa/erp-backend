@@ -4,6 +4,7 @@ const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 // ---- Departmanlar ----
 router.get('/departmanlar', async (req, res) => {
@@ -31,7 +32,7 @@ router.get('/departmanlar', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -47,7 +48,7 @@ router.get('/departmanlar/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -80,7 +81,7 @@ router.post('/departmanlar', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -110,7 +111,7 @@ router.put('/departmanlar/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -131,7 +132,7 @@ router.delete('/departmanlar/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -161,7 +162,7 @@ router.get('/pozisyonlar', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -177,7 +178,7 @@ router.get('/pozisyonlar/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -206,7 +207,7 @@ router.post('/pozisyonlar', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -231,7 +232,7 @@ router.put('/pozisyonlar/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -252,7 +253,7 @@ router.delete('/pozisyonlar/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

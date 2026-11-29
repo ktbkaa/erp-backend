@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 function trimOrNull(v) {
     if (v === undefined || v === null) return null;
@@ -122,7 +123,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -140,7 +141,7 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -168,7 +169,7 @@ router.post('/', async (req, res) => {
         res.status(201).json(row);
     } catch (err) {
         if (err.code === '23505') return res.status(409).json({ hata: 'Şehir kodu zaten var.' });
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -210,7 +211,7 @@ router.put('/:id', async (req, res) => {
     } catch (err) {
         if (err.status === 404) return res.status(404).json({ hata: err.message });
         if (err.code === '23505') return res.status(409).json({ hata: 'Şehir veya ilçe kodu çakışması.' });
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -235,7 +236,7 @@ router.delete('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

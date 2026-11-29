@@ -4,6 +4,7 @@ const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode, itemTypeFromSeriesCode } = require('../src/utils/kodUretici');
 const { companyIdFromReq, andItemCompany, assertItemCompanyRecord } = require('../src/utils/firmaScope');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 function trimOrNull(v) {
     if (v === undefined || v === null) return null;
@@ -499,7 +500,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -521,7 +522,7 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -922,7 +923,7 @@ router.delete('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

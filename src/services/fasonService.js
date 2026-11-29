@@ -168,6 +168,21 @@ async function shipMaterials(client, {
   if (!Array.isArray(lines) || !lines.length) throw new Error('Sevk satırları zorunlu.');
   if (!fromWarehouseId) throw new Error('Çıkış deposu zorunlu.');
 
+  // Parti seçilmeyen satırlarda lot takipli stok FIFO dağıtılır
+  const { allocateConsumptionLots } = require('./partiService');
+  const ayrilan = new Map();
+  const sevkSatirlari = [];
+  for (const l of lines) {
+    if (l.lot_id) {
+      sevkSatirlari.push(l);
+      continue;
+    }
+    const alloc = await allocateConsumptionLots(client, {
+      depoId: fromWarehouseId, itemId: l.item_id, quantity: Number(l.quantity), reserved: ayrilan,
+    });
+    for (const p of alloc.lines) sevkSatirlari.push({ ...l, lot_id: p.lot_id, quantity: p.quantity });
+  }
+
   const emanet = await ensureEmanetWarehouse(client, {
     companyId: companyId || order.company_id,
     plantId: order.plant_id,
@@ -191,7 +206,7 @@ async function shipMaterials(client, {
     cariId: order.partner_id,
     kullaniciKodu: userCode,
     depoZorunluAtla: true,
-    satirlar: lines.map((l) => ({
+    satirlar: sevkSatirlari.map((l) => ({
       item_id: l.item_id,
       quantity: Number(l.quantity),
       direction: -1,
@@ -214,7 +229,7 @@ async function shipMaterials(client, {
     kullaniciKodu: userCode,
     bagliHareketId: outMv.hareket.id,
     depoZorunluAtla: true,
-    satirlar: lines.map((l) => ({
+    satirlar: sevkSatirlari.map((l) => ({
       item_id: l.item_id,
       quantity: Number(l.quantity),
       direction: 1,
@@ -239,7 +254,7 @@ async function shipMaterials(client, {
     ],
   );
 
-  for (const l of lines) {
+  for (const l of sevkSatirlari) {
     await client.query(
       `
       INSERT INTO subcontract_shipment_lines
@@ -900,6 +915,9 @@ async function createOrderFromWorkOrder(client, {
   const wo = await client.query(`SELECT * FROM production_orders WHERE id=$1`, [productionOrderId]);
   if (!wo.rows[0]) throw Object.assign(new Error('Üretim emri yok.'), { status: 404 });
   const emir = wo.rows[0];
+  await ensureEmanetWarehouse(client, {
+    companyId: companyId || emir.company_id || null, plantId: emir.plant_id || null, partnerId,
+  });
   let ops;
   if (Array.isArray(operationIds) && operationIds.length) {
     ops = await client.query(

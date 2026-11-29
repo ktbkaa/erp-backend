@@ -8,6 +8,7 @@ const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { directSql, kayitKapsamParam } = require('../src/middleware/firmaKayitKapsami');
 const { KURALLAR, belgeGuncellemeKontrol, belgeSil, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 function createDocumentRouter(cfg) {
     const router = express.Router();
@@ -75,7 +76,7 @@ function createDocumentRouter(cfg) {
                             kod: 'ERR-FK-23503',
                         });
                     }
-            res.status(500).json({ hata: err.message });
+            sendRouteError(res, err);
         }
     });
 
@@ -91,7 +92,7 @@ function createDocumentRouter(cfg) {
                             kod: 'ERR-FK-23503',
                         });
                     }
-            res.status(500).json({ hata: err.message });
+            sendRouteError(res, err);
         }
     });
 
@@ -161,7 +162,7 @@ function createDocumentRouter(cfg) {
                             kod: 'ERR-FK-23503',
                         });
                     }
-            res.status(500).json({ hata: err.message });
+            sendRouteError(res, err);
         }
     });
 
@@ -234,7 +235,7 @@ function createDocumentRouter(cfg) {
                             kod: 'ERR-FK-23503',
                         });
                     }
-            res.status(err.status || 500).json({ hata: err.message });
+            sendRouteError(res, err);
         }
     });
 
@@ -253,7 +254,7 @@ function createDocumentRouter(cfg) {
                             kod: 'ERR-FK-23503',
                         });
                     }
-            res.status(500).json({ hata: err.message });
+            sendRouteError(res, err);
         }
     });
 

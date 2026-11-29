@@ -6,6 +6,7 @@ const router = express.Router();
 const pool = require('../db');
 const { companyIdFromReq, requireCompanyRecord } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 router.get('/', async (req, res) => {
   try {
@@ -27,7 +28,7 @@ router.get('/', async (req, res) => {
     );
     res.json(r.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -41,7 +42,7 @@ router.get('/:id', requireCompanyRecord('gl_budgets'), async (req, res) => {
     );
     res.json({ ...h.rows[0], satirlar: lines.rows });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -128,7 +129,7 @@ router.get('/:id/karsilastirma', requireCompanyRecord('gl_budgets'), async (req,
     });
     res.json({ budget_id: budget.id, fiscal_year: budget.fiscal_year, satirlar: rows });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

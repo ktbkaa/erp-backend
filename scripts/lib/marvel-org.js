@@ -131,21 +131,33 @@ async function ensureWorkCenters(client, plantId) {
   return out;
 }
 
+/** Departman kullanıcısının yetki grubu: onay/kalite yetkileri gruptan gelir. */
+function groupForUser(userCode) {
+  if (userCode === 'owner') return 'ADMIN';
+  if (userCode === 'marvel.sa') return 'SATINALMA';
+  if (userCode === 'marvel.kalite' || userCode === 'marvel.kalibrasyon') return 'KALITE';
+  if (userCode === 'marvel.finans') return 'FINANS';
+  if (/^marvel\.(uretim|planlama|depo)/.test(userCode)) return 'URETIM';
+  return 'GENEL';
+}
+
 async function upsertErpUser(_client, { userCode, first, last, title, role, companyId }) {
   // API ile personel bağlarken görünür olsun diye pool üzerinden commit
   const db = require('../../db');
   const hash = hashParola(demoPassword());
+  const group = groupForUser(userCode);
   let u = (await db.query(`SELECT * FROM users WHERE user_code=$1`, [userCode])).rows[0];
   if (!u) {
     u = (await db.query(
       `INSERT INTO users (user_code, username, first_name, last_name, role, title, is_active, password_hash, group_code)
-       VALUES ($1,$1,$2,$3,$4,$5,TRUE,$6,'GENEL') RETURNING *`,
-      [userCode, first, last, role || 'USER', title, hash],
+       VALUES ($1,$1,$2,$3,$4,$5,TRUE,$6,$7) RETURNING *`,
+      [userCode, first, last, role || 'USER', title, hash, group],
     )).rows[0];
   } else {
     await db.query(
-      `UPDATE users SET first_name=$2, last_name=$3, title=$4, password_hash=$5, is_active=TRUE WHERE id=$1`,
-      [u.id, first, last, title, hash],
+      `UPDATE users SET first_name=$2, last_name=$3, title=$4, password_hash=$5, is_active=TRUE,
+         group_code=CASE WHEN user_code='owner' THEN group_code ELSE $6 END WHERE id=$1`,
+      [u.id, first, last, title, hash, group],
     );
   }
   await db.query(

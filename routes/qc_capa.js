@@ -3,6 +3,13 @@ const router = express.Router();
 const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
+
+const CAPA_STATUSES = ['Acik', 'Devam', 'Kapali', 'Iptal'];
+
+function invalidStatus(status) {
+  return status != null && status !== '' && !CAPA_STATUSES.includes(status);
+}
 
 async function fetchById(id) {
   const r = await pool.query(
@@ -23,6 +30,11 @@ router.get('/', async (req, res, next) => {
   try {
     const where = [];
     const params = [];
+    const firmaId = companyIdFromReq(req);
+    if (firmaId) {
+      params.push(firmaId);
+      where.push(`c.company_id = $${params.length}`);
+    }
     if (req.query.status) {
       params.push(req.query.status);
       where.push(`c.status = $${params.length}`);
@@ -57,15 +69,26 @@ router.post('/', async (req, res, next) => {
   try {
     const { title: baslik, description, nonconformance_id, owner_user_id, target_date, status } = req.body || {};
     if (!baslik) return res.status(400).json({ hata: 'baslik zorunlu.' });
+    if (invalidStatus(status)) {
+      return res.status(400).json({ hata: `Geçersiz durum: ${status}. İzin verilenler: ${CAPA_STATUSES.join(', ')}.` });
+    }
     const id = await withTransaction(pool, async (client) => {
+      let firmaId = companyIdFromReq(req) || req.body?.company_id || null;
+      if (!firmaId && nonconformance_id) {
+        const nc = await client.query(
+          `SELECT o.company_id FROM qc_nonconformances n LEFT JOIN qc_orders o ON o.id = n.order_id WHERE n.id = $1`,
+          [nonconformance_id]
+        ).catch(() => ({ rows: [] }));
+        firmaId = nc.rows[0]?.company_id || null;
+      }
       const no = await nextDocumentNo(client, 'CAPA');
       const r = await client.query(
         `
-        INSERT INTO qc_capa (capa_no, nonconformance_id, title, description, owner_user_id, target_date, status)
-        VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,'Acik'))
+        INSERT INTO qc_capa (capa_no, nonconformance_id, title, description, owner_user_id, target_date, status, company_id)
+        VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,'Acik'),$8)
         RETURNING id
         `,
-        [no, nonconformance_id || null, baslik, description || null, owner_user_id || null, target_date || null, status]
+        [no, nonconformance_id || null, baslik, description || null, owner_user_id || null, target_date || null, status || null, firmaId]
       );
       return r.rows[0].id;
     });
@@ -87,6 +110,9 @@ router.put('/:id', async (req, res, next) => {
       }
     }
     if (!sets.length) return res.status(400).json({ hata: 'Güncellenecek alan yok.' });
+    if (invalidStatus(req.body.status)) {
+      return res.status(400).json({ hata: `Geçersiz durum: ${req.body.status}. İzin verilenler: ${CAPA_STATUSES.join(', ')}.` });
+    }
     const r = await pool.query(
       `UPDATE qc_capa SET ${sets.join(',')} WHERE id=$1 RETURNING id`,
       params

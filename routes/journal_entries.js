@@ -5,6 +5,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { reqUserCode } = require('../src/utils/yetki');
 const { belgeGuncellemeKontrol, belgeSil, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 const {
   createJournalEntry,
   fisKesinlestir,
@@ -43,7 +44,7 @@ router.get('/', async (req, res) => {
     const liste = await pool.query(
       `
       SELECT id FROM journal_entries
-      WHERE ($1::int IS NULL OR company_id=$1 OR company_id IS NULL)
+      WHERE ($1::int IS NULL OR company_id=$1)
       ORDER BY id DESC
       LIMIT 500
       `,
@@ -59,7 +60,7 @@ router.get('/', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -80,7 +81,7 @@ router.get('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -226,7 +227,7 @@ router.delete('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

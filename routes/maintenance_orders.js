@@ -6,6 +6,7 @@ const router = express.Router();
 const pool = require('../db');
 const { companyIdFromReq, requireCompanyRecord } = require('../src/utils/firmaScope');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 router.get('/', async (req, res) => {
   try {
@@ -37,7 +38,7 @@ router.get('/', async (req, res) => {
     );
     res.json(r.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -47,7 +48,7 @@ router.get('/:id', requireCompanyRecord('maintenance_orders'), async (req, res) 
     if (!r.rows[0]) return res.status(404).json({ hata: 'Bakım emri bulunamadı.' });
     res.json(r.rows[0]);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

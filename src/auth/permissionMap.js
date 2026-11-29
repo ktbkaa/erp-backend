@@ -30,7 +30,7 @@ const MODULE_SCREENS = {
     'odeme-kosulu-tanimi', 'teslimat-kosulu-tanimi', 'belge-tipleri', 'hareket-kodlari',
     'kategori-tip-tanimi', 'kategori-tanimi', 'numarator-tanimi',
   ],
-  cari: ['cari-kartlari', 'tahsilat-odemeler', 'cari-ekstre', 'cari-mutabakat', 'e-belge-kuyruk'],
+  cari: ['cari-kartlari', 'tahsilat-odemeler', 'cari-ekstre', 'cari-mutabakat', 'e-belge-kuyruk', 'e-belge-ayarlari', 'e-belge-mukellefler'],
   stok: [
     'stok-karti', 'stok-hareketleri', 'stok-hareket-raporu', 'depo-bakiye', 'transfer-emirleri',
     'sayim-belgeleri', 'stok-depo', 'stok-partileri', 'stok-serileri', 'stok-rezervasyonlari',
@@ -158,6 +158,9 @@ const ROUTE_POLICIES = [
   { prefix: '/cari-hareketleri', screens: ['cari-ekstre'] },
   { prefix: '/cari-mutabakat', screens: ['cari-mutabakat'] },
   { prefix: '/e-belge', screens: ['e-belge-kuyruk', 'fatura-yonetimi', 'irsaliye-yonetimi'] },
+  { prefix: '/e-belge/ayarlar', screens: ['e-belge-ayarlari'] },
+  { prefix: '/belge-kilit', screens: [], read: 'auth' },
+  { prefix: '/e-belge/mukellefler', screens: ['e-belge-mukellefler', 'cari-kartlari'] },
 
   // Stok
   { prefix: '/items', screens: ['stok-karti'], read: 'auth' },

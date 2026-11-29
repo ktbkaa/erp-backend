@@ -7,6 +7,7 @@ const { createStockMovement } = require('../src/services/stokHareketService');
 const { findMovementCode, BELGE_TIPI } = require('../src/utils/belgeOmurga');
 const { createQcOrdersFromMovementCode } = require('../src/services/kaliteService');
 const { belgeGuncellemeKontrol, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getStockMovement(id) {
     const h = await pool.query(
@@ -270,7 +271,7 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -507,7 +508,7 @@ router.delete('/:id', async (req, res) => {
         res.json({ is_deleted: true, id: Number(req.params.id) });
     } catch (err) {
         if (kilitHatasiYanit(res, err, req)) return;
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

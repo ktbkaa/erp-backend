@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { hashParola } = require('../src/utils/parola');
 const { requireAdmin, canScreen } = require('../src/middleware/authorize');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 const ADMIN_ROLE_SQL = `lower(COALESCE(role,'')) IN ('yonetici','admin','administrator')`;
 
@@ -231,7 +232,7 @@ router.get('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -374,7 +375,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
     if (err.code === '23505') {
       return res.status(409).json({ hata: 'Bu kullanıcı adı / kod zaten kayıtlı.', detay: err.detail });
     }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   } finally {
     client.release();
   }
@@ -397,7 +398,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

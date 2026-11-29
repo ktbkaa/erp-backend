@@ -9,6 +9,7 @@ const { createStockMovement, assertItemWarehouseAllowed } = require('../src/serv
 const { resolveReceivingWarehouse, resolveIncomingQcWarehouse } = require('../src/services/kaliteService');
 const { parametreAl } = require('../src/utils/yetki');
 const { belgeSil, kilitHatasiYanit, BelgeKilitHatasi } = require('../src/services/belgeKilitService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getGoodsReceipt(id) {
     const k = await pool.query(`
@@ -41,7 +42,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -370,13 +371,13 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
 router.put('/:id', (req, res) => {
     kilitHatasiYanit(res, new BelgeKilitHatasi(
-        'Mal kabul stok hareketi üretir; düzenlenemez. Düzeltme için iade (POST /mal-kabuller/:id/iade) yapıp yeni mal kabul girin.',
+        'Mal kabul stok hareketi üretir; düzenlenemez. Düzeltme için «İade» işlemi yapıp yeni mal kabul girin.',
         { kod: 'BELGE_STOK_ISLENMIS', tablo: 'goods_receipts', id: Number(req.params.id), alternatif: `İade: POST /mal-kabuller/${req.params.id}/iade` }
     ), req);
 });
@@ -394,7 +395,7 @@ router.delete('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

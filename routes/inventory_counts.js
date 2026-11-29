@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { allocateConsumptionLots } = require('../src/services/partiService');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { createStockMovement, listWarehouseBalances } = require('../src/services/stokHareketService');
@@ -206,9 +207,23 @@ router.post('/:id/onayla', async (req, res, next) => {
         [belge.id]
       );
       const farkSatirlar = [];
+      const ayrilan = new Map();
       for (const s of sat.rows) {
         const fark = Number(s.counted_quantity) - Number(s.system_quantity);
         if (Math.abs(fark) < 0.0000001) continue;
+        if (fark < 0 && !s.lot_id) {
+          // Eksik sayım farkı: lot takipli stokta partiler FIFO düşülür
+          const alloc = await allocateConsumptionLots(client, {
+            depoId: belge.warehouse_id, itemId: s.item_id, quantity: Math.abs(fark), reserved: ayrilan,
+          });
+          for (const l of alloc.lines) {
+            farkSatirlar.push({
+              item_id: s.item_id, quantity: l.quantity, uom_code: s.uom_code,
+              lot_id: l.lot_id, bin_code: s.bin_code, direction: -1,
+            });
+          }
+          continue;
+        }
         farkSatirlar.push({
           item_id: s.item_id,
           quantity: Math.abs(fark),
@@ -246,7 +261,8 @@ router.post('/:id/onayla', async (req, res, next) => {
     });
     res.json(await getDocument(result));
   } catch (err) {
-    const status = err.status || (err.code === 'YETERSIZ_STOK' ? 400 : 500);
+    const status = err.status || (['YETERSIZ_STOK', 'PARTI_CIKIS_ENGEL', 'PARTI_ZORUNLU', 'STOK_DEPO_YOK'].includes(err.code) ? 400 : 500);
+    if (status >= 500) console.error('[API]', req.method, req.originalUrl, err);
     res.status(status).json({
       hata: err.message,
       kod: err.code || undefined,

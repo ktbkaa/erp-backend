@@ -875,11 +875,22 @@ async function kilitDurumu(client, tip, row) {
     return (await kural.kilit.call(kural, row, client)) || null;
 }
 
+const AKSIYON_ADI = {
+    iade: 'İade', iptal: 'İptal', 'ters-kayit': 'Ters kayıt', baslat: 'Başlat',
+};
+
+/** Yapılandırılmış alternatif metnini (API yolu içerir) kullanıcı diline çevirir. */
+function alternatifKullaniciMetni(alt) {
+    return String(alt || '')
+        .replace(/POST \/[^\s·,]*\/(iade|iptal|ters-kayit|baslat)\b/g, (_, a) => `«${AKSIYON_ADI[a] || a}» işlemi`)
+        .replace(/PUT \{"status":"([^"]+)"\}/g, (_, d) => `durumu «${d}» yapın`)
+        .replace(/POST \/[^\s·,]+/g, 'ilgili işlem');
+}
+
 function kilitHatasi(kural, row, kilit, islem, ek = {}) {
     const fiil = islem === 'DELETE' ? 'silinemez' : 'düzenlenemez';
-    const alanMetni = ek.alanlar?.length ? ` (değişmek istenen: ${ek.alanlar.join(', ')})` : '';
     return new BelgeKilitHatasi(
-        `${belgeAdi(kural, row)} ${kilit.neden}; ${fiil}${alanMetni}. ${kural.alternatif(row)}`,
+        `${belgeAdi(kural, row)} ${kilit.neden}; ${fiil}. ${alternatifKullaniciMetni(kural.alternatif(row))}`,
         {
             kod: kilit.kod, tablo: kural.tablo, id: row.id, durum: durumOf(row),
             alternatif: kural.alternatif(row), islem, alanlar: ek.alanlar || null,
@@ -1042,7 +1053,27 @@ async function kilitBypassAc(client) {
     await client.query(`SELECT set_config('erp.belge_kilit_bypass', 'on', true)`);
 }
 
+/** Arayüz bilgisi: belge kilitli mi, kullanıcıya gösterilecek açıklama. */
+async function kilitBilgisi(client, tip, id) {
+    const kural = KURALLAR[tip];
+    if (!kural) return null;
+    const row = (await client.query(`SELECT * FROM ${kural.tablo} WHERE id = $1`, [id])).rows[0];
+    if (!row) return null;
+    const kilit = (await kural.kilit.call(kural, row, client)) || null;
+    if (!kilit) return { kilitli: false, company_id: row.company_id ?? null };
+    const serbest = kilit.serbestAlanlar || kural.serbestAlanlar || [];
+    return {
+        kilitli: true,
+        company_id: row.company_id ?? null,
+        kod: kilit.kod,
+        serbest_alanlar: serbest,
+        mesaj: `${belgeAdi(kural, row)} ${kilit.neden}; satır ve tutarlar değiştirilemez`
+            + `${serbest.length ? ' (yalnız not alanları güncellenebilir)' : ''}. ${alternatifKullaniciMetni(kural.alternatif(row))}`,
+    };
+}
+
 module.exports = {
+    kilitBilgisi,
     KURALLAR,
     KILIT_SQLSTATE,
     BelgeKilitHatasi,
