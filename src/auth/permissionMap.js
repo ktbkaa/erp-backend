@@ -159,6 +159,7 @@ const ROUTE_POLICIES = [
   { prefix: '/cari-mutabakat', screens: ['cari-mutabakat'] },
   { prefix: '/e-belge', screens: ['e-belge-kuyruk', 'fatura-yonetimi', 'irsaliye-yonetimi'] },
   { prefix: '/e-belge/ayarlar', screens: ['e-belge-ayarlari'] },
+  { prefix: '/belge-kilit', screens: [], read: 'auth' },
   { prefix: '/e-belge/mukellefler', screens: ['e-belge-mukellefler', 'cari-kartlari'] },
 
   // Stok

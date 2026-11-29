@@ -26727,6 +26727,29 @@ async function openForm(mode, opts = {}) {
     refreshRequiredFieldKeySelect(record.screen_id || '', record.field_key || '');
   }
   renderTabBar();
+  if (mode === 'duzelt' && record.id) warnIfDocumentLocked(screen, record.id);
+}
+
+/** Kilitli belge tabloları: Düzelt açılırken kullanıcı önceden uyarılır (kaydette sürpriz olmasın). */
+const BELGE_KILIT_TABLOLARI = {
+  '/invoices': 'invoices',
+  '/sales_orders': 'sales_orders',
+  '/satin-alma-siparisleri': 'purchase_orders',
+  '/uretim-emirleri': 'production_orders',
+  '/mal-kabuller': 'goods_receipts',
+  '/delivery_notes': 'delivery_notes',
+  '/muhasebe-belgeleri': 'journal_entries',
+  '/stok-hareketleri': 'stock_movements',
+};
+
+async function warnIfDocumentLocked(screen, id) {
+  const base = String(screen.resourceEndpoint || screenApiBase(screen.endpoint) || '').split('?')[0];
+  const tablo = BELGE_KILIT_TABLOLARI[base];
+  if (!tablo) return;
+  try {
+    const k = await api(`/belge-kilit/${tablo}/${id}`);
+    if (k?.kilitli && state.formMode === 'duzelt') toastWarn(k.mesaj, k.kod);
+  } catch (_) { /* bilgi amaçlı */ }
 }
 
 function playNestedEnterAnimation() {

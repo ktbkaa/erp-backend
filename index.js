@@ -169,6 +169,7 @@ app.use('/cari-hareketleri', require('./routes/partner_ledger_entries'));
 app.use('/cari-mutabakat', require('./routes/cari_mutabakat'));
 app.use('/kur-farki', require('./routes/kur_farki'));
 app.use('/e-belge', require('./routes/e_belge'));
+app.use('/belge-kilit', require('./routes/belge_kilit'));
 app.use('/fiyat-listeleri', require('./routes/price_lists'));
 app.use('/kokpit', require('./routes/kokpit'));
 app.use('/audit-log', require('./routes/audit_logs'));

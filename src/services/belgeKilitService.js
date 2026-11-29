@@ -1053,7 +1053,27 @@ async function kilitBypassAc(client) {
     await client.query(`SELECT set_config('erp.belge_kilit_bypass', 'on', true)`);
 }
 
+/** Arayüz bilgisi: belge kilitli mi, kullanıcıya gösterilecek açıklama. */
+async function kilitBilgisi(client, tip, id) {
+    const kural = KURALLAR[tip];
+    if (!kural) return null;
+    const row = (await client.query(`SELECT * FROM ${kural.tablo} WHERE id = $1`, [id])).rows[0];
+    if (!row) return null;
+    const kilit = (await kural.kilit.call(kural, row, client)) || null;
+    if (!kilit) return { kilitli: false, company_id: row.company_id ?? null };
+    const serbest = kilit.serbestAlanlar || kural.serbestAlanlar || [];
+    return {
+        kilitli: true,
+        company_id: row.company_id ?? null,
+        kod: kilit.kod,
+        serbest_alanlar: serbest,
+        mesaj: `${belgeAdi(kural, row)} ${kilit.neden}; satır ve tutarlar değiştirilemez`
+            + `${serbest.length ? ' (yalnız not alanları güncellenebilir)' : ''}. ${alternatifKullaniciMetni(kural.alternatif(row))}`,
+    };
+}
+
 module.exports = {
+    kilitBilgisi,
     KURALLAR,
     KILIT_SQLSTATE,
     BelgeKilitHatasi,
