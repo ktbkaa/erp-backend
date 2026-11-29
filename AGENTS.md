@@ -78,6 +78,16 @@ npm run demo:marvel
 # GIDA / DOKUM / ELEK / KILIF zengin örnek veri
 npm run qa:ornek-all
 
+# 3 aylık MARVEL süreci (13 hafta: CRM→satış→SA→mal kabul/GKK→üretim/CKK→sevk/e-İrsaliye→fatura/e-Fatura,
+# İK, NCR/CAPA, kalibrasyon, MRP; ay sonu tahsilat/ödeme, sayım, fason, iade). Tüm API çağrıları
+# docs/metal-marvel/evidence/marvel-sim-api-log.json'a yazılır; başarısızlar özetlenir.
+node scripts/demo-metal-marvel-sim.js --hafta=13 --baslangic=2026-08-31
+
+# Arayüz tam tarama (Playwright): tüm ekranlar + düğmeler (Uygula/Temizle, CSV/Excel/Word/PDF, İncele,
+# Düzelt+Kaydet, Kopyala, Sil[iptal], Yeni+boş Kaydet, form sekmeleri). Rapor: docs/qa/ui-tarama/rapor.md
+npx playwright install chromium   # ilk sefer
+node scripts/qa/ui-tam-tarama.mjs [--ekran=id1,id2]
+
 # Genel demo döngüsü
 npm run demo:cycle
 ```

@@ -492,9 +492,10 @@ async function runWeek3(ctx, client) {
             document_id: irs.id,
           }, firma.id).catch(() => null);
         }
-        const inv = await apiAsUser('marvel.finans', 'POST', `/delivery_notes/${irs.id}/fatura-olustur`, {
+        const invRes = await apiAsUser('marvel.finans', 'POST', `/delivery_notes/${irs.id}/fatura-olustur`, {
           description: `[${tag}] satış faturası`,
         }, firma.id).catch(() => null);
+        const inv = invRes?.fatura || invRes;
         docs.salesInvoice = inv;
         if (inv?.id) {
           // Fatura onayı/muhasebe sonrası e-Fatura (mükellef) veya e-Arşiv
@@ -518,10 +519,17 @@ async function runWeek3(ctx, client) {
     }, firma.id).catch(() => null);
     if (mk2?.id) {
       await onaylaGkk(firma.id, mk2.id, wh.hmd.id, tag);
-      const alisInv = await apiAsUser('marvel.finans', 'POST', `/mal-kabuller/${mk2.id}/fatura-olustur`, {
+      const alisRes = await apiAsUser('marvel.finans', 'POST', `/mal-kabuller/${mk2.id}/fatura-olustur`, {
         description: `[${tag}] alış faturası`,
       }, firma.id).catch(() => null);
+      const alisInv = alisRes?.fatura || alisRes;
       docs.purchaseInvoice = alisInv;
+      if (alisInv?.id) {
+        // Alış faturası: sipariş–mal kabul–fatura 3'lü eşleştirme, sonra muhasebeleştir
+        const eslesme = await apiAsUser('marvel.finans', 'POST', `/invoices/${alisInv.id}/eslestir`, {}, firma.id).catch(() => null);
+        docs.ucluEslesme = eslesme?.result || null;
+        await apiAsUser('marvel.finans', 'POST', `/invoices/${alisInv.id}/muhasebelestir`, {}, firma.id).catch(() => null);
+      }
     }
   }
 
