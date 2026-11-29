@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 /** FINT62 — onaylı belgelerden mizan */
 router.get('/', async (req, res) => {
@@ -45,7 +46,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

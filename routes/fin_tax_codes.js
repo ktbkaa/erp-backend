@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getTax(id) {
   const r = await pool.query(`SELECT * FROM fin_tax_codes WHERE id=$1`, [id]);
@@ -158,7 +159,7 @@ router.put('/:id', async (req, res, next) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

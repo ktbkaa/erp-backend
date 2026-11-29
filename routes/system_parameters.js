@@ -8,6 +8,7 @@ const {
     maskSecretParameterRow,
 } = require('../src/utils/securityConfig');
 const { secretsFromEnvOnly } = require('../src/utils/secretSettings');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 /** Maskeli değer geri gönderilirse mevcut sır korunur. */
 function incomingValue(code, value) {
@@ -47,7 +48,7 @@ router.get('/', okuma, async (req, res) => {
         res.json(result.rows.map(maskSecretParameterRow));
     } catch (err) {
         if (err.code === '23503') return fkHata(res);
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -58,7 +59,7 @@ router.get('/:id', okuma, async (req, res) => {
         res.json(maskSecretParameterRow(result.rows[0]));
     } catch (err) {
         if (err.code === '23503') return fkHata(res);
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -82,7 +83,7 @@ router.post('/', requireAdmin, async (req, res) => {
         res.status(201).json(maskSecretParameterRow(result.rows[0]));
     } catch (err) {
         if (err.code === '23503') return fkHata(res);
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -110,7 +111,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
         res.json(maskSecretParameterRow(result.rows[0]));
     } catch (err) {
         if (err.code === '23503') return fkHata(res);
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -121,7 +122,7 @@ router.delete('/:id', requireAdmin, async (req, res) => {
         res.json({ is_deleted: true, id: Number(req.params.id) });
     } catch (err) {
         if (err.code === '23503') return fkHata(res);
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

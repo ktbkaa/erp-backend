@@ -6,6 +6,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 router.get('/', async (req, res) => {
   try {
@@ -110,7 +111,7 @@ router.get('/', async (req, res) => {
     const onlyDiff = String(req.query.only_diff || '') === 'true' || req.query.only_diff === '1';
     res.json(onlyDiff ? result.filter((x) => x.match_status !== 'Eslesiyor') : result);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

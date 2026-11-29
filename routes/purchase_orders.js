@@ -9,6 +9,7 @@ const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { isPartnerSupplier } = require('../src/utils/kodUretici');
 const { calculateLine, belgelerToplam } = require('../src/utils/kalemHesap');
 const { belgeGuncellemeKontrol, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getOrder(id) {
   const s = await pool.query(`
@@ -155,7 +156,7 @@ router.get('/', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -176,7 +177,7 @@ router.get('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -374,7 +375,7 @@ router.put('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -444,7 +445,7 @@ router.post('/:id/onayla', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -458,7 +459,7 @@ router.post('/:id/iptal', async (req, res) => {
     res.json(await getOrder(req.params.id));
   } catch (err) {
     if (kilitHatasiYanit(res, err, req)) return;
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -475,7 +476,7 @@ router.delete('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

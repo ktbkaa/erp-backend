@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { listAudit } = require('../src/services/onayKapisiService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 router.get('/', async (req, res) => {
   try {
@@ -22,7 +23,7 @@ router.get('/', async (req, res) => {
     }
     res.json(out);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

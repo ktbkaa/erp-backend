@@ -29,6 +29,7 @@ const {
 
 const { companyIdFromReq, assertCompanyRecord, andCompany, andCompanyViaPlant, andItemCompany, andPartnerCompany } = require('../src/utils/firmaScope');
 const { belgeGuncellemeKontrol, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 /** ATP: kullanılabilir stok (fiziksel − rezerv) vs sipariş kalemleri (REQ-SAL-008 / INV-004) */
 async function checkAtp(clientOrPool, kalemler, { sert = null, depoId = null } = {}) {
   let zorunlu = sert;
@@ -147,7 +148,7 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -442,7 +443,7 @@ router.put('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -483,7 +484,7 @@ router.post('/:id/rezervasyon-iptal', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -621,7 +622,7 @@ router.post('/:id/sevk-emri-olustur', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -639,7 +640,7 @@ router.post('/:id/iptal', async (req, res) => {
         res.json(await getOrder(req.params.id));
     } catch (err) {
         if (kilitHatasiYanit(res, err, req)) return;
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -656,7 +657,7 @@ router.delete('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

@@ -10,6 +10,7 @@ const {
     findWarehouseByCodeOrRole,
 } = require('../src/services/kaliteService');
 const { assertPermission, reqUserCode } = require('../src/utils/yetki');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getInspection(id) {
     const k = await pool.query(
@@ -92,7 +93,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -108,7 +109,7 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -165,7 +166,7 @@ router.put('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -322,7 +323,7 @@ router.post('/:id/reddet', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

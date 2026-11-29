@@ -7,6 +7,7 @@ const router = express.Router();
 const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function ensureSeries(client, seriesCode, prefix, screenCode, screenName) {
   await client.query(
@@ -73,7 +74,7 @@ router.get('/cihazlar', async (req, res) => {
       LIMIT 500`;
     res.json((await pool.query(sql, params)).rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -88,7 +89,7 @@ router.get('/cihazlar/:id', async (req, res) => {
     );
     res.json({ ...row, calibrations: cals.rows });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -189,7 +190,7 @@ router.get('/kalibrasyonlar', async (req, res) => {
       LIMIT 500`;
     res.json((await pool.query(sql, params)).rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -199,7 +200,7 @@ router.get('/kalibrasyonlar/:id', async (req, res) => {
     if (!row) return res.status(404).json({ hata: 'Kalibrasyon bulunamadı.' });
     res.json(row);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

@@ -38,23 +38,60 @@ function uniqueViolationMessage(err) {
   return 'Bu kayıt zaten var (benzersiz alan çakışması).';
 }
 
+/**
+ * Kullanıcı verisinden kaynaklanan Postgres hatalarını okunur 4xx yanıta çevirir.
+ * Kod hatası (eksik kolon/tablo vb.) null döner ve 500 olarak kalır.
+ */
+function pgErrorResponse(err) {
+  if (!err || typeof err.code !== 'string') return null;
+  switch (err.code) {
+    case '23503':
+      return { status: 409, body: {
+        hata: 'Kayıt bağlı veriler nedeniyle silinemedi veya güncellenemedi. Önce ilişkili kayıtları kaldırın.',
+        kod: 'ERR-FK-23503',
+      } };
+    case '23505':
+      return { status: 409, body: {
+        hata: uniqueViolationMessage(err), kod: 'ERR-UQ-23505', constraint: err.constraint || undefined,
+      } };
+    case '23514':
+      return { status: 400, body: {
+        hata: `Girilen değer izin verilen değerlerden biri değil${err.constraint ? ` (${err.constraint})` : ''}.`,
+        kod: 'ERR-CK-23514', constraint: err.constraint || undefined,
+      } };
+    case '23502':
+      return { status: 400, body: {
+        hata: `Zorunlu alan boş bırakılamaz${err.column ? `: ${err.column}` : ''}.`, kod: 'ERR-NN-23502',
+      } };
+    case '22P02':
+    case '22007':
+    case '22008':
+    case '22003':
+    case '22001':
+      return { status: 400, body: {
+        hata: `Geçersiz veri biçimi (sayı / tarih / uzunluk): ${err.message}`, kod: `ERR-DATA-${err.code}`,
+      } };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Route içi catch bloklarında: veri hatasını 4xx'e çevirir, gerçek sunucu hatasını loglayıp 500 döner.
+ */
+function sendRouteError(res, err, req = res.req) {
+  if (res.headersSent) return undefined;
+  const pg = pgErrorResponse(err);
+  if (pg) return res.status(pg.status).json(pg.body);
+  const status = err?.status || err?.statusCode || 500;
+  if (status >= 500) console.error('[API]', req?.method, req?.originalUrl, err);
+  return res.status(status).json({ hata: err?.message || 'Sunucu hatası', kod: err?.kod || defaultErrorCode(status) });
+}
+
 function errorHandler(err, req, res, next) {
   if (res.headersSent) return next(err);
-  // Postgres FK violation → readable conflict instead of raw 500
-  if (err && err.code === '23503') {
-    return res.status(409).json({
-      hata: 'Kayıt bağlı veriler nedeniyle silinemedi veya güncellenemedi. Önce ilişkili kayıtları kaldırın.',
-      kod: 'ERR-FK-23503',
-    });
-  }
-  // Postgres unique violation → 409 with Turkish message
-  if (err && err.code === '23505') {
-    return res.status(409).json({
-      hata: uniqueViolationMessage(err),
-      kod: 'ERR-UQ-23505',
-      constraint: err.constraint || undefined,
-    });
-  }
+  const pg = pgErrorResponse(err);
+  if (pg) return res.status(pg.status).json(pg.body);
   if (err && err.type === 'entity.too.large') {
     return res.status(413).json({
       hata: `İstek gövdesi çok büyük (sınır: ${err.limit != null ? `${Math.round(err.limit / 1024)} KB` : '?'}).`,
@@ -83,4 +120,6 @@ function asyncHandler(fn) {
   return (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 }
 
-module.exports = { errorHandler, notFoundHandler, asyncHandler, uniqueViolationMessage };
+module.exports = {
+  errorHandler, notFoundHandler, asyncHandler, uniqueViolationMessage, pgErrorResponse, sendRouteError,
+};

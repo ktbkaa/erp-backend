@@ -9,6 +9,7 @@ const router = express.Router();
 const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getLicense(id) {
   const r = await pool.query(`SELECT * FROM system_licenses WHERE id=$1`, [id]);
@@ -81,7 +82,7 @@ router.get('/', async (_req, res) => {
     const r = await pool.query(`SELECT * FROM system_licenses ORDER BY id DESC`);
     res.json(r.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -132,7 +133,7 @@ router.get('/firma/liste', async (req, res) => {
     sql += ' ORDER BY cl.id DESC';
     res.json((await pool.query(sql, params)).rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -170,7 +171,7 @@ router.get('/firma/:id', async (req, res) => {
     if (!row) return res.status(404).json({ hata: 'Firma lisansı bulunamadı.' });
     res.json(row);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -220,7 +221,7 @@ router.get('/ozet/kullanim', async (req, res) => {
         : false,
     });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -233,7 +234,7 @@ router.get('/:id', async (req, res) => {
     if (!row) return res.status(404).json({ hata: 'Lisans bulunamadı.' });
     res.json(row);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

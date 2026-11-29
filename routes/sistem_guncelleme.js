@@ -6,6 +6,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { requireAdmin } = require('../src/middleware/authorize');
 const { isSystemUpdateApplyEnabled, isSuperAdmin } = require('../src/utils/securityConfig');
 const { validateBody, schemas } = require('../src/utils/validate');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 const router = express.Router();
 router.use(requireAdmin);
@@ -55,7 +56,7 @@ router.get('/', async (req, res) => {
     );
     res.json(r.rows.map(mapRow));
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -71,7 +72,7 @@ router.get('/:id', async (req, res) => {
     );
     res.json({ ...mapRow(r.rows[0]), logs: logs.rows });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

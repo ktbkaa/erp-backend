@@ -8,6 +8,7 @@ const {
   DEFAULTS,
 } = require('../src/services/productionParamsService');
 const { auditYaz } = require('../src/services/auditService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getRow(id) {
   const r = await pool.query(
@@ -91,7 +92,7 @@ router.get('/dogrula', async (req, res) => {
       satirlar: scenarios,
     });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -126,7 +127,7 @@ router.post('/eksikleri-tamamla', async (req, res) => {
     });
     res.json({ completed: ins.rows.length, rows: ins.rows });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -158,7 +159,7 @@ router.get('/', async (req, res) => {
     );
     res.json(rows.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -168,7 +169,7 @@ router.get('/:id', async (req, res) => {
     if (!row) return res.status(404).json({ hata: 'Üretim parametresi bulunamadı.' });
     res.json(row);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -278,7 +279,7 @@ router.delete('/:id', async (req, res) => {
     if (!r.rows[0]) return res.status(404).json({ hata: 'Üretim parametresi bulunamadı.' });
     res.json({ is_deleted: true, id: Number(req.params.id) });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

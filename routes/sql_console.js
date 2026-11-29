@@ -11,6 +11,7 @@ const { Pool } = require('pg');
 const router = express.Router();
 const defaultPool = require('../db');
 const { validateBody, schemas } = require('../src/utils/validate');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 const {
   isProduction,
   isSqlConsoleEnabled,
@@ -211,7 +212,7 @@ const metaHandler = async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 };
 
@@ -398,7 +399,7 @@ router.get('/permissions', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -432,7 +433,7 @@ router.put('/permissions/:kisiId', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

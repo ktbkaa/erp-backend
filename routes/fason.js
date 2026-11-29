@@ -7,6 +7,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const fason = require('../src/services/fasonService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 const router = express.Router();
 
@@ -26,7 +27,7 @@ router.get('/parametreler', async (req, res) => {
     const r = await pool.query(`SELECT * FROM subcontract_parameters WHERE company_id=$1`, [cid]);
     res.json(r.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -80,7 +81,7 @@ router.post('/parametreler', async (req, res) => {
     );
     res.status(201).json(r.rows[0]);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -120,7 +121,7 @@ router.put('/parametreler/:id', async (req, res) => {
     if (!r.rows[0]) return res.status(404).json({ hata: 'Parametre yok.' });
     res.json(r.rows[0]);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -142,7 +143,7 @@ router.get('/operasyonlar', async (req, res) => {
     const r = await pool.query(sql, params);
     res.json(r.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -196,7 +197,7 @@ router.put('/operasyonlar/:id', async (req, res) => {
     if (!r.rows[0]) return res.status(404).json({ hata: 'Operasyon yok.' });
     res.json(r.rows[0]);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -234,7 +235,7 @@ router.get('/fiyatlar', async (req, res) => {
     sql += ' ORDER BY f.id DESC';
     res.json((await pool.query(sql, params)).rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -261,7 +262,7 @@ router.post('/fiyatlar', async (req, res) => {
     );
     res.status(201).json(r.rows[0]);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -286,7 +287,7 @@ router.put('/fiyatlar/:id', async (req, res) => {
     if (!r.rows[0]) return res.status(404).json({ hata: 'Fiyat yok.' });
     res.json(r.rows[0]);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -296,7 +297,7 @@ router.delete('/fiyatlar/:id', async (req, res) => {
     if (!r.rows[0]) return res.status(404).json({ hata: 'Fiyat yok.' });
     res.json({ ok: true });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -328,7 +329,7 @@ router.get('/siparisler', async (req, res) => {
     for (const row of ids.rows) out.push(await fason.fetchOrder(pool, row.id));
     res.json(out);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -338,7 +339,7 @@ router.get('/siparisler/:id', async (req, res) => {
     if (!row) return res.status(404).json({ hata: 'Fason siparişi yok.' });
     res.json(row);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -456,7 +457,7 @@ router.put('/siparisler/:id', async (req, res) => {
     if (!r.rows[0]) return res.status(404).json({ hata: 'Sipariş yok.' });
     res.json(await fason.fetchOrder(pool, req.params.id));
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -536,7 +537,7 @@ router.post('/teslimat-satirlari/:id/kalite', async (req, res) => {
     }));
     res.json(result);
   } catch (err) {
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -549,7 +550,7 @@ router.post('/siparisler/:id/iptal', async (req, res) => {
     if (!r.rows[0]) return res.status(409).json({ hata: 'Sipariş iptal edilemez.' });
     res.json(await fason.fetchOrder(pool, req.params.id));
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -567,7 +568,7 @@ router.get('/sevkiyatlar', async (req, res) => {
     );
     res.json(r.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -584,7 +585,7 @@ router.get('/tuketimler', async (req, res) => {
     );
     res.json(r.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -612,7 +613,7 @@ router.get('/teslimatlar', async (req, res) => {
     );
     res.json(r.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -624,7 +625,7 @@ router.get('/emanet-stok', async (req, res) => {
     });
     res.json(rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -650,7 +651,7 @@ router.get('/rapor/ozet', async (req, res) => {
     const emanet = await fason.emanetBalances(pool, { companyId: cid });
     res.json({ siparis_durum: sip.rows, emanet_kalem: emanet.length, emanet_ornek: emanet.slice(0, 20) });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -667,7 +668,7 @@ router.post('/is-emri/:id/siparis-olustur', async (req, res) => {
     }));
     res.status(201).json(created);
   } catch (err) {
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -732,7 +733,7 @@ router.post('/siparisler/:id/fatura-olustur', async (req, res) => {
     });
     res.status(201).json(fatura);
   } catch (err) {
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
