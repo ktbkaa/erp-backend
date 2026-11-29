@@ -1149,7 +1149,7 @@ const MODULES = [
       {
         id: 'e-belge',
         title: 'e-Belge',
-        screenIds: ['e-belge-kuyruk'],
+        screenIds: ['e-belge-kuyruk', 'e-belge-ayarlari', 'e-belge-mukellefler'],
       },
     ],
     screens: [
@@ -1443,6 +1443,73 @@ const MODULES = [
           { key: 'last_error', label: 'Hata' },
           { key: 'queued_at', label: 'Kuyruk' },
           { key: 'sent_at', label: 'Gönderim' },
+        ],
+      },
+      {
+        id: 'e-belge-ayarlari',
+        techId: 'FIN-EDOC-SET-001',
+        businessNameEn: 'EDocumentSettingsScreen',
+        title: 'e-Belge Ayarları',
+        endpoint: '/e-belge/ayarlar',
+        crud: true,
+        listActions: ['yeni', 'incele', 'duzelt'],
+        banner: 'Seçili firmanın e-Fatura / e-Arşiv / e-İrsaliye gönderici bilgileri. Gönderici adresinde il ve ilçe zorunludur; eksikse e-Belge hazırlanamaz. Firma başına tek kayıt.',
+        filters: [],
+        columns: [
+          { key: 'company_code', label: 'Firma', mono: true },
+          { key: 'company_name', label: 'Firma adı' },
+          { key: 'city', label: 'İl' },
+          { key: 'district', label: 'İlçe' },
+          { key: 'despatch_sender_alias', label: 'İrsaliye etiketi' },
+          { key: 'invoice_sender_alias', label: 'Fatura etiketi' },
+          { key: 'provider_code', label: 'Sağlayıcı' },
+        ],
+        masterFields: [
+          { key: 'street_name', label: 'Cadde / sokak', required: true },
+          { key: 'building_number', label: 'Bina no' },
+          { key: 'district', label: 'İlçe', required: true },
+          { key: 'city', label: 'İl', required: true },
+          { key: 'postal_code', label: 'Posta kodu' },
+          { key: 'country_name', label: 'Ülke' },
+          { key: 'despatch_sender_alias', label: 'e-İrsaliye gönderici etiketi (urn:mail:…)' },
+          { key: 'invoice_sender_alias', label: 'e-Fatura gönderici etiketi (urn:mail:…)' },
+          { key: 'provider_code', label: 'Sağlayıcı', type: 'select', options: ['', 'MOCK', 'REST', 'GIB_PORTAL'] },
+          { key: 'despatch_prefix', label: 'İrsaliye seri öneki (3 hane)' },
+          { key: 'invoice_prefix', label: 'e-Fatura seri öneki (3 hane)' },
+          { key: 'archive_prefix', label: 'e-Arşiv seri öneki (3 hane)' },
+          { key: 'default_profile', label: 'Varsayılan senaryo', type: 'select', options: ['TICARIFATURA', 'TEMELFATURA'] },
+          { key: 'iban', label: 'IBAN' },
+          { key: 'bank_name', label: 'Banka' },
+          { key: 'pdf_template', label: 'PDF şablonu', type: 'select', options: ['standart', 'matbu'] },
+          { key: 'pdf_footer_note', label: 'PDF alt not', type: 'textarea' },
+        ],
+      },
+      {
+        id: 'e-belge-mukellefler',
+        techId: 'FIN-EDOC-REG-001',
+        businessNameEn: 'EDocumentRegisteredUsersScreen',
+        title: 'e-Belge Mükellefleri',
+        endpoint: '/e-belge/mukellefler',
+        crud: true,
+        listActions: ['yeni', 'incele'],
+        banner: 'GİB e-Fatura / e-İrsaliye kayıtlı kullanıcıları (alıcı posta kutusu etiketleri). Cari kartındaki VKN/TCKN bu listede varsa e-Belge, yoksa e-Arşiv / matbu irsaliye kullanılır.',
+        filters: [
+          { key: 'tax_id', label: 'VKN / TCKN', queryParam: true },
+          { key: 'document_kind', label: 'Tür', queryParam: true },
+        ],
+        columns: [
+          { key: 'tax_id', label: 'VKN / TCKN', mono: true },
+          { key: 'document_kind', label: 'Tür' },
+          { key: 'alias', label: 'Etiket' },
+          { key: 'title', label: 'Unvan' },
+          { key: 'source', label: 'Kaynak' },
+          { key: 'updated_at', label: 'Güncelleme' },
+        ],
+        masterFields: [
+          { key: 'tax_id', label: 'VKN / TCKN', required: true },
+          { key: 'document_kind', label: 'Tür', type: 'select', options: ['EFATURA', 'EIRSALIYE'], required: true },
+          { key: 'alias', label: 'Posta kutusu etiketi (urn:mail:…)', required: true },
+          { key: 'title', label: 'Unvan' },
         ],
       },
     ],
@@ -12508,6 +12575,15 @@ function isDeliveryNoteManagementScreen(screenOrId) {
   return canonicalScreenId(screenOrId) === 'irsaliye-yonetimi';
 }
 
+/** İrsaliye / satış faturası ekranlarında e-Belge türü (gönderim düğmesi için). */
+function eBelgeDocumentType(screen) {
+  if (!screen) return null;
+  const ep = String(screen.endpoint || '').split('?')[0];
+  if (ep === '/delivery_notes' || isDeliveryNoteManagementScreen(screen)) return 'Irsaliye';
+  if (ep === '/invoices' || isInvoiceManagementScreen(screen)) return 'Fatura';
+  return null;
+}
+
 function isInvoiceManagementScreen(screenOrId) {
   return canonicalScreenId(screenOrId) === 'fatura-yonetimi';
 }
@@ -17211,6 +17287,8 @@ const LOOKUP_ENDPOINTS = {
   'mrp-calismalar': '/mrp/calismalar',
   'cari-mutabakat': '/cari-mutabakat',
   'e-belge-kuyruk': '/e-belge',
+  'e-belge-ayarlari': '/e-belge/ayarlar',
+  'e-belge-mukellefler': '/e-belge/mukellefler',
   'uretim-planlari': '/uretim-planlari',
   'uretim-emri-tipleri': '/uretim-emri-tipleri?is_active=true',
   'stok-depo': '/stok-depo?is_active=true',
@@ -22493,6 +22571,16 @@ function renderFormUnsafe(screen) {
       }
       secBtn.hidden = !secShow;
       if (secShow) secBtn.textContent = secLabel;
+    }
+    const ebBtn = $('#btnFormEBelge');
+    if (ebBtn) {
+      const ebType = eBelgeDocumentType(screen);
+      const gonderildi = ['Gonderildi', 'Kabul', 'KabulEdildi', 'Kuyrukta'].includes(String(rec.e_document_status || ''));
+      const alisBelgesi = /alis|alış/i.test(String(rec.invoice_type || rec.delivery_type || rec.document_direction || ''));
+      const ebShow = Boolean(ebType && !alisBelgesi && rec.id && state.formMode !== 'yeni' && state.formMode !== 'kopyala'
+        && !['Taslak', 'Iptal'].includes(String(rec.status || '')) && !gonderildi);
+      ebBtn.hidden = !ebShow;
+      ebBtn.dataset.ebType = ebType || '';
     }
     if (screen.id === 'crm-gorevler') {
       show = Boolean(screen.approveAction && ['Acik', 'Devam'].includes(rec.status));
@@ -28308,6 +28396,31 @@ function bindEvents() {
     if (!w) throw new Error('Açılır pencere engellendi — tarayıcı izin verin.');
     w.document.write(body);
     w.document.close();
+  }
+
+  const btnEBelge = $('#btnFormEBelge');
+  if (btnEBelge) {
+    btnEBelge.addEventListener('click', async () => {
+      const screen = findScreen(state.screenId);
+      const rec = state.formRecord;
+      const type = btnEBelge.dataset.ebType;
+      if (!screen || !rec?.id || !type) return;
+      btnEBelge.disabled = true;
+      try {
+        const out = await api('/e-belge/belge-gonder', {
+          method: 'POST',
+          body: JSON.stringify({ document_type: type, document_id: rec.id }),
+        });
+        const no = out?.gib_number ? ` · ${out.gib_number}` : '';
+        const mod = out?.is_simulated ? ' (sandbox)' : '';
+        toast(`e-Belge ${out?.status || 'gönderildi'}${no}${mod}`);
+        await openRecordById(screen.id, rec.id, 'incele');
+      } catch (err) {
+        toast(err.message || 'e-Belge gönderilemedi');
+      } finally {
+        btnEBelge.disabled = false;
+      }
+    });
   }
 
   const btnSecondary = $('#btnFormSecondary');

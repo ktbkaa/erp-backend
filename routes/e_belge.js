@@ -4,6 +4,7 @@ const pool = require('../db');
 const { companyIdFromReq, assertCompanyRecord } = require('../src/utils/firmaScope');
 const { parametreAl } = require('../src/utils/yetki');
 const svc = require('../src/services/eBelgeAdapterService');
+const { pgErrorResponse } = require('../src/middleware/errorHandler');
 
 const SOURCE_TABLES = { Fatura: 'invoices', Irsaliye: 'delivery_notes' };
 
@@ -12,7 +13,10 @@ function userCode(req) {
 }
 
 function sendError(res, err) {
+  const pg = pgErrorResponse(err);
+  if (pg) return res.status(pg.status).json(pg.body);
   const status = err.status || (['P0001', 'BK001'].includes(err.code) ? 409 : 500);
+  if (status >= 500) console.error('[API] e-belge', err);
   res.status(status).json({ hata: err.message, kod: err.code || null, detay: err.detay || undefined });
 }
 
@@ -155,6 +159,129 @@ router.get('/arsiv/:arsivId/indir', async (req, res) => {
     sendError(res, err);
   }
 });
+
+// ─── Firma e-Belge ayarları (gönderici adresi, etiketler, seri önekleri) ─────
+const SETTINGS_COLS = [
+  'provider_code', 'invoice_prefix', 'archive_prefix', 'despatch_prefix',
+  'invoice_sender_alias', 'despatch_sender_alias', 'default_profile',
+  'street_name', 'building_number', 'district', 'city', 'postal_code', 'country_name',
+  'iban', 'bank_name', 'pdf_template', 'pdf_footer_note',
+];
+
+async function settingsRows(firmaId) {
+  const r = await pool.query(
+    `SELECT s.company_id AS id, s.*, c.company_code, c.company_name
+       FROM e_document_settings s JOIN companies c ON c.id = s.company_id
+      WHERE ($1::int IS NULL OR s.company_id = $1)
+      ORDER BY c.company_code`,
+    [firmaId || null]
+  );
+  return r.rows;
+}
+
+function settingsTargetCompany(req, idParam) {
+  const firmaId = companyIdFromReq(req);
+  const id = Number(idParam || firmaId || req.body?.company_id);
+  if (!Number.isInteger(id) || id <= 0) {
+    throw Object.assign(new Error('Firma seçin (X-Firma-Id) veya company_id gönderin.'), { status: 400 });
+  }
+  if (firmaId && Number(firmaId) !== id) {
+    throw Object.assign(new Error('e-Belge ayarı bulunamadı.'), { status: 404 });
+  }
+  return id;
+}
+
+async function upsertSettings(companyId, body) {
+  const cols = SETTINGS_COLS.filter((c) => body[c] !== undefined);
+  const vals = cols.map((c) => (body[c] === '' ? null : body[c]));
+  const insCols = ['company_id', ...cols];
+  const ph = insCols.map((_, i) => `$${i + 1}`);
+  const upd = cols.map((c) => `${c}=EXCLUDED.${c}`).concat('updated_at=CURRENT_TIMESTAMP');
+  await pool.query(
+    `INSERT INTO e_document_settings (${insCols.join(',')}) VALUES (${ph.join(',')})
+     ON CONFLICT (company_id) DO UPDATE SET ${upd.join(', ')}`,
+    [companyId, ...vals]
+  );
+  return (await settingsRows(companyId))[0];
+}
+
+router.get('/ayarlar', async (req, res) => {
+  try {
+    res.json(await settingsRows(companyIdFromReq(req)));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.get('/ayarlar/:id', async (req, res) => {
+  try {
+    const id = settingsTargetCompany(req, req.params.id);
+    const row = (await settingsRows(id))[0];
+    if (!row) return res.status(404).json({ hata: 'e-Belge ayarı bulunamadı.' });
+    res.json(row);
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.post('/ayarlar', async (req, res) => {
+  try {
+    res.status(201).json(await upsertSettings(settingsTargetCompany(req), req.body || {}));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.put('/ayarlar/:id', async (req, res) => {
+  try {
+    res.json(await upsertSettings(settingsTargetCompany(req, req.params.id), req.body || {}));
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+// ─── GİB kayıtlı kullanıcı (mükellef) listesi ───────────────────────────────
+router.get('/mukellefler', async (req, res) => {
+  try {
+    const params = [];
+    const where = ['is_active IS DISTINCT FROM FALSE'];
+    if (req.query.tax_id) {
+      params.push(String(req.query.tax_id).replace(/\D/g, ''));
+      where.push(`tax_id = $${params.length}`);
+    }
+    if (req.query.document_kind) {
+      params.push(String(req.query.document_kind).toUpperCase());
+      where.push(`document_kind = $${params.length}`);
+    }
+    const r = await pool.query(
+      `SELECT * FROM e_document_registered_users WHERE ${where.join(' AND ')} ORDER BY tax_id, document_kind LIMIT 500`,
+      params
+    );
+    res.json(r.rows);
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+router.post('/mukellefler', txRoute(async (client, req) => svc.registerUserManual(client, {
+  taxId: req.body?.tax_id || req.body?.vkn,
+  documentKind: req.body?.document_kind || req.body?.tur || 'EFATURA',
+  alias: req.body?.alias || req.body?.etiket,
+  title: req.body?.title || req.body?.unvan || null,
+}), { scoped: false, okStatus: 201 }));
+
+/** Arayüz kısayolu: belgeyi hazırla (gerekirse) ve gönder; GIB_CANLI=Hayir iken sandbox. */
+router.post('/belge-gonder', txRoute(async (client, req) => {
+  const { documentType, documentId } = docParams(req.body);
+  if (!documentType || !documentId) {
+    throw Object.assign(new Error('document_type ve document_id zorunlu.'), { status: 400 });
+  }
+  const type = await assertSourceScope(req, documentType, documentId);
+  const kayit = await svc.prepare(client, { documentType: type, documentId, kullaniciKodu: userCode(req) });
+  const queueId = kayit?.id || kayit?.kayit?.id || kayit?.queue?.id;
+  if (!queueId) return kayit;
+  return svc.send(client, Number(queueId), { kullaniciKodu: userCode(req) });
+}, { scoped: false }));
 
 router.get('/:id', async (req, res) => {
   try {
