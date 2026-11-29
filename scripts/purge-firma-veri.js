@@ -5,6 +5,9 @@
  * 2) Verilen firma kodu için iş verisini siler;
  *    firma + iş yeri + depo iskeleti kalır (sıfırdan test için)
  *
+ * company_id IS NULL temizliği (1) yalnız --null-temizle ile çalışır: ortak hesap planı,
+ * dönemler ve tanımlar firma temizliğinde silinmez.
+ *
  * Kullanım:
  *   node scripts/purge-firma-veri.js
  *   node scripts/purge-firma-veri.js TEKS
@@ -16,6 +19,7 @@ const pool = require('../db');
 
 const rawArg = String(process.argv[2] || 'TEKS').trim();
 const alsoOrg = process.argv.includes('--also-org');
+const nullTemizle = process.argv.includes('--null-temizle');
 
 /** Kullanıcı "Telstil" derse TEKS (Denim Tekstil) demo firması kastedilir */
 const CODE_ALIASES = {
@@ -316,6 +320,15 @@ async function purgeCompany(client, companyId, tables, log) {
     }
   }
 
+  // Çok turlu silmede erken turların FK hataları sonraki turda çözülür; yalnız hâlâ satırı kalan tabloları raporla
+  const kalanHatalar = [];
+  for (const e of log.errors) {
+    if (!(await hasColumn(client, e.table, 'company_id'))) { kalanHatalar.push(e); continue; }
+    const r = await client.query(`SELECT 1 FROM ${e.table} WHERE company_id=$1 LIMIT 1`, p);
+    if (r.rows.length && !kalanHatalar.some((x) => x.table === e.table)) kalanHatalar.push(e);
+  }
+  log.errors = kalanHatalar;
+
   if (alsoOrg) {
     await deleteWhere(client, 'warehouses',
       `plant_id IN (SELECT id FROM plants WHERE company_id=$1)`, p, log);
@@ -354,7 +367,7 @@ async function main() {
     // Bilinçli temizlik: onaylı/muhasebeleşmiş belge silme kilidini (150) yalnız bu transaction için aç
     await client.query("SELECT set_config('erp.belge_kilit_bypass', 'on', true)");
     const tables = await discoverCompanyTables(client);
-    await purgeNullCompany(client, tables, log);
+    if (nullTemizle) await purgeNullCompany(client, tables, log);
 
     const firma = await resolveCompany(client, firmaKodu);
     if (!firma) throw new Error(`Firma bulunamadı: ${rawArg} (çözümlenen kod: ${firmaKodu})`);
