@@ -265,7 +265,11 @@ router.post('/is-emirleri', async (req, res) => {
   try {
     const body = { ...(req.body || {}) };
     body.company_id = companyOf(req, body) || body.company_id;
-    const row = await withTx((client) => svc.createOrder(client, body, svc.userCode(req)));
+    const row = await withTx(async (client) => {
+      const created = await svc.createOrder(client, body, svc.userCode(req));
+      await syncOrderLines(client, created.id, body);
+      return created;
+    });
     res.status(201).json(row);
   } catch (err) { sendErr(res, err); }
 });
@@ -274,14 +278,19 @@ router.put('/is-emirleri/:id', async (req, res) => {
   try {
     const b = req.body || {};
     const row = await withTx(async (client) => {
-      if (b.status) return svc.changeStatus(client, req.params.id, b.status, svc.userCode(req), { close_reason: b.close_reason });
+      if (b.status) {
+        const changed = await svc.changeStatus(client, req.params.id, b.status, svc.userCode(req), { close_reason: b.close_reason });
+        await syncOrderLines(client, req.params.id, b);
+        return changed;
+      }
       const r = await client.query(
-        `UPDATE maintenance_orders SET description=COALESCE($2, description), team_id=COALESCE($3, team_id),
-          planned_start=COALESCE($4, planned_start), planned_end=COALESCE($5, planned_end),
-          close_reason=COALESCE($6, close_reason), updated_at=NOW()
+        `UPDATE maintenance_orders SET description=COALESCE($2::text, description), team_id=COALESCE($3::int, team_id),
+          planned_start=COALESCE($4::timestamptz, planned_start), planned_end=COALESCE($5::timestamptz, planned_end),
+          close_reason=COALESCE($6::varchar, close_reason), updated_at=NOW()
          WHERE id=$1 RETURNING *`,
-        [req.params.id, b.description, b.team_id, b.planned_start, b.planned_end, b.close_reason],
+        [req.params.id, b.description ?? null, b.team_id ?? null, b.planned_start ?? null, b.planned_end ?? null, b.close_reason ?? null],
       );
+      if (r.rows[0]) await syncOrderLines(client, req.params.id, b);
       return r.rows[0];
     });
     if (!row) return res.status(404).json({ hata: 'İş emri bulunamadı.' });
@@ -393,7 +402,9 @@ router.post('/arizalar', async (req, res) => {
 router.post('/toplu-ariza', async (req, res) => {
   const body = req.body || {};
   const companyId = companyOf(req, body) || body.company_id;
-  const items = Array.isArray(body.kalemler) ? body.kalemler : [];
+  const items = Array.isArray(body.kalemler)
+    ? body.kalemler.filter((x) => x && x.equipment_id)
+    : [];
   if (!companyId || !body.roof_id || !items.length) {
     return res.status(400).json({ hata: 'Firma, çatı ve ekipman listesi zorunlu.' });
   }
@@ -752,6 +763,215 @@ router.put('/ekipmanlar/:id/kategoriler', async (req, res) => {
   } catch (err) { sendErr(res, err); }
 });
 
+async function enrichRecord(name, row) {
+  if (!row) return row;
+  if (name === 'lokasyonlar') {
+    await svc.ensureCategoryDefs(pool, row.company_id);
+    const cats = await pool.query(
+      `SELECT d.id AS def_id, d.field_no, d.field_code, d.field_name, v.value_text
+       FROM mnt_location_category_defs d
+       LEFT JOIN mnt_location_category_values v ON v.def_id=d.id AND v.location_id=$1
+       WHERE d.company_id=$2 AND d.is_active=true ORDER BY d.field_no, d.id`,
+      [row.id, row.company_id],
+    );
+    row.kategoriler = cats.rows;
+  }
+  if (name === 'ekipmanlar') {
+    await svc.ensureCategoryDefs(pool, row.company_id);
+    const cats = await pool.query(
+      `SELECT d.id AS def_id, d.field_no, d.field_code, d.field_name, v.value_text
+       FROM mnt_equipment_category_defs d
+       LEFT JOIN mnt_equipment_category_values v ON v.def_id=d.id AND v.equipment_id=$1
+       WHERE d.company_id=$2 AND d.is_active=true ORDER BY d.field_no, d.id`,
+      [row.id, row.company_id],
+    );
+    row.kategoriler = cats.rows;
+  }
+  if (name === 'ekipler') {
+    const members = await pool.query(
+      `SELECT m.*, e.employee_no, e.first_name, e.last_name
+       FROM mnt_team_members m JOIN hr_employees e ON e.id = m.employee_id
+       WHERE m.team_id=$1 ORDER BY m.id`,
+      [row.id],
+    );
+    row.personeller = members.rows;
+  }
+  if (name === 'periyodik') {
+    const cal = await pool.query('SELECT * FROM mnt_periodic_calendar WHERE plan_id=$1', [row.id]);
+    const mea = await pool.query('SELECT * FROM mnt_periodic_measure WHERE plan_id=$1', [row.id]);
+    row.takvim_periyot = cal.rows;
+    row.olcum_periyot = mea.rows;
+    row.is_emri_sayisi = row.order_count;
+  }
+  if (name === 'kestirimci') {
+    const lim = await pool.query('SELECT * FROM mnt_predictive_limits WHERE predictive_id=$1 ORDER BY id', [row.id]);
+    const notes = await pool.query(`SELECT * FROM mnt_notes WHERE owner_kind='KESTIRIMCI' AND owner_id=$1 ORDER BY id`, [row.id]);
+    row.limitler = lim.rows;
+    row.notlar = notes.rows;
+  }
+  return row;
+}
+
+function filledRows(rows, keys) {
+  if (!Array.isArray(rows)) return null;
+  return rows.filter((r) => r && keys.some((k) => r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== ''));
+}
+
+async function persistExtras(db, name, row, body) {
+  if (!row) return;
+  if (name === 'lokasyonlar' || name === 'ekipmanlar') {
+    const rows = filledRows(body.kategoriler, ['value_text', 'def_id']);
+    if (!rows) return;
+    const table = name === 'lokasyonlar' ? 'mnt_location_category_values' : 'mnt_equipment_category_values';
+    const col = name === 'lokasyonlar' ? 'location_id' : 'equipment_id';
+    const conflict = name === 'lokasyonlar' ? '(location_id, def_id)' : '(equipment_id, def_id)';
+    for (const item of rows) {
+      const defId = item.def_id || item.id;
+      if (!defId) continue;
+      await db.query(
+        `INSERT INTO ${table} (company_id, ${col}, def_id, value_text)
+         VALUES ($1,$2,$3,$4)
+         ON CONFLICT ${conflict} DO UPDATE SET value_text=EXCLUDED.value_text`,
+        [row.company_id, row.id, defId, item.value_text || null],
+      );
+    }
+  }
+  if (name === 'ekipler') {
+    const rows = filledRows(body.personeller, ['employee_id']);
+    if (!rows) return;
+    const keep = [];
+    for (const item of rows) {
+      const emp = await db.query('SELECT company_id FROM hr_employees WHERE id=$1', [item.employee_id]);
+      if (!emp.rows[0] || Number(emp.rows[0].company_id) !== Number(row.company_id)) {
+        throw svc.fail('Personel firma ile uyumlu değil.');
+      }
+      const saved = await db.query(
+        `INSERT INTO mnt_team_members (company_id, team_id, employee_id, duty_name, is_active)
+         VALUES ($1,$2,$3,$4,true)
+         ON CONFLICT (team_id, employee_id) DO UPDATE SET duty_name=EXCLUDED.duty_name, is_active=true
+         RETURNING id`,
+        [row.company_id, row.id, item.employee_id, item.duty_name || null],
+      );
+      keep.push(saved.rows[0].id);
+    }
+    if (keep.length) {
+      await db.query('DELETE FROM mnt_team_members WHERE team_id=$1 AND NOT (id = ANY($2::int[]))', [row.id, keep]);
+    }
+  }
+  if (name === 'periyodik') {
+    const calRows = filledRows(body.takvim_periyot, ['cycle_value']);
+    if (calRows && calRows[0]) {
+      const b = calRows[0];
+      const base = b.last_order_date || new Date().toISOString().slice(0, 10);
+      const rawNext = svc.addCycle(String(base).slice(0, 10), b.cycle_value, b.cycle_unit || 'Ay');
+      const next = await svc.shiftWorkday(db, rawNext, b.calendar_id || row.calendar_id || null, b.holiday_rule || 'sonraki');
+      await db.query(
+        `INSERT INTO mnt_periodic_calendar (company_id, plan_id, cycle_value, cycle_unit, last_order_date, next_order_date, calendar_id, holiday_rule)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (plan_id) DO UPDATE SET cycle_value=EXCLUDED.cycle_value, cycle_unit=EXCLUDED.cycle_unit,
+           last_order_date=EXCLUDED.last_order_date, next_order_date=EXCLUDED.next_order_date,
+           calendar_id=EXCLUDED.calendar_id, holiday_rule=EXCLUDED.holiday_rule`,
+        [row.company_id, row.id, b.cycle_value, b.cycle_unit || 'Ay', base, next, b.calendar_id || row.calendar_id || null, b.holiday_rule || 'sonraki'],
+      );
+      await db.query('UPDATE mnt_periodic_plans SET next_order_date=$2, last_order_date=$3 WHERE id=$1', [row.id, next, base]);
+    }
+    const meaRows = filledRows(body.olcum_periyot, ['measure_id', 'cycle_value']);
+    if (meaRows && meaRows[0]?.measure_id && meaRows[0]?.cycle_value) {
+      const b = meaRows[0];
+      const measure = await db.query('SELECT measure_type FROM mnt_measurements WHERE id=$1', [b.measure_id]);
+      const last = Number(b.last_value || 0);
+      const current = Number(b.current_value || last);
+      const nextVal = last + Number(b.cycle_value);
+      const pct = svc.completionPct(last, current, b.cycle_value);
+      await db.query(
+        `INSERT INTO mnt_periodic_measure (company_id, plan_id, measure_id, measure_type, cycle_value, last_value, current_value, next_value, completion_pct)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+         ON CONFLICT (plan_id) DO UPDATE SET measure_id=EXCLUDED.measure_id, cycle_value=EXCLUDED.cycle_value,
+           last_value=EXCLUDED.last_value, current_value=EXCLUDED.current_value, next_value=EXCLUDED.next_value, completion_pct=EXCLUDED.completion_pct`,
+        [row.company_id, row.id, b.measure_id, measure.rows[0]?.measure_type || null, b.cycle_value, last, current, nextVal, pct],
+      );
+    }
+  }
+  if (name === 'kestirimci') {
+    const rows = filledRows(body.limitler, ['measure_id']);
+    if (rows) {
+      const keep = [];
+      for (const item of rows) {
+        if (item.id) {
+          await db.query(
+            `UPDATE mnt_predictive_limits SET measure_id=$2, periodic_plan_id=$3, lower_limit=$4, upper_limit=$5, action_kind=$6
+             WHERE id=$1 AND predictive_id=$7`,
+            [item.id, item.measure_id, item.periodic_plan_id || null, item.lower_limit ?? null, item.upper_limit ?? null, item.action_kind || 'UYARI', row.id],
+          );
+          keep.push(Number(item.id));
+        } else {
+          const measure = await db.query('SELECT measure_type FROM mnt_measurements WHERE id=$1', [item.measure_id]);
+          const ins = await db.query(
+            `INSERT INTO mnt_predictive_limits
+              (company_id, predictive_id, measure_id, measure_type, periodic_plan_id, lower_limit, upper_limit, action_kind)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id`,
+            [row.company_id, row.id, item.measure_id, measure.rows[0]?.measure_type || null, item.periodic_plan_id || null,
+              item.lower_limit ?? null, item.upper_limit ?? null, item.action_kind || 'UYARI'],
+          );
+          keep.push(ins.rows[0].id);
+        }
+      }
+      await db.query(
+        `DELETE FROM mnt_predictive_limits WHERE predictive_id=$1 AND NOT (id = ANY($2::int[]))`,
+        [row.id, keep.length ? keep : [0]],
+      );
+    }
+    const notes = filledRows(body.notlar, ['note_text']);
+    if (notes) {
+      for (const item of notes) {
+        if (item.id) continue;
+        await db.query(
+          `INSERT INTO mnt_notes (company_id, owner_kind, owner_id, note_text, created_by) VALUES ($1,'KESTIRIMCI',$2,$3,$4)`,
+          [row.company_id, row.id, item.note_text, body._user || null],
+        );
+      }
+    }
+  }
+}
+
+async function syncOrderLines(client, orderId, body) {
+  const kinds = [
+    ['iscilik', 'iscilik', ['task_name']],
+    ['yedek_parca', 'yedek-parca', ['item_id']],
+    ['hizmet', 'hizmet', ['partner_id', 'item_id']],
+    ['alet', 'alet', ['tool_name']],
+  ];
+  for (const [key, kind, required] of kinds) {
+    const rows = filledRows(body[key], required);
+    if (!rows) continue;
+    const existing = await client.query(`SELECT id FROM ${svc.LINE_TABLE[kind]} WHERE order_id=$1`, [orderId]);
+    const keep = [];
+    for (const item of rows) {
+      const saved = await svc.saveLine(client, kind, orderId, item, item.id || null);
+      if (saved?.id) keep.push(saved.id);
+    }
+    const removable = existing.rows.map((r) => r.id).filter((id) => !keep.includes(id));
+    if (removable.length) {
+      if (kind === 'yedek-parca') {
+        await client.query(`DELETE FROM mnt_order_parts WHERE order_id=$1 AND issued=false AND id = ANY($2::int[])`, [orderId, removable]);
+      } else {
+        await client.query(`DELETE FROM ${svc.LINE_TABLE[kind]} WHERE order_id=$1 AND id = ANY($2::int[])`, [orderId, removable]);
+      }
+    }
+  }
+  const notes = filledRows(body.notlar, ['note_text']);
+  if (notes) {
+    const order = await client.query('SELECT company_id FROM maintenance_orders WHERE id=$1', [orderId]);
+    for (const item of notes) {
+      if (item.id) continue;
+      await client.query(
+        `INSERT INTO mnt_notes (company_id, owner_kind, owner_id, note_text) VALUES ($1,'IS_EMRI',$2,$3)`,
+        [order.rows[0].company_id, orderId, item.note_text],
+      );
+    }
+  }
+}
+
 for (const [name, def] of Object.entries(RESOURCES)) {
   router.get(`/${name}`, async (req, res) => {
     try {
@@ -770,6 +990,15 @@ for (const [name, def] of Object.entries(RESOURCES)) {
         sql += ` AND (${def.search.map((f) => `${col(f)} ILIKE $${params.length}`).join(' OR ')})`;
       }
       if (req.query.roof_id && def.fields.includes('roof_id')) { params.push(req.query.roof_id); sql += ` AND ${col('roof_id')}=$${params.length}`; }
+      if (req.query.roof_id && def.table === 'mnt_locations') {
+        params.push(req.query.roof_id);
+        sql += ` AND id IN (SELECT location_id FROM mnt_roof_locations WHERE roof_id=$${params.length} AND is_active=true AND location_id IS NOT NULL)`;
+      }
+      if (req.query.location_id && def.table === 'mnt_equipment') {
+        params.push(req.query.location_id);
+        sql += ` AND id IN (SELECT equipment_id FROM mnt_location_equipment WHERE location_id=$${params.length} AND is_active=true)`;
+      }
+      if (req.query.company_id && def.fields.includes('company_id')) { params.push(req.query.company_id); sql += ` AND ${col('company_id')}=$${params.length}`; }
       if (req.query.plant_id && def.fields.includes('plant_id')) { params.push(req.query.plant_id); sql += ` AND ${col('plant_id')}=$${params.length}`; }
       const sort = String(req.query.sort || 'id').replace(/[^a-z_]/g, '');
       const dir = String(req.query.dir || 'desc').toLowerCase() === 'asc' ? 'ASC' : 'DESC';
@@ -793,7 +1022,7 @@ for (const [name, def] of Object.entries(RESOURCES)) {
         return res.status(404).json({ hata: 'Kayıt bulunamadı.', kod: 'FIRMA_KAPSAM' });
       }
       if (r.rows[0].api_key_hash) delete r.rows[0].api_key_hash;
-      res.json(r.rows[0]);
+      res.json(await enrichRecord(name, r.rows[0]));
     } catch (err) { sendErr(res, err); }
   });
 
@@ -862,6 +1091,7 @@ for (const [name, def] of Object.entries(RESOURCES)) {
         );
         if (generatedKey) ins.rows[0].api_key = generatedKey;
         if (ins.rows[0].api_key_hash) delete ins.rows[0].api_key_hash;
+        await persistExtras(client, name, ins.rows[0], body);
         return ins.rows[0];
       });
       res.status(201).json(row);
@@ -872,7 +1102,12 @@ for (const [name, def] of Object.entries(RESOURCES)) {
     try {
       const body = req.body || {};
       const fields = def.fields.filter((f) => f !== 'company_id' && body[f] !== undefined && f !== 'location_code' && f !== 'equipment_code');
-      if (!fields.length) return res.status(400).json({ hata: 'Güncellenecek alan yok.' });
+      if (!fields.length) {
+        const current = await pool.query(`SELECT * FROM ${def.table} WHERE id=$1`, [req.params.id]);
+        if (!current.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+        await persistExtras(pool, name, current.rows[0], body);
+        return res.json(await enrichRecord(name, current.rows[0]));
+      }
       const sets = fields.map((f, i) => `${f}=$${i + 2}`);
       const values = fields.map((f) => (body[f] === '' ? null : body[f]));
       const r = await pool.query(
@@ -881,7 +1116,8 @@ for (const [name, def] of Object.entries(RESOURCES)) {
       );
       if (!r.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
       if (r.rows[0].api_key_hash) delete r.rows[0].api_key_hash;
-      res.json(r.rows[0]);
+      await persistExtras(pool, name, r.rows[0], body);
+      res.json(await enrichRecord(name, r.rows[0]));
     } catch (err) { sendErr(res, err); }
   });
 

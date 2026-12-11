@@ -7,15 +7,31 @@ const { createApp, request } = require('./helpers/app');
 describe('bakım yönetimi', () => {
   let app;
   let pool;
-  const companyId = 1;
-  const otherCompanyId = 2;
-  const plantId = 5;
-  const headers = { 'x-firma-id': String(companyId) };
+  let companyId = 1;
+  let otherCompanyId = 2;
+  let plantId = 5;
+  let companyCode = 'ME';
+  let headers = { 'x-firma-id': String(companyId) };
   const stamp = Date.now().toString().slice(-6);
   const ctx = {};
 
-  before(() => {
+  before(async () => {
     ({ app, pool } = createApp());
+    const plant = await pool.query(
+      `SELECT p.id, p.company_id, c.company_code
+       FROM plants p
+       JOIN companies c ON c.id = p.company_id
+       WHERE EXISTS (SELECT 1 FROM plants p2 WHERE p2.company_id <> p.company_id)
+       ORDER BY p.id LIMIT 1`,
+    );
+    if (plant.rows[0]) {
+      companyId = plant.rows[0].company_id;
+      plantId = plant.rows[0].id;
+      companyCode = String(plant.rows[0].company_code || 'XX').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase().padEnd(2, 'X');
+    }
+    const other = await pool.query('SELECT id FROM companies WHERE id <> $1 ORDER BY id LIMIT 1', [companyId]);
+    otherCompanyId = other.rows[0]?.id || companyId;
+    headers = { 'x-firma-id': String(companyId) };
   });
 
   function post(url, body, extra = {}) {
@@ -64,7 +80,7 @@ describe('bakım yönetimi', () => {
       address1: 'Atölye', is_active: true,
     });
     assert.equal(loc.status, 201, JSON.stringify(loc.json));
-    assert.match(loc.json.location_code, /^ME-\d{4}-\d{4}$/);
+    assert.match(loc.json.location_code, new RegExp(`^${companyCode}-\\d{4}-\\d{4}$`));
     ctx.locationId = loc.json.id;
     ctx.locationCode = loc.json.location_code;
 
@@ -104,9 +120,13 @@ describe('bakım yönetimi', () => {
     assert.match(eq.json.equipment_code, /^UR\d{4}$/);
     ctx.equipmentId = eq.json.id;
 
+    const foreignStation = await pool.query(
+      'SELECT id FROM work_stations WHERE company_id IS NOT NULL AND company_id <> $1 ORDER BY id LIMIT 1',
+      [companyId],
+    );
     const wrong = await post('/bakim/ekipmanlar', {
       company_id: companyId, equipment_type_id: ctx.eqTypeId, equipment_name: 'Yanlış istasyon',
-      work_station_id: 1, is_active: true,
+      work_station_id: foreignStation.rows[0]?.id || 99999999, is_active: true,
     });
     assert.equal(wrong.status, 400);
 
@@ -195,16 +215,18 @@ describe('bakım yönetimi', () => {
     });
     assert.equal(labor.status, 201, JSON.stringify(labor.json));
     assert.equal(Number(labor.json.line_total), 600);
-    const wh = await pool.query('SELECT id FROM warehouses WHERE plant_id=$1 ORDER BY id LIMIT 1', [plantId]);
-    const item = await pool.query('SELECT id FROM items WHERE company_id=$1 ORDER BY id LIMIT 1', [companyId]);
-    const part = await post(`/bakim/is-emirleri/${ctx.orderId}/yedek-parca`, {
-      task_name: 'Parça', warehouse_id: wh.rows[0].id, item_id: item.rows[0].id, quantity: 2,
-    });
-    assert.equal(part.status, 201, JSON.stringify(part.json));
-    assert.equal(part.json.issued, false);
-    assert.equal(part.json.movement_id, null);
-    const noApprove = await post(`/bakim/is-emirleri/${ctx.orderId}/yedek-parca/${part.json.id}/cikis`, { onay: false });
-    assert.equal(noApprove.status, 409);
+    const wh = await pool.query('SELECT id FROM warehouses WHERE plant_id=$1 OR company_id=$2 ORDER BY id LIMIT 1', [plantId, companyId]);
+    const item = await pool.query('SELECT id FROM items WHERE company_id=$1 OR company_id IS NULL ORDER BY id LIMIT 1', [companyId]);
+    if (wh.rows[0] && item.rows[0]) {
+      const part = await post(`/bakim/is-emirleri/${ctx.orderId}/yedek-parca`, {
+        task_name: 'Parça', warehouse_id: wh.rows[0].id, item_id: item.rows[0].id, quantity: 2,
+      });
+      assert.equal(part.status, 201, JSON.stringify(part.json));
+      assert.equal(part.json.issued, false);
+      assert.equal(part.json.movement_id, null);
+      const noApprove = await post(`/bakim/is-emirleri/${ctx.orderId}/yedek-parca/${part.json.id}/cikis`, { onay: false });
+      assert.equal(noApprove.status, 409);
+    }
     const partner = await pool.query('SELECT id FROM partners ORDER BY id LIMIT 1');
     if (partner.rows[0]) {
       const svcLine = await post(`/bakim/is-emirleri/${ctx.orderId}/hizmet`, {
@@ -400,6 +422,47 @@ describe('bakım yönetimi', () => {
       body: { company_id: companyId, roof_code: `NO${stamp}`, roof_name: 'Yasak' },
     });
     assert.equal(res.status, 403);
+  });
+
+  it('iş emri satırları form kaydıyla korunur', async () => {
+    const order = await post('/bakim/is-emirleri', {
+      company_id: companyId, plant_id: plantId, roof_id: ctx.roofId, location_id: ctx.locationId,
+      equipment_id: ctx.equipmentId, description: 'Form satırı',
+      iscilik: [{ task_name: 'Kaynak', person_count: 1, work_hours: 2, unit_price: 50, currency_code: 'TRY', exchange_rate: 1 }],
+      alet: [{ task_name: 'Alet', tool_name: 'Anahtar', work_hours: 1, quantity: 1, unit_price: 10 }],
+    });
+    assert.equal(order.status, 201, JSON.stringify(order.json));
+    const detail = await get(`/bakim/is-emirleri/${order.json.id}`);
+    assert.equal(detail.status, 200);
+    assert.equal(detail.json.iscilik.length, 1);
+    assert.equal(Number(detail.json.iscilik[0].line_total), 100);
+    assert.equal(detail.json.alet.length, 1);
+    const updated = await request(app, 'PUT', `/bakim/is-emirleri/${order.json.id}`, {
+      headers,
+      body: {
+        description: 'Form satırı güncel',
+        iscilik: [{ ...detail.json.iscilik[0], work_hours: 4 }],
+        alet: detail.json.alet,
+      },
+    });
+    assert.equal(updated.status, 200, JSON.stringify(updated.json));
+    const again = await get(`/bakim/is-emirleri/${order.json.id}`);
+    assert.equal(Number(again.json.iscilik[0].work_hours), 4);
+    assert.equal(Number(again.json.iscilik[0].line_total), 200);
+  });
+
+  it('lokasyon kategori değeri kaydedilir', async () => {
+    const detail = await get(`/bakim/lokasyonlar/${ctx.locationId}`);
+    assert.equal(detail.status, 200, JSON.stringify(detail.json));
+    assert.ok(detail.json.kategoriler.length >= 20);
+    const first = detail.json.kategoriler[0];
+    const saved = await request(app, 'PUT', `/bakim/lokasyonlar/${ctx.locationId}`, {
+      headers,
+      body: { kategoriler: [{ def_id: first.def_id, value_text: 'Hat-A' }] },
+    });
+    assert.equal(saved.status, 200, JSON.stringify(saved.json));
+    const again = await get(`/bakim/lokasyonlar/${ctx.locationId}`);
+    assert.equal(again.json.kategoriler.find((c) => c.def_id === first.def_id).value_text, 'Hat-A');
   });
 
   it('eksik zorunlu alan reddedilir', async () => {

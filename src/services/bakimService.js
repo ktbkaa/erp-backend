@@ -272,7 +272,7 @@ async function saveLine(client, kind, orderId, body, lineId) {
       const r = await client.query(
         `UPDATE mnt_order_labor SET task_name=$3, description=$4, position_id=$5, skill_level=$6, employee_id=$7,
           person_count=$8, work_hours=$9, unit_price=$10, currency_code=$11, exchange_rate=$12, line_total=$13, updated_at=NOW()
-         WHERE id=$14 AND order_id=$2 RETURNING *`,
+         WHERE id=$14 AND order_id=$2 AND $1::int IS NOT NULL RETURNING *`,
         [...vals, lineId],
       );
       return r.rows[0];
@@ -300,7 +300,7 @@ async function saveLine(client, kind, orderId, body, lineId) {
       const r = await client.query(
         `UPDATE mnt_order_parts SET task_name=$3, description=$4, warehouse_id=$5, item_id=$6, quantity=$7, uom_code=$8,
           lot_no=$9, revision_no=$10, brand_name=$11, attributes=$12, updated_at=NOW()
-         WHERE id=$13 AND order_id=$2 AND issued=false RETURNING *`,
+         WHERE id=$13 AND order_id=$2 AND issued=false AND $1::int IS NOT NULL RETURNING *`,
         [...vals, lineId],
       );
       return r.rows[0];
@@ -321,7 +321,7 @@ async function saveLine(client, kind, orderId, body, lineId) {
       const r = await client.query(
         `UPDATE mnt_order_services SET task_name=$3, description=$4, partner_id=$5, item_id=$6, quantity=$7, uom_code=$8,
           unit_price=$9, currency_code=$10, exchange_rate=$11, line_total=$12, updated_at=NOW()
-         WHERE id=$13 AND order_id=$2 RETURNING *`,
+         WHERE id=$13 AND order_id=$2 AND $1::int IS NOT NULL RETURNING *`,
         [...vals, lineId],
       );
       return r.rows[0];
@@ -342,7 +342,7 @@ async function saveLine(client, kind, orderId, body, lineId) {
       const r = await client.query(
         `UPDATE mnt_order_tools SET task_name=$3, description=$4, tool_name=$5, work_hours=$6, quantity=$7,
           unit_price=$8, currency_code=$9, exchange_rate=$10, line_total=$11, updated_at=NOW()
-         WHERE id=$12 AND order_id=$2 RETURNING *`,
+         WHERE id=$12 AND order_id=$2 AND $1::int IS NOT NULL RETURNING *`,
         [...vals, lineId],
       );
       return r.rows[0];
