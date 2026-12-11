@@ -57,7 +57,7 @@ function nest(rows, parentId = null, level = 1, path = []) {
 }
 
 /** Mamul/yarı için varsayılan (aktif) ürün ağacı — iş emri varsayılanı öncelikli */
-async function pickBomForItem(itemId, firmaId) {
+async function pickBomForItem(itemId, firmaId, quantity) {
     if (!itemId) return null;
     const params = [itemId];
     let sql = `
@@ -70,6 +70,11 @@ async function pickBomForItem(itemId, firmaId) {
     if (firmaId) {
         params.push(firmaId);
         sql += ` AND (ua.company_id = $${params.length} OR s.company_id = $${params.length})`;
+    }
+    if (quantity != null && Number.isFinite(Number(quantity))) {
+        params.push(Number(quantity));
+        sql += ` AND $${params.length}::numeric >= COALESCE(ua.min_quantity, 0)
+                 AND (ua.max_quantity IS NULL OR $${params.length}::numeric <= ua.max_quantity)`;
     }
     sql += `
         ORDER BY ua.is_default_for_wo DESC NULLS LAST, ua.alternative_no ASC, ua.id DESC
@@ -170,7 +175,7 @@ router.get('/patlatma', async (req, res) => {
 
                 // Çapraz BOM: yarı mamul/mamul kendi ağacına patlar
                 if (crossBom && !c.is_phantom && /mamul|yarı|yari/i.test(String(c.item_type || ''))) {
-                    const childBom = await pickBomForItem(c.component_item_id, firmaId);
+                    const childBom = await pickBomForItem(c.component_item_id, firmaId, toplam);
                     if (childBom && !visitedBomIds.has(childBom.id)) {
                         const nextVisited = new Set(visitedBomIds);
                         nextVisited.add(childBom.id);
@@ -305,16 +310,31 @@ router.post('/malzeme-degistir', async (req, res) => {
             if (!yeni.rows[0]) throw new Error('Yeni stok bulunamadı.');
             const params = [eski_stok_id, yeni_stok_id];
             let sql = `
-                UPDATE bom_lines
+                UPDATE bom_lines bl
                 SET component_item_id = $2
-                WHERE component_item_id = $1
+                FROM boms b
+                WHERE bl.product_bom_id = b.id
+                  AND bl.component_item_id = $1
+                  AND COALESCE(b.is_deleted, false) = false
+                  AND COALESCE(b.is_active, true) = true
+                  AND COALESCE(b.bom_status, 'Aktif') IN ('Aktif', 'Onayli')
             `;
             if (agac_id) {
                 params.push(agac_id);
-                sql += ` AND product_bom_id = $3`;
+                sql += ` AND bl.product_bom_id = $3`;
             }
-            sql += ' RETURNING id, product_bom_id';
+            sql += ' RETURNING bl.id, bl.product_bom_id, bl.quantity, bl.company_id';
             const upd = await client.query(sql, params);
+            const actor = req.user?.user_code || req.get?.('x-kullanici-kodu') || null;
+            for (const row of upd.rows) {
+                await client.query(
+                    `INSERT INTO bom_change_logs
+                        (company_id, old_item_id, new_item_id, affected_bom_id, affected_bom_line_id,
+                         old_quantity, new_quantity, reason, changed_by)
+                     VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8)`,
+                    [row.company_id, eski_stok_id, yeni_stok_id, row.product_bom_id, row.id, row.quantity, null, actor],
+                );
+            }
             return {
                 guncellenen_satir: upd.rowCount,
                 satir_idler: upd.rows.map((r) => r.id),
@@ -337,7 +357,19 @@ router.post('/malzeme-degistir', async (req, res) => {
 const degisiklikLog = [];
 
 router.get('/malzeme-degisikligi', async (req, res) => {
-    res.json(degisiklikLog.slice().reverse());
+    try {
+        const r = await pool.query(
+            `SELECT l.*, l.id AS islem_kodu, e.item_code AS old_item_code, n.item_code AS yeni_stok_kodu
+             FROM bom_change_logs l
+             LEFT JOIN items e ON e.id = l.old_item_id
+             LEFT JOIN items n ON n.id = l.new_item_id
+             ORDER BY l.changed_at DESC, l.id DESC
+             LIMIT 500`,
+        );
+        res.json(r.rows);
+    } catch (err) {
+        sendRouteError(res, err);
+    }
 });
 
 router.post('/malzeme-degisikligi', async (req, res) => {
@@ -352,13 +384,32 @@ router.post('/malzeme-degisikligi', async (req, res) => {
             const yeni = await client.query('SELECT item_code FROM items WHERE id=$1', [yeni_stok_id]);
             if (!eski.rows[0] || !yeni.rows[0]) throw new Error('Stok bulunamadı.');
             const params = [eski_stok_id, yeni_stok_id];
-            let sql = `UPDATE bom_lines SET component_item_id=$2 WHERE component_item_id=$1`;
+            let sql = `
+                UPDATE bom_lines bl
+                SET component_item_id=$2
+                FROM boms b
+                WHERE bl.product_bom_id = b.id
+                  AND bl.component_item_id=$1
+                  AND COALESCE(b.is_deleted, false) = false
+                  AND COALESCE(b.is_active, true) = true
+                  AND COALESCE(b.bom_status, 'Aktif') IN ('Aktif', 'Onayli')`;
             if (agac_id) {
                 params.push(agac_id);
-                sql += ` AND product_bom_id=$3`;
+                sql += ` AND bl.product_bom_id=$3`;
             }
-            sql += ' RETURNING id';
+            sql += ' RETURNING bl.id, bl.product_bom_id, bl.quantity, bl.company_id';
             const upd = await client.query(sql, params);
+            const actor = req.user?.user_code || req.get?.('x-kullanici-kodu') || null;
+            for (const row of upd.rows) {
+                await client.query(
+                    `INSERT INTO bom_change_logs
+                        (company_id, old_item_id, new_item_id, affected_bom_id, affected_bom_line_id,
+                         old_quantity, new_quantity, reason, changed_by)
+                     VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8)`,
+                    [row.company_id, eski_stok_id, yeni_stok_id, row.product_bom_id, row.id, row.quantity,
+                        description || null, actor],
+                );
+            }
             return {
                 id: degisiklikLog.length + 1,
                 islem_kodu: `MD${String(degisiklikLog.length + 1).padStart(5, '0')}`,

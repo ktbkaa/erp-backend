@@ -47,20 +47,7 @@ function andItemCompany(stokAlias, firmaId, params) {
   if (!firmaId) return '';
   params.push(firmaId);
   const p = `$${params.length}`;
-  return ` AND (
-    ${stokAlias}.company_id = ${p}
-    OR EXISTS (
-      SELECT 1 FROM item_plants siy
-      JOIN plants iy ON iy.id = siy.plant_id
-      WHERE siy.item_id = ${stokAlias}.id AND iy.company_id = ${p}
-    )
-    OR EXISTS (
-      SELECT 1 FROM item_company_params fp
-      WHERE fp.item_id = ${stokAlias}.id
-        AND fp.company_id = ${p}
-        AND fp.is_active IS DISTINCT FROM FALSE
-    )
-  )`;
+  return ` AND ${stokAlias}.company_id = ${p}`;
 }
 
 /** Cari: company_id VEYA plant→plants VEYA partner_company_params (stok ile aynı model) */

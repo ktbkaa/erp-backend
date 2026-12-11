@@ -37,8 +37,8 @@ async function seed(pool) {
     [`${TAG}-GDA`, 'Gıda Numune', 'ADET', 1],
   ]) {
     items.push((await pool.query(
-      `INSERT INTO items (item_code, item_name, uom_code, default_vat_rate) VALUES ($1,$2,$3,$4) RETURNING id`,
-      [code, name, uom, vat]
+      `INSERT INTO items (item_code, item_name, uom_code, default_vat_rate, company_id) VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [code, name, uom, vat, companyId]
     )).rows[0].id);
   }
   const wh = (await pool.query(`SELECT id FROM warehouses ORDER BY id LIMIT 1`)).rows[0];

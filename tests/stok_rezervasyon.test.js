@@ -23,9 +23,10 @@ describe('stok rezervasyon', () => {
         throw err;
       }
       const stok = await client.query(
-        `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active)
-         VALUES ('RZ-TEST-' || floor(random()*1e6)::text, 'Rezerv Test', 'Ticari', 'AD', TRUE)
-         RETURNING id, item_code`
+        `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active, company_id)
+         VALUES ('RZ-TEST-' || floor(random()*1e6)::text, 'Rezerv Test', 'Ticari', 'AD', TRUE, $1)
+         RETURNING id, item_code`,
+        [firma.rows[0].id]
       );
       // item_warehouses bağ (zorunlu olabilir)
       await client.query(

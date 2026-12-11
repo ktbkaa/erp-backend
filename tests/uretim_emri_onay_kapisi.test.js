@@ -16,6 +16,9 @@ describe('üretim emri onay kapısı', () => {
   let companyId;
   let adminId;
   let itemId;
+  let bomId;
+  let routeId;
+  let warehouse;
   const orderIds = [];
   const ruleIds = [];
   const routeIds = [];
@@ -24,9 +27,10 @@ describe('üretim emri onay kapısı', () => {
 
   async function newOrder() {
     const r = await pool.query(
-      `INSERT INTO production_orders (order_no, item_id, planned_quantity, status, company_id, is_approved, is_open)
-       VALUES ($1, $2, 5, 'Taslak', $3, FALSE, 'Acik') RETURNING id`,
-      [`TST-UE-${sfx}-${orderIds.length}`, itemId, companyId],
+      `INSERT INTO production_orders (order_no, item_id, planned_quantity, status, company_id, is_approved, is_open,
+          product_bom_id, route_id, component_warehouse_id, fg_warehouse_id, plant_id)
+       VALUES ($1, $2, 5, 'Taslak', $3, FALSE, 'Acik', $4, $5, $6, $6, $7) RETURNING id`,
+      [`TST-UE-${sfx}-${orderIds.length}`, itemId, companyId, bomId, routeId, warehouse.id, warehouse.plant_id],
     );
     const id = r.rows[0].id;
     await pool.query(
@@ -70,9 +74,24 @@ describe('üretim emri onay kapısı', () => {
        VALUES ('Test', 'Yonetici', $1, 'Yonetici', TRUE) RETURNING id`, [adminCode],
     )).rows[0].id;
     itemId = (await pool.query(
-      `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active)
-       VALUES ($1, 'Üretim onay test mamul', 'Mamul', 'AD', TRUE) RETURNING id`,
-      [`TST-UE-${sfx}`],
+      `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active, company_id)
+       VALUES ($1, 'Üretim onay test mamul', 'Mamul', 'AD', TRUE, $2) RETURNING id`,
+      [`TST-UE-${sfx}`, companyId],
+    )).rows[0].id;
+    warehouse = (await pool.query(`SELECT id, plant_id FROM warehouses ORDER BY id LIMIT 1`)).rows[0];
+    await pool.query(
+      `INSERT INTO item_warehouses (item_id, warehouse_id, plant_id, is_active) VALUES ($1, $2, $3, TRUE)`,
+      [itemId, warehouse.id, warehouse.plant_id],
+    );
+    bomId = (await pool.query(
+      `INSERT INTO boms (finished_good_item_id, bom_code, bom_name, quantity, company_id, fg_warehouse_id)
+       VALUES ($1, $2, $3, 1, $4, $5) RETURNING id`,
+      [itemId, `TST-UE-${sfx}-BOM`, 'Test BOM', companyId, warehouse.id],
+    )).rows[0].id;
+    routeId = (await pool.query(
+      `INSERT INTO routings (item_id, route_code, route_name, company_id)
+       VALUES ($1, $2, $3, $4) RETURNING id`,
+      [itemId, `TST-UE-${sfx}-RT`, 'Test rota', companyId],
     )).rows[0].id;
   });
 
@@ -84,6 +103,9 @@ describe('üretim emri onay kapısı', () => {
     await q('DELETE FROM approval_rules WHERE id = ANY($1)', [ruleIds]);
     await q('DELETE FROM production_order_operations WHERE order_id = ANY($1)', [orderIds]);
     await q('DELETE FROM production_orders WHERE id = ANY($1)', [orderIds]);
+    await q('DELETE FROM routings WHERE item_id = $1', [itemId]);
+    await q('DELETE FROM boms WHERE finished_good_item_id = $1', [itemId]);
+    await q('DELETE FROM item_warehouses WHERE item_id = $1', [itemId]);
     await q('UPDATE items SET is_active = FALSE WHERE id = $1', [itemId]);
     await q('DELETE FROM users WHERE id = $1', [adminId]);
   });

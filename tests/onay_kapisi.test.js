@@ -133,9 +133,9 @@ describe('genel onay kapısı', () => {
     assert.ok(supplierId, 'test için tedarikçi gerekli');
     itemId = await withTransaction(pool, async (client) => {
       const it = await client.query(
-        `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active)
-         VALUES ($1, 'Onay test stok', 'Ticari', 'AD', TRUE) RETURNING id`,
-        [`TST-ONAY-${sfx}`],
+        `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active, company_id)
+         VALUES ($1, 'Onay test stok', 'Ticari', 'AD', TRUE, $2) RETURNING id`,
+        [`TST-ONAY-${sfx}`, companyId],
       );
       for (const wh of [srcWh, dstWh]) {
         await client.query(

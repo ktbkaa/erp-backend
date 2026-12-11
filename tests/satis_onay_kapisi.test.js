@@ -73,9 +73,9 @@ describe('satış onay kapısı', () => {
       [`TSTM${sfx}`, companyId],
     )).rows[0].id;
     itemId = (await pool.query(
-      `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active)
-       VALUES ($1, 'Satış onay test stok', 'Ticari', 'AD', TRUE) RETURNING id`,
-      [`TST-SO-${sfx}`],
+      `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active, company_id)
+       VALUES ($1, 'Satış onay test stok', 'Ticari', 'AD', TRUE, $2) RETURNING id`,
+      [`TST-SO-${sfx}`, companyId],
     )).rows[0].id;
   });
 

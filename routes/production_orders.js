@@ -288,6 +288,44 @@ async function canFillOrderDetails(client, emirId) {
     return e;
 }
 
+async function recordCostVariance(client, emirId) {
+    const emir = await client.query(
+        `SELECT id, company_id, planned_quantity, produced_quantity, item_id FROM production_orders WHERE id=$1`,
+        [emirId],
+    );
+    const row = emir.rows[0];
+    if (!row || !row.company_id) return;
+    const mat = await client.query(
+        `SELECT COALESCE(SUM(COALESCE(consumed_quantity, 0) * COALESCE(unit_cost, 0)), 0)::numeric AS tutar
+         FROM production_order_components WHERE order_id=$1`,
+        [emirId],
+    ).catch(() => ({ rows: [{ tutar: 0 }] }));
+    const ops = await client.query(
+        `SELECT COALESCE(SUM(
+            (COALESCE(o.produced_quantity, 0) * COALESCE(wc.run_time_per_unit_minutes, 0)
+             + COALESCE(wc.setup_time_minutes, 0)) / 60.0
+            * (COALESCE(wc.labor_cost_per_hour, 0) + COALESCE(wc.machine_cost_per_hour, 0) + COALESCE(wc.overhead_cost_per_hour, 0))
+         ), 0)::numeric AS tutar
+         FROM production_order_operations o
+         LEFT JOIN work_centers wc ON wc.id = o.work_center_id
+         WHERE o.order_id=$1`,
+        [emirId],
+    ).catch(() => ({ rows: [{ tutar: 0 }] }));
+    const std = await client.query(
+        `SELECT COALESCE(standard_cost, 0)::numeric AS standard_cost FROM items WHERE id=$1`,
+        [row.item_id],
+    ).catch(() => ({ rows: [{ standard_cost: 0 }] }));
+    const standard = Number(std.rows[0]?.standard_cost || 0) * Number(row.produced_quantity || row.planned_quantity || 0);
+    const material = Number(mat.rows[0]?.tutar || 0);
+    const operation = Number(ops.rows[0]?.tutar || 0);
+    await client.query(
+        `INSERT INTO production_cost_variances
+            (company_id, production_order_id, standard_cost, actual_material_cost, actual_operation_cost, variance_amount)
+         VALUES ($1,$2,$3,$4,$5,$6)`,
+        [row.company_id, row.id, standard.toFixed(2), material.toFixed(2), operation.toFixed(2), (material + operation - standard).toFixed(2)],
+    ).catch(() => {});
+}
+
 async function createOrder(client, opts) {
     const {
         item_id,
@@ -324,9 +362,24 @@ async function createOrder(client, opts) {
         project_code,
     } = opts;
 
+    let bomId = product_bom_id;
+    if (!bomId && item_id) {
+        const pick = await client.query(
+            `SELECT id FROM boms
+             WHERE finished_good_item_id = $1
+               AND COALESCE(is_deleted, false) = false
+               AND COALESCE(is_active, true) = true
+               AND ($2::numeric >= COALESCE(min_quantity, 0))
+               AND (max_quantity IS NULL OR $2::numeric <= max_quantity)
+             ORDER BY is_default_for_wo DESC, id
+             LIMIT 1`,
+            [item_id, planned_quantity],
+        );
+        bomId = pick.rows[0]?.id || null;
+    }
     const type = await resolveType(client, order_type_id, sales_order_id);
     const { agac, rotaOps } = await validateBomRouting(client, {
-        urunAgaciId: product_bom_id,
+        urunAgaciId: bomId,
         rotaId: route_id,
         stokId: item_id,
         quantity: planned_quantity,
@@ -341,7 +394,7 @@ async function createOrder(client, opts) {
     if (component_warehouse_id) {
       const comps = await client.query(
         `SELECT DISTINCT component_item_id AS item_id FROM bom_lines WHERE product_bom_id=$1`,
-        [product_bom_id],
+        [bomId],
       );
       for (const c of comps.rows) {
         if (c.item_id) await assertItemWarehouseAllowed(client, c.item_id, component_warehouse_id);
@@ -370,7 +423,7 @@ async function createOrder(client, opts) {
         [
             no,
             item_id,
-            product_bom_id,
+            bomId,
             route_id,
             plant_id || null,
             company_id || null,
@@ -411,7 +464,7 @@ async function createOrder(client, opts) {
         bilesenCarpan: carpan,
     });
     await fillOrderMaterials(client, emirId, {
-        urunAgaciId: product_bom_id,
+        urunAgaciId: bomId,
         planlananMiktar: planned_quantity,
         agacMiktar: agac.quantity,
         hammaddeDepoId: component_warehouse_id,
@@ -810,6 +863,24 @@ async function approveProductionOrder(emirId, { companyId = null, userCode = nul
         const err = new Error('Emir aktif firma kapsamında değil.');
         err.status = 403;
         throw err;
+    }
+    const { assertItemWarehouseAllowed } = require('../src/services/stokHareketService');
+    try {
+        if (emir.fg_warehouse_id) await assertItemWarehouseAllowed(pool, emir.item_id, emir.fg_warehouse_id);
+        if (emir.wip_warehouse_id) await assertItemWarehouseAllowed(pool, emir.item_id, emir.wip_warehouse_id);
+        if (emir.component_warehouse_id && emir.product_bom_id) {
+            const comps = await pool.query(
+                `SELECT DISTINCT component_item_id AS item_id FROM bom_lines WHERE product_bom_id=$1`,
+                [emir.product_bom_id],
+            );
+            for (const c of comps.rows) {
+                if (c.item_id) await assertItemWarehouseAllowed(pool, c.item_id, emir.component_warehouse_id);
+            }
+        }
+    } catch (whErr) {
+        whErr.status = 400;
+        whErr.code = whErr.code || 'STOK_DEPO_YOK';
+        throw whErr;
     }
     const check = evaluateApprovalReadiness(emir);
     if (!check.ready) {
@@ -1427,6 +1498,7 @@ router.post('/:id/operasyon-tamamla', async (req, res) => {
                     `UPDATE production_orders SET status='Kapali' WHERE id=$1`,
                     [emirId]
                 );
+                await recordCostVariance(client, emirId);
             }
 
             const girisNo = await nextDocumentNo(client, 'URETIM_GIRIS');
@@ -1845,6 +1917,48 @@ async function tamamlaOperasyonInternal(emirId, miktarOrOpts = null) {
             ]
         );
         const receiptId = ins.rows[0].id;
+        if (opts.shift_id || opts.operator_id) {
+            await client.query(
+                `UPDATE production_receipts SET shift_id = COALESCE($2, shift_id), operator_id = COALESCE($3, operator_id) WHERE id = $1`,
+                [receiptId, opts.shift_id || null, opts.operator_id || null],
+            );
+        }
+        if (scrapQty > 0 && opts.scrap_warehouse_id) {
+            await createStockMovement(client, {
+                hareketTipi: 'Giris',
+                depoId: Number(opts.scrap_warehouse_id),
+                belgeTipi: 'URETIM_HURDA',
+                belgeId: receiptId,
+                description: `Hurda ${girisNo}`,
+                firmaId: opts.company_id || emir.company_id || null,
+                satirlar: [{
+                    item_id: emir.item_id,
+                    quantity: scrapQty,
+                    direction: 1,
+                    uom_code: opts.uom_code || emir.uom_code || null,
+                }],
+            });
+        }
+        if (reworkQty > 0 && emir.product_bom_id && emir.route_id && emir.component_warehouse_id && emir.fg_warehouse_id) {
+            await createOrder(client, {
+                item_id: emir.item_id,
+                product_bom_id: emir.product_bom_id,
+                route_id: emir.route_id,
+                plant_id: emir.plant_id,
+                company_id: emir.company_id,
+                component_warehouse_id: emir.component_warehouse_id,
+                wip_warehouse_id: emir.wip_warehouse_id,
+                fg_warehouse_id: emir.fg_warehouse_id,
+                planned_quantity: reworkQty,
+                status: 'Taslak',
+                source_document_type: 'URETIM_REWORK',
+                source_document_id: receiptId,
+                description: `Yeniden işleme ${girisNo}`,
+            });
+        }
+        if (kalanOps.rows[0].c === 0 && prodParams.auto_close_on_complete) {
+            await recordCostVariance(client, emirId);
+        }
         for (const [i, m] of materialSnapshot.entries()) {
             await client.query(
                 `

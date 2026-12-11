@@ -357,7 +357,7 @@ async function listWarehouseBalances(pool, depoIdOrOpts = null) {
     }
     if (firmaId) {
         params.push(firmaId);
-        where.push(`(st.company_id = $${params.length} OR h.company_id = $${params.length})`);
+        where.push(`st.company_id = $${params.length}`);
     }
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
     const havingSql = yalnizcaStokta

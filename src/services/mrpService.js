@@ -191,7 +191,7 @@ async function loadItemMap(pool, { stokId = null, firmaId = null, includePassive
     }
     if (firmaId) {
         params.push(firmaId);
-        where += ` AND (s.company_id IS NULL OR s.company_id = $${params.length})`;
+        where += ` AND s.company_id = $${params.length}`;
     }
     // Firma parametreleri (min/max/emniyet) stok kartı değerlerinin üzerine yazılabilir
     const firmaJoin = firmaId
@@ -213,6 +213,8 @@ async function loadItemMap(pool, { stokId = null, firmaId = null, includePassive
                       COALESCE(NULLIF(fp.min_stock, 0), s.min_stock, 0)::numeric AS min_stock,
                       COALESCE(NULLIF(fp.max_stock, 0), s.max_stock, 0)::numeric AS max_stock,
                       COALESCE(fp.fixed_order_quantity, s.fixed_order_quantity) AS fixed_order_quantity,
+                      s.optimum_order_quantity,
+                      s.min_order_quantity,
                       COALESCE(NULLIF(fp.lead_time_days, 0), s.lead_time_days, 0)::int AS lead_time_days,
                       s.is_active
                FROM items s
@@ -225,6 +227,8 @@ async function loadItemMap(pool, { stokId = null, firmaId = null, includePassive
                       COALESCE(s.min_stock, 0)::numeric AS min_stock,
                       COALESCE(s.max_stock, 0)::numeric AS max_stock,
                       s.fixed_order_quantity,
+                      s.optimum_order_quantity,
+                      s.min_order_quantity,
                       COALESCE(s.lead_time_days, 0)::int AS lead_time_days,
                       s.is_active
                FROM items s
@@ -250,15 +254,39 @@ function targetStockAverage(stok) {
     return 0;
 }
 
+function pickBomLinesForQty(lines, qty) {
+    if (!lines.length) return [];
+    const byBom = new Map();
+    for (const line of lines) {
+        const id = String(line.bom_id || '0');
+        if (!byBom.has(id)) byBom.set(id, []);
+        byBom.get(id).push(line);
+    }
+    const amount = Number(qty) || 0;
+    let chosen = null;
+    for (const group of byBom.values()) {
+        const head = group[0];
+        const minQ = head.min_quantity == null ? 0 : Number(head.min_quantity);
+        const maxQ = head.max_quantity == null ? null : Number(head.max_quantity);
+        if (amount >= minQ && (maxQ == null || amount <= maxQ)) {
+            chosen = group;
+            break;
+        }
+    }
+    return chosen || byBom.values().next().value || [];
+}
+
 async function loadBomChildren(pool) {
     const r = await pool.query(
-        `SELECT ua.finished_good_item_id, ua.quantity AS baz_miktar,
+        `SELECT ua.id AS bom_id, ua.finished_good_item_id, ua.quantity AS baz_miktar,
+                ua.min_quantity, ua.max_quantity, ua.is_default_for_wo,
                 us.component_item_id, us.quantity AS bilesen_miktar, us.uom_code
          FROM boms ua
          JOIN bom_lines us ON us.product_bom_id = ua.id
          WHERE ua.is_active IS DISTINCT FROM FALSE
+           AND COALESCE(ua.is_deleted, FALSE) = FALSE
            AND (us.parent_line_id IS NULL)
-         ORDER BY ua.finished_good_item_id, us.line_no`
+         ORDER BY ua.finished_good_item_id, ua.is_default_for_wo DESC NULLS LAST, us.line_no`
     );
     const byParent = new Map();
     for (const row of r.rows) {
@@ -446,7 +474,7 @@ async function loadIndependentDemand(pool, {
     }
     if (firmaId) {
         biParams.push(firmaId);
-        biSql += ` AND (company_id IS NULL OR company_id = $${biParams.length})`;
+        biSql += ` AND company_id = $${biParams.length}`;
     }
     const bi = await safeQuery(pool, biSql, biParams);
     bi.rows.forEach((r) => {
@@ -488,7 +516,7 @@ async function loadIndependentDemand(pool, {
         }
         if (firmaId) {
             soParams.push(firmaId);
-            soSql += ` AND (s.company_id IS NULL OR s.company_id = $${soParams.length})`;
+            soSql += ` AND s.company_id = $${soParams.length}`;
         }
         if (p.so_order_types.length) {
             soParams.push(p.so_order_types);
@@ -560,10 +588,26 @@ async function loadIndependentDemand(pool, {
 }
 
 function lotSize(net, stok, { ignoreMin = false } = {}) {
-    if (ignoreMin) return net;
+    if (!(net > 0)) return { qty: 0, rule: 'YOK' };
+    if (ignoreMin) return { qty: net, rule: 'NET' };
+    let qty = net;
+    const rules = [];
+    const moq = num(stok.min_order_quantity);
+    if (moq > 0 && qty < moq) {
+        qty = moq;
+        rules.push('MOQ');
+    }
     const fixed = num(stok.fixed_order_quantity);
-    if (fixed > 0) return Math.ceil(net / fixed) * fixed;
-    return net;
+    if (fixed > 0) {
+        qty = Math.ceil(qty / fixed) * fixed;
+        rules.push('FOQ');
+    }
+    const eoq = num(stok.optimum_order_quantity);
+    if (eoq > 0 && qty < eoq) {
+        qty = eoq;
+        rules.push('EOQ');
+    }
+    return { qty, rule: rules.join('+') || 'NET' };
 }
 
 function isProduction(stok) {
@@ -647,7 +691,7 @@ async function calculateMrp(pool, {
         if (visitedExplosion.has(key) || job.depth > 12) continue;
         visitedExplosion.add(key);
 
-        const children = bomByParent.get(String(job.stokId)) || [];
+        const children = pickBomLinesForQty(bomByParent.get(String(job.stokId)) || [], job.qty);
         if (!children.length && p.bulk_explode_warning === 'uyar') {
             const st = stokMap.get(String(job.stokId));
             if (st && isProduction(st)) {
@@ -730,7 +774,9 @@ async function calculateMrp(pool, {
             ? Math.max(0, hedefOrtalama - Math.max(0, afterDemand))
             : 0;
         const netRaw = Math.max(0, brut + emniyet + Math.max(ropGap, bandGap) - eldeki - siparis - uretim);
-        const onerilen = lotSize(netRaw, s, { ignoreMin: p.ignore_min_production_qty });
+        const lot = lotSize(netRaw, s, { ignoreMin: p.ignore_min_production_qty });
+        const onerilen = lot.qty;
+        const lotRule = lot.rule;
         let oneri = 'Yeterli';
         if (onerilen > 0) oneri = isProduction(s) ? 'Üretim emri' : 'Satınalma';
 
@@ -766,6 +812,7 @@ async function calculateMrp(pool, {
             acik_uretim_ihtiyaci: bd,
             net_requirement: netRaw,
             suggested_quantity: onerilen,
+            lot_rule: lotRule,
             suggestion: oneri,
             requirement_date: ihtiyacTarihi,
             planned_start: planlananBaslangic,
@@ -884,10 +931,11 @@ async function mrpCalistir(client, {
                 safety_stock, reorder_point, available_stock,
                 open_purchase_qty, planned_production, net_requirement, suggested_quantity,
                 suggestion, requirement_date, planned_start, uom_code,
-                min_stock, max_stock, target_average, receipt_total, issue_total, open_work_order_qty
+                min_stock, max_stock, target_average, receipt_total, issue_total, open_work_order_qty,
+                lot_rule, run_no, company_id, plant_id
              ) VALUES (
                 $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,
-                $19,$20,$21,$22,$23,$24
+                $19,$20,$21,$22,$23,$24,$25,$26,$27,$28
              )`,
             [
                 calisma.id, r.item_id, r.level ?? 0, r.source_item_id,
@@ -897,6 +945,7 @@ async function mrpCalistir(client, {
                 r.suggestion, r.requirement_date, r.planned_start, r.uom_code,
                 r.min_stock || 0, r.max_stock || 0, r.target_average || 0,
                 r.receipt_total || 0, r.issue_total || 0, r.open_work_order_qty || 0,
+                r.lot_rule || null, calisma.run_no || null, safeFirma || null, safeIsYeri || null,
             ]
         );
     }

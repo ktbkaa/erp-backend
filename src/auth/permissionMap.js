@@ -235,6 +235,8 @@ const ROUTE_POLICIES = [
   { prefix: '/uretim-girisleri', screens: ['uretim-girisleri', 'hizli-uretim-girisi'], read: 'auth' },
   { prefix: '/uretim-parametreleri', screens: ['uretim-parametreleri', 'uretim-parametre-dogrulama'], read: 'auth' },
   { prefix: '/is-merkezi-yuku', screens: ['is-merkezi-yuku'], read: 'auth' },
+  { prefix: '/is-takvimleri', screens: ['is-merkezleri', 'is-merkezi-yuku'], read: 'auth' },
+  { prefix: '/uretim-duruslari', screens: ['uretim-girisleri', 'uretim-emirleri'], read: 'auth' },
   { prefix: '/bakim-emirleri', screens: ['bakim-emirleri'] },
   { prefix: '/stok-siniflari', screens: ['sinif-tanimi'], read: 'auth' },
   { prefix: '/is-merkezleri', screens: ['is-merkezleri'], read: 'auth' },
