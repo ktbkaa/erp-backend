@@ -4,6 +4,7 @@ const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { assertPermission, reqUserCode } = require('../src/utils/yetki');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 const {
     getQcOrder,
     saveQcOrder,
@@ -57,7 +58,7 @@ router.get('/', async (req, res) => {
                 kod: 'ERR-FK-23503',
             });
         }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -78,7 +79,7 @@ router.get('/:id', async (req, res) => {
                 kod: 'ERR-FK-23503',
             });
         }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -243,7 +244,7 @@ router.post('/:id/kaydet', async (req, res) => {
                 kod: 'ERR-FK-23503',
             });
         }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -269,7 +270,7 @@ router.post('/:id/onayla', async (req, res) => {
                 kod: 'ERR-FK-23503',
             });
         }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -296,7 +297,7 @@ router.post('/:id/reddet', async (req, res) => {
                 kod: 'ERR-FK-23503',
             });
         }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

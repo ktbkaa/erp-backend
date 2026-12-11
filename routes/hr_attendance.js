@@ -4,6 +4,7 @@ const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { getUser, reqUserCode } = require('../src/utils/yetki');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 function dakikaFarki(start, end) {
   return Math.round((new Date(end) - new Date(start)) / 60000);
@@ -38,7 +39,7 @@ router.get('/ham', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -78,7 +79,7 @@ router.post('/ham', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -120,7 +121,7 @@ router.get('/gunluk', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -235,7 +236,7 @@ router.post('/isle', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -272,7 +273,7 @@ router.post('/gunluk/:id/duzelt', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

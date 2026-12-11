@@ -50,6 +50,8 @@ app.use(helmetMiddleware());
 // ALLOWED_ORIGINS (canlı); boşken geliştirmede her origin (Cursor Ports / önizleme)
 app.use(corsMiddleware());
 bodyParsers(app);
+app.use(require('./src/middleware/bosAlanNull').bosAlanNull);
+app.use(require('./src/middleware/hataMetni').hataMetni);
 app.use((req, res, next) => {
     if (req.path === '/' || req.path.endsWith('.html') || req.path.endsWith('.js') || req.path.endsWith('.css')) {
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
@@ -168,6 +170,7 @@ app.use('/cari-hareketleri', require('./routes/partner_ledger_entries'));
 app.use('/cari-mutabakat', require('./routes/cari_mutabakat'));
 app.use('/kur-farki', require('./routes/kur_farki'));
 app.use('/e-belge', require('./routes/e_belge'));
+app.use('/belge-kilit', require('./routes/belge_kilit'));
 app.use('/fiyat-listeleri', require('./routes/price_lists'));
 app.use('/kokpit', require('./routes/kokpit'));
 app.use('/audit-log', require('./routes/audit_logs'));

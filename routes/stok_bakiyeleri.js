@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { listWarehouseBalances } = require('../src/services/stokHareketService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 router.get('/', async (req, res) => {
     try {
@@ -48,7 +49,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

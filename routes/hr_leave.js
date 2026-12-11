@@ -6,6 +6,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { getUser, reqUserCode } = require('../src/utils/yetki');
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 function gunFarki(start, end) {
   const a = new Date(start);
@@ -32,7 +33,7 @@ router.get('/turler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -48,7 +49,7 @@ router.get('/turler/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -80,7 +81,7 @@ router.post('/turler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -115,7 +116,7 @@ router.put('/turler/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -139,7 +140,7 @@ router.delete('/turler/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -177,7 +178,7 @@ router.get('/talepler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -200,7 +201,7 @@ router.get('/talepler/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -253,7 +254,7 @@ router.post('/talepler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -273,7 +274,7 @@ router.post('/talepler/:id/gonder', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -349,7 +350,7 @@ router.post('/talepler/:id/onayla', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -371,7 +372,7 @@ router.post('/talepler/:id/reddet', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -409,7 +410,7 @@ router.get('/bakiyeler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -460,7 +461,7 @@ router.post('/bakiyeler/accrue', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

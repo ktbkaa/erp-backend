@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const {
   satirlariRezerveEt,
@@ -48,6 +49,12 @@ router.get('/', async (req, res, next) => {
     if (req.query.reservation_no) {
       params.push(`%${String(req.query.reservation_no).trim()}%`);
       where.push(`r.reservation_no ILIKE $${params.length}`);
+    }
+    const firmaId = companyIdFromReq(req);
+    if (firmaId) {
+      // Kayıt kapsamıyla aynı kural (firmaKayitKapsami): depo → iş yeri firması
+      params.push(firmaId);
+      where.push(`(SELECT pl.company_id FROM plants pl WHERE pl.id = d.plant_id) = $${params.length}`);
     }
     if (req.query.status) {
       params.push(req.query.status);

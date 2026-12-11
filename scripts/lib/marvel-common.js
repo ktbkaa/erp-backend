@@ -78,6 +78,17 @@ async function api(method, urlPath, body, firmaId, user = 'owner') {
   const text = await r.text();
   let data;
   try { data = text ? JSON.parse(text) : null; } catch { data = { raw: text }; }
+  if (Array.isArray(global.__SIM_API_LOG)) {
+    global.__SIM_API_LOG.push({
+      tag: global.__SIM_TAG || null,
+      user,
+      method,
+      path: urlPath,
+      status: r.status,
+      hata: r.ok ? null : (data?.hata || data?.detay || text?.slice(0, 300) || null),
+      kod: r.ok ? null : (data?.kod || data?.code || null),
+    });
+  }
   if (!r.ok) {
     throw new Error(`${method} ${urlPath} → ${r.status}: ${data?.hata || data?.detay || text?.slice(0, 300)}`);
   }

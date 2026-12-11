@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { getUser, reqUserCode, isTamYetkili } = require('../src/utils/yetki');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 const {
   getDocumentType,
   listDocumentTypes,
@@ -25,7 +26,7 @@ router.get('/', async (req, res) => {
     const list = await listDocumentTypes(pool, { activeOnly: req.query.is_active === 'true' });
     res.json(list.map(present));
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -35,7 +36,7 @@ router.get('/:code', async (req, res) => {
     if (!dt) return res.status(404).json({ hata: 'Belge türü bulunamadı.' });
     res.json(present(dt));
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

@@ -6,6 +6,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { assertPermission, reqUserCode } = require('../src/utils/yetki');
 const { epostaKuyrugaAl, gonderBir } = require('../src/services/epostaService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 const TALEP_BASLIK_KEYS = [
   'plant_id', 'description', 'supplier_partner_id', 'company_id', 'status',
@@ -114,7 +115,7 @@ router.get('/', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -134,7 +135,7 @@ router.get('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -198,7 +199,7 @@ router.post('/', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -287,7 +288,7 @@ router.put('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -360,7 +361,7 @@ router.post('/:id/onayla', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -376,7 +377,7 @@ router.delete('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

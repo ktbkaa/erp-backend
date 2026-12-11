@@ -8,6 +8,7 @@ const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function fetchById(id) {
   const t = await pool.query(
@@ -71,7 +72,7 @@ router.get('/', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -87,7 +88,7 @@ router.get('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -194,7 +195,7 @@ router.delete('/:id', async (req, res) => {
     if (err.code === '23503') {
       return res.status(409).json({ hata: 'Bağlı kayıtlar nedeniyle silinemedi.' });
     }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

@@ -8,6 +8,7 @@ const {
   getParamSet, loadParams, calculateEmployeePayroll, calculateForEmployee, round2,
 } = require('../src/services/hrPayrollService');
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getParameterSet(id) {
   const set = await pool.query(`SELECT * FROM hr_payroll_param_sets WHERE id=$1`, [id]);
@@ -76,7 +77,7 @@ router.get('/parametreler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -92,7 +93,7 @@ router.get('/parametreler/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -135,7 +136,7 @@ router.post('/parametreler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -178,7 +179,7 @@ router.put('/parametreler/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -202,7 +203,7 @@ router.delete('/parametreler/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -230,7 +231,7 @@ router.post('/hesapla-sim', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -264,7 +265,7 @@ router.get('/ucretler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -307,7 +308,7 @@ router.post('/ucretler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -342,7 +343,7 @@ router.get('/avanslar', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -373,7 +374,7 @@ router.post('/avanslar', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -393,7 +394,7 @@ router.post('/avanslar/:id/onayla', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -416,7 +417,7 @@ router.post('/avanslar/:id/ode', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -438,7 +439,7 @@ router.get('/donemler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -453,7 +454,15 @@ router.post('/donemler', async (req, res) => {
     const m = Number(b.month_no);
     const code = b.period_code || `${y}-${String(m).padStart(2, '0')}`;
     const start = b.start_date || `${y}-${String(m).padStart(2, '0')}-01`;
-    const endDate = b.end_date || new Date(y, m, 0).toISOString().slice(0, 10);
+    const lastDay = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const endDate = b.end_date || `${y}-${String(m).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+    const mevcut = await pool.query(
+      `SELECT * FROM hr_payroll_periods WHERE company_id=$1 AND period_code=$2`,
+      [firmaId, code],
+    );
+    if (mevcut.rows[0]) {
+      return res.status(409).json({ hata: `${code} bordro dönemi zaten açılmış.`, kod: 'ERR-UQ-23505', mevcut: mevcut.rows[0] });
+    }
     const paramSet = await getParamSet(pool, { countryCode: b.country_code || 'TR', onDate: start });
     const r = await pool.query(
       `INSERT INTO hr_payroll_periods (
@@ -470,7 +479,7 @@ router.post('/donemler', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -494,7 +503,7 @@ router.get('/calismalar', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -524,7 +533,7 @@ router.get('/calismalar/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -560,7 +569,7 @@ router.post('/calismalar', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -719,7 +728,7 @@ router.post('/calismalar/:id/hesapla', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -743,7 +752,7 @@ router.post('/calismalar/:id/onayla', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -783,7 +792,7 @@ router.post('/calismalar/:id/kesinlestir', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
-    res.status(err.status || 500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

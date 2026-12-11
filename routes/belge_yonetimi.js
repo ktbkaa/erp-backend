@@ -6,6 +6,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 router.get('/', async (req, res) => {
   try {
@@ -112,7 +113,7 @@ router.get('/', async (req, res) => {
     })));
   } catch (err) {
     // Kolon/tablo hatalarını boş listeye yutma — istemci gerçek hatayı görsün
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

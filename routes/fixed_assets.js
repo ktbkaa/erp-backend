@@ -7,6 +7,7 @@ const pool = require('../db');
 const { companyIdFromReq, requireCompanyRecord } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 router.get('/', async (req, res) => {
   try {
@@ -32,7 +33,7 @@ router.get('/', async (req, res) => {
     );
     res.json(r.rows);
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 
@@ -46,7 +47,7 @@ router.get('/:id', requireCompanyRecord('fixed_assets'), async (req, res) => {
     );
     res.json({ ...r.rows[0], amortisman_log: runs.rows });
   } catch (err) {
-    res.status(500).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
 

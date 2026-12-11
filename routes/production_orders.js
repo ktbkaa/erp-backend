@@ -12,6 +12,7 @@ const { createStockMovement } = require('../src/services/stokHareketService');
 const { belgeGuncellemeKontrol, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
 const { allocateConsumptionLots } = require('../src/services/partiService');
 const { createQcOrder, resolveOutgoingQcWarehouse, resolveOutgoingQcTargetWarehouse } = require('../src/services/kaliteService');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 const {
     getProductionParams,
     assertOperationQtyAllowed,
@@ -596,7 +597,7 @@ router.get('/', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -633,7 +634,7 @@ router.get('/operasyon-lookup', async (req, res) => {
         );
         res.json(r.rows);
     } catch (err) {
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -702,8 +703,10 @@ router.get('/siparis-adaylari', async (req, res) => {
               AND s.status IN ('Onayli', 'Acik', 'KismiSevk', 'SevkEdildi')
               AND st.item_type IN ('Mamul', 'YariMamul')
               AND sd.quantity > COALESCE(ue_sum.uretim_plan, 0)
+              AND ($1::int IS NULL OR s.company_id = $1)
             ORDER BY s.order_date DESC NULLS LAST, s.id DESC, sd.id
-            `
+            `,
+            [companyIdFromReq(req) || null]
         );
         res.json(result.rows);
     } catch (err) {
@@ -713,7 +716,7 @@ router.get('/siparis-adaylari', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -750,7 +753,7 @@ router.get('/siparis-adaylari/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -939,7 +942,7 @@ router.get('/onay-adaylari', async (req, res) => {
         }
         res.json(result);
     } catch (err) {
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -975,7 +978,7 @@ router.post('/toplu-onay', async (req, res) => {
             hata_sayisi: hatali.length,
         });
     } catch (err) {
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -1036,7 +1039,7 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -2071,7 +2074,7 @@ router.put('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -2218,7 +2221,7 @@ router.post('/:id/baslat', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -2232,7 +2235,7 @@ router.post('/:id/iptal', async (req, res) => {
         res.json(await getQcOrder(req.params.id));
     } catch (err) {
         if (kilitHatasiYanit(res, err, req)) return;
-        res.status(err.status || 500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -2249,7 +2252,7 @@ router.delete('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

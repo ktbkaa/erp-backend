@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { partnerStatement, partnerBalance, addPartnerLedgerEntry } = require('../src/services/cariHareketService');
 const { withTransaction } = require('../src/utils/withTransaction');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 
 router.get('/', async (req, res, next) => {
   try {
@@ -25,6 +26,11 @@ router.get('/', async (req, res, next) => {
       if (req.query.partner_code) {
         params.push(`%${String(req.query.partner_code).trim()}%`);
         where.push(`c.partner_code ILIKE $${params.length}`);
+      }
+      const firmaId = companyIdFromReq(req);
+      if (firmaId) {
+        params.push(firmaId);
+        where.push(`c.company_id = $${params.length}`);
       }
       const r = await pool.query(
         `SELECT h.*, c.partner_code, c.partner_name
@@ -59,6 +65,28 @@ router.get('/', async (req, res, next) => {
       }));
     }
     res.json(data.hareketler || data);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.get('/:id', async (req, res, next) => {
+  try {
+    const params = [Number(req.params.id)];
+    let firmaSql = '';
+    const firmaId = companyIdFromReq(req);
+    if (firmaId) {
+      params.push(firmaId);
+      firmaSql = 'AND c.company_id = $2';
+    }
+    const r = await pool.query(
+      `SELECT h.*, c.partner_code, c.partner_name
+         FROM partner_ledger_entries h JOIN partners c ON c.id = h.partner_id
+        WHERE h.id = $1 ${firmaSql}`,
+      params
+    );
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Cari hareket bulunamadı.' });
+    res.json(r.rows[0]);
   } catch (err) {
     next(err);
   }

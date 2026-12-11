@@ -7,6 +7,7 @@ const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { allowedCompanyIdsForReq } = require('../src/utils/firmaYetki');
 const { ensureDemoFirms } = require('../src/bootstrap/ensureDemoFirms');
 const { isDemoSeedEnabled } = require('../src/bootstrap/demoSeedPolicy');
+const { sendRouteError } = require('../src/middleware/errorHandler');
 
 let healOnce = null;
 function healInBackground() {
@@ -73,7 +74,7 @@ router.get('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -125,7 +126,7 @@ router.post('/', async (req, res) => {
         res.status(201).json(row);
     } catch (err) {
         if (err.code === '23505') return res.status(409).json({ hata: 'Firma kodu zaten var.' });
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -154,7 +155,7 @@ router.put('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 
@@ -170,7 +171,7 @@ router.delete('/:id', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
-        res.status(500).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

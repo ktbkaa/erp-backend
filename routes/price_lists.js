@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { findPrice } = require('../src/services/fiyatListeService');
@@ -41,7 +42,11 @@ router.get('/fiyat', async (req, res, next) => {
 
 router.get('/', async (req, res, next) => {
   try {
-    const liste = await pool.query(`SELECT id FROM price_lists ORDER BY id DESC`);
+    const firmaId = companyIdFromReq(req);
+    const liste = await pool.query(
+      `SELECT id FROM price_lists WHERE ($1::int IS NULL OR company_id = $1 OR company_id IS NULL) ORDER BY id DESC`,
+      [firmaId || null]
+    );
     const out = [];
     for (const r of liste.rows) out.push(await fetchById(r.id));
     res.json(out);
