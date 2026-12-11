@@ -72,6 +72,7 @@ app.use(authOptional);
 app.use(auditMiddleware(pool));
 app.use(authRequired);
 app.use(companyContext);
+app.use(require('./src/middleware/licenseContext').licenseContext);
 app.use(authorizeRequest);
 app.use(firmaKayitKapsami());
 app.use(require('./src/middleware/oturumTakip').oturumTakip);
@@ -258,6 +259,13 @@ server.listen(listenOpts, () => {
     console.log(`Konsol UI: http://localhost:${port}/`);
     if (startupCheck.production) {
       warnDbStoredSecrets(pool).catch(() => {});
+    }
+    if (process.env.NODE_ENV !== 'test') {
+      try {
+        require('./src/services/licenseService').startLicenseReminderScheduler();
+      } catch (err) {
+        console.error('[lisans] hatırlatma başlatılamadı:', err.message);
+      }
     }
     if (process.env.NODE_ENV !== 'test' && process.env.TCMB_SCHEDULER !== 'off') {
       try {

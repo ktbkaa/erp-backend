@@ -89,6 +89,7 @@ router.post('/', async (req, res) => {
         const allowed = await allowedCompanyIdsForReq(req, pool);
 
         const row = await withTransaction(pool, async (client) => {
+            await require('../src/services/licenseService').assertCompanyLimit(client);
             const kod = company_code_in || (await nextSequenceCode(client, 'FIRMA'));
             const result = await client.query(
                 `INSERT INTO companies (company_code, company_name, is_profile) VALUES ($1, $2, $3) RETURNING *`,
@@ -125,6 +126,7 @@ router.post('/', async (req, res) => {
         });
         res.status(201).json(row);
     } catch (err) {
+        if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.code || null });
         if (err.code === '23505') return res.status(409).json({ hata: 'Firma kodu zaten var.' });
         sendRouteError(res, err);
     }

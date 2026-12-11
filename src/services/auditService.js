@@ -55,7 +55,7 @@ async function auditYaz(poolOrClient, {
 }
 
 // Başa bağlı değil: yeni_parola, smtp_password, x_api_key gibi bileşik anahtarlar da maskelenir.
-const SENSITIVE_KEYS = /(password|parola|sifre|token|secret|api_?key|private_?key|bind_password)/i;
+const SENSITIVE_KEYS = /(password|parola|sifre|token|secret|api_?key|private_?key|bind_password|license_key)/i;
 const BULKY_KEYS = /^(profile_image|avatar|file_data|content_base64|base64)$/i;
 const MAX_KEYS = 60;
 const MAX_ARRAY_ITEMS = 20;
@@ -141,6 +141,7 @@ const CRITICAL_TABLES = {
   'muhasebe-hesaplari': 'gl_accounts',
   'stok-hareketleri': 'stock_movements',
   'tahsilat-odemeler': 'receipts_payments',
+  lisanslar: 'system_licenses',
   'cari-hareketleri': 'partner_ledger_entries',
   sales_orders: 'sales_orders',
   'satin-alma-siparisleri': 'purchase_orders',
@@ -154,6 +155,9 @@ function pathSegments(req) {
 function criticalTarget(req) {
   if (!['PUT', 'PATCH', 'DELETE'].includes(req.method)) return null;
   const seg = pathSegments(req);
+  if (seg[0] === 'lisanslar' && seg[1] === 'firma' && /^\d+$/.test(seg[2] || '') && seg.length === 3) {
+    return { table: 'company_licenses', id: Number(seg[2]) };
+  }
   const table = CRITICAL_TABLES[seg[0]];
   if (!table || seg.length !== 2 || !/^\d+$/.test(seg[1])) return null;
   return { table, id: Number(seg[1]) };
@@ -260,7 +264,7 @@ function auditMiddleware(pool) {
         }
         await auditYaz(pool, {
           ...common,
-          tablo: target?.table || tablo,
+          tablo: target?.table || (tablo === 'lisanslar' ? (seg[1] === 'firma' ? 'company_licenses' : 'system_licenses') : tablo),
           kayitId: kayitId && Number.isFinite(Number(kayitId)) ? Number(kayitId) : null,
           action: isLogin ? 'LOGIN' : method,
           eski,
