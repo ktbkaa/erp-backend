@@ -23,6 +23,12 @@ function isLocalMachineRequest(req) {
 
 async function isAuthRequired(req) {
   if (String(process.env.NODE_ENV || '').toLowerCase() === 'production') return true;
+  // Yerel çalışma ve Cursor önizlemesi: üretim dışında oturum açma zorunlu değildir.
+  // Kapatmak için ERP_AUTH_LOCAL_BYPASS=0 ve ERP_AUTH_SOFT kapalı olmalıdır.
+  if (String(process.env.ERP_AUTH_LOCAL_BYPASS || '').trim() !== '0'
+    && String(process.env.ERP_AUTH_REQUIRED || '').toLowerCase() !== 'true') {
+    return false;
+  }
   if (String(process.env.ERP_AUTH_SOFT || '').trim() === '1') return false;
   if (String(process.env.ERP_AUTH_REQUIRED || '').toLowerCase() === 'true') return true;
   if (isLocalMachineRequest(req)) return false;

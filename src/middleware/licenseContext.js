@@ -2,6 +2,7 @@ const pool = require('../../db');
 const { companyIdFromReq } = require('../utils/firmaScope');
 const { findRoutePolicy, modulesOfScreens } = require('../auth/permissionMap');
 const { companyLicenseSummary, isLicenseCurrent, MODULE_MAP } = require('../services/licenseService');
+const { localLicenseBypass } = require('../utils/yerelCalisma');
 
 const WRITE = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const EXEMPT = [/^\/auth(\/|$)/, /^\/health$/, /^\/ready$/, /^\/lisanslar(\/|$)/];
@@ -27,7 +28,7 @@ async function licenseContext(req, res, next) {
     const valid = summary.license && isLicenseCurrent(summary.license, new Date().toISOString().slice(0, 10), grace);
     req.license = summary;
     req.licenseReadonly = !valid;
-    if (!valid && WRITE.has(req.method)) {
+    if (!valid && WRITE.has(req.method) && !localLicenseBypass()) {
       if (mode === 'audit') {
         console.warn('[lisans] AUDIT', req.method, path);
         return next();
@@ -40,7 +41,7 @@ async function licenseContext(req, res, next) {
       const wanted = mods[0] || (path.startsWith('/api') ? 'api' : null);
       if (wanted && wanted !== 'sistem' && wanted !== 'ana-veri' && wanted !== 'cari') {
         const related = summary.modules.filter((m) => (MODULE_MAP[m.module_code] || m.module_code) === wanted);
-        if (related.length && related.every((m) => m.enabled === false)) {
+        if (related.length && related.every((m) => m.enabled === false) && !localLicenseBypass()) {
           if (mode === 'audit') {
             console.warn('[lisans] AUDIT modul', wanted);
             return next();
