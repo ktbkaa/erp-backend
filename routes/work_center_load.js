@@ -43,8 +43,10 @@ router.get('/', async (req, res) => {
         COUNT(op.id) FILTER (
           WHERE ue.id IS NOT NULL
             AND COALESCE(ue.is_deleted, FALSE) = FALSE
-            AND COALESCE(ue.status, '') NOT IN ('Kapali', 'Iptal', 'İptal')
-            AND COALESCE(op.status, '') NOT IN ('Tamam', 'Kapali', 'Iptal')
+            AND COALESCE(ue.status, '') NOT IN ('Kapali', 'Iptal', 'İptal', 'Tamamlandi')
+            AND COALESCE(op.status, '') NOT IN ('Tamam', 'Tamamlandi', 'Kapali', 'Iptal')
+            AND GREATEST(0, COALESCE(op.planned_quantity,0) - COALESCE(op.produced_quantity,0)) > 0
+            AND rt.op_time_hours IS NOT NULL
         ) AS open_op_count,
         COALESCE(SUM(
           CASE
@@ -164,6 +166,7 @@ router.get('/', async (req, res) => {
 
       return {
         ...r,
+        id: r.work_center_id,
         horizon_days: horizonDays,
         available_hours: Number(availableHours.toFixed(2)),
         rough_load_hours: Number(roughLoadHours.toFixed(2)),

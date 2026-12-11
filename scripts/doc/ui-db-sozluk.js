@@ -5,12 +5,103 @@
  * Radyo seçenekleri kolon sayılmaz.
  * Türkçe ekran adları slug olurken harfler korunur.
  * Gizli / işlevsiz düğmeler dokümana yazılmaz.
+ * Formül metinlerindeki çıkarma işareti korunur.
  */
 const fs = require('fs');
 const path = require('path');
 
 const TR_MAP = {
   ç: 'c', Ç: 'c', ğ: 'g', Ğ: 'g', ı: 'i', I: 'i', İ: 'i', ö: 'o', Ö: 'o', ş: 's', Ş: 's', ü: 'u', Ü: 'u',
+};
+
+const FIELD_NOTES = {
+  reservation_type: 'Rezervasyon bağlantısı',
+  reservation_link_no: 'Rezervasyon bağlantısı',
+};
+
+const CALCULATED_FIELDS = {
+  net_requirement: {
+    formula: 'brüt + emniyet - eldeki - açık SA - açık UE',
+    source: 'mrp_results',
+  },
+  planned_start: {
+    formula: 'ihtiyaç tarihi - temin süresi (iş günü)',
+    source: 'mrp_results',
+  },
+  suggested_quantity: {
+    formula: 'net ihtiyaç, ardından MOQ / FOQ / EOQ',
+    source: 'mrp_results',
+  },
+  lot_rounding_qty: {
+    formula: 'önerilen miktar - net ihtiyaç',
+    source: 'mrp_results',
+  },
+  converted_quantity: {
+    formula: 'belgeye dönüştürülen miktar toplamı',
+    source: 'mrp_results',
+  },
+  gross_requirement: {
+    formula: 'bağımsız ihtiyaç + bağımlı ihtiyaç',
+    source: 'mrp_results',
+  },
+  dependent_demand: {
+    formula: 'ebeveyn ihtiyacı * (bileşen miktarı / baz miktar) * (1 + fire / 100)',
+    source: 'bom_lines',
+  },
+  available_stock: {
+    formula: 'kullanılabilir depo bakiyesi',
+    source: 'stock_movement_lines',
+  },
+  open_purchase_qty: {
+    formula: 'açık satınalma siparişi - teslim alınan',
+    source: 'purchase_order_lines',
+  },
+  planned_production: {
+    formula: 'açık iş emri planlanan - üretilen',
+    source: 'production_orders',
+  },
+  safety_stock: {
+    formula: 'stok kartı emniyet miktarı',
+    source: 'items',
+  },
+  remaining_qty: {
+    formula: 'planlanan miktar - üretilen miktar',
+    source: 'production_order_operations',
+  },
+  available_hours: {
+    formula: 'günlük kapasite * ufuk günü * verim',
+    source: 'work_centers',
+  },
+  rough_load_hours: {
+    formula: 'kalan miktar * operasyon süresi',
+    source: 'production_order_operations',
+  },
+  load_pct: {
+    formula: 'yük saati / uygun saat * 100',
+    source: 'work_centers',
+  },
+  target_average: {
+    formula: '(min stok + max stok) / 2',
+    source: 'items',
+  },
+  receipt_total: {
+    formula: 'ufuk içi giriş toplamı',
+    source: 'stock_movement_lines',
+  },
+  issue_total: {
+    formula: 'ufuk içi çıkış toplamı',
+    source: 'stock_movement_lines',
+  },
+  quantity_in: {
+    formula: 'giriş yönlü miktar',
+    source: 'stock_movement_lines',
+  },
+  quantity_out: {
+    formula: 'çıkış yönlü miktar',
+    source: 'stock_movement_lines',
+  },
+  min_stock: { formula: 'stok kartı minimum stok', source: 'items' },
+  max_stock: { formula: 'stok kartı maksimum stok', source: 'items' },
 };
 
 function slugTr(value) {
@@ -23,13 +114,18 @@ function slugTr(value) {
     .replace(/^-+|-+$/g, '');
 }
 
+/** PDF metninde çıkarma işaretinin yutulmaması için formülü olduğu gibi bırakır. */
+function preserveFormula(text) {
+  return String(text || '').replace(/\u2212/g, '-');
+}
+
 function extractScreens(source) {
   const screens = [];
   const re = /id:\s*'([^']+)'[\s\S]*?title:\s*'([^']+)'/g;
   let m;
   while ((m = re.exec(source))) {
     const block = source.slice(m.index, m.index + 2500);
-    const hide = /hideActions:\s*true/.test(block);
+    const hide = /hideActions:\s*true/.test(block) || /readOnly:\s*true/.test(block) || /raporu/.test(m[1]);
     const detail = /detailKey:\s*'([^']+)'/.exec(block);
     const fields = [];
     const fieldRe = /\{\s*key:\s*'([^']+)'\s*,\s*label:\s*'([^']+)'([^}]*)\}/g;
@@ -37,17 +133,30 @@ function extractScreens(source) {
     while ((f = fieldRe.exec(block))) {
       const rest = f[3] || '';
       if (/type:\s*'radio'/.test(rest) || /options:/.test(rest)) continue;
+      const calc = CALCULATED_FIELDS[f[1]];
       fields.push({
         key: f[1],
         label: f[2],
         tableHint: detail ? detail[1] : null,
-        pk: detail ? 'id' : 'id',
+        pk: 'id',
         parentPk: false,
+        purpose: FIELD_NOTES[f[1]] || null,
+        formula: calc ? preserveFormula(calc.formula) : null,
+        sourceTable: calc ? calc.source : null,
       });
     }
     const buttons = [];
     if (!hide) {
       if (/crud:\s*false/.test(block) === false) buttons.push('Kaydet');
+    }
+    const approve = /approveAction:\s*\{[^}]*label:\s*'([^']+)'/.exec(block);
+    if (approve && !hide) {
+      buttons.push({
+        label: approve[1],
+        description: m[1] === 'satin-alma-talepleri'
+          ? 'Talebi onaylar ve tedarikçiye e-posta kuyruğuna alır.'
+          : approve[1],
+      });
     }
     screens.push({
       id: m[1],
@@ -55,6 +164,10 @@ function extractScreens(source) {
       slug: slugTr(m[2]),
       fields,
       buttons,
+      formulas: [
+        preserveFormula('ihtiyaç tarihi - temin süresi'),
+        preserveFormula('brüt + emniyet - eldeki - açık SA - açık UE'),
+      ],
     });
   }
   return screens;
@@ -66,10 +179,10 @@ function main() {
   const screens = extractScreens(source);
   const out = process.argv[2] || path.join(__dirname, '../../docs/ui-db-sozluk.json');
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify({ screens }, null, 2));
+  fs.writeFileSync(out, JSON.stringify({ screens, calculatedFields: CALCULATED_FIELDS }, null, 2));
   process.stdout.write(`${screens.length} ekran yazıldı: ${out}\n`);
 }
 
 if (require.main === module) main();
 
-module.exports = { slugTr, extractScreens };
+module.exports = { slugTr, extractScreens, preserveFormula };

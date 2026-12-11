@@ -23,7 +23,17 @@ function pick(body, keys) {
 }
 
 async function getRequisition(id) {
-  const t = await pool.query('SELECT * FROM purchase_requisitions WHERE id = $1', [id]);
+  const t = await pool.query(
+    `SELECT pr.*,
+            c.partner_name AS supplier_name,
+            c.partner_code AS supplier_code,
+            mr.run_no AS source_mrp_no
+     FROM purchase_requisitions pr
+     LEFT JOIN partners c ON c.id = pr.supplier_partner_id
+     LEFT JOIN mrp_runs mr ON pr.source_document_type = 'MRP' AND mr.id = pr.source_document_id
+     WHERE pr.id = $1`,
+    [id],
+  );
   if (!t.rows[0]) return null;
   const satirlar = await pool.query(`
     SELECT ts.*,
