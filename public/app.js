@@ -3412,7 +3412,7 @@ const MODULES = [
             key: 'invoice_type',
             label: 'Tür',
             type: 'select',
-            options: ['', 'Satis', 'Iade', 'Alis', 'AlisIade'],
+            options: ['', 'Satis', 'SatisIade', 'Alis', 'AlisIade'],
             queryParam: true,
           },
           { key: 'e_document_status', label: 'e-Belge' },
@@ -3451,12 +3451,12 @@ const MODULES = [
             key: 'invoice_type',
             label: 'Fatura türü',
             type: 'select',
-            options: ['Satis', 'Iade', 'Alis', 'AlisIade'],
+            options: ['Satis', 'SatisIade', 'Alis', 'AlisIade'],
             required: true,
             lead: true,
           },
           { key: 'scenario', label: 'Senaryo', type: 'select', options: ['TICARIFATURA', 'TEMELFATURA'], required: true, lead: true },
-          { key: 'invoice_category', label: 'Fatura tipi', type: 'select', options: ['SATIS', 'ALIS', 'IADE', 'SATIS_IADE', 'ALIS_IADE'], required: true },
+          { key: 'invoice_category', label: 'Fatura tipi', type: 'select', options: ['SATIS', 'IADE', 'TEVKIFAT', 'ISTISNA'], required: true },
           { key: 'delivery_note_id', label: 'İrsaliye', type: 'lookup', lookup: 'delivery_notes', valueKey: 'id', labelKey: 'delivery_note_no', fillFrom: 'irsaliye-satirlar' },
           { key: 'goods_receipt_id', label: 'Mal kabul (alış)', type: 'lookup', lookup: 'mal-kabuller', valueKey: 'id', labelKey: 'receipt_no', fillFrom: 'mal-kabul-satirlar' },
           { key: 'sales_order_id', label: 'Sipariş', type: 'lookup', lookup: 'sales_orders', valueKey: 'id', labelKey: 'order_no', fillFrom: 'siparis-kalemler' },
@@ -3640,7 +3640,7 @@ const MODULES = [
         ],
         masterFields: [
           { key: 'invoice_no', label: 'Fatura no', code: true },
-          { key: 'invoice_type', label: 'Tür', type: 'select', options: ['Iade', 'SatisIade'], required: true },
+          { key: 'invoice_type', label: 'Tür', type: 'select', options: ['SatisIade'], required: true },
           { key: 'partner_id', label: 'Müşteri', type: 'lookup', lookup: 'partners-musteri', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true },
           { key: 'invoice_date', label: 'Tarih', type: 'date', required: true },
           { key: 'delivery_note_id', label: 'Kaynak irsaliye', type: 'lookup', lookup: 'delivery_notes', valueKey: 'id', labelKey: 'delivery_note_no' },
@@ -3653,7 +3653,7 @@ const MODULES = [
           { key: 'unit_price', label: 'Birim fiyat', type: 'number' },
         ],
         detailKey: 'kalemler',
-        defaults: { invoice_type: 'Iade', invoice_category: 'IADE', status: 'Taslak', currency_code: 'TRY' },
+        defaults: { invoice_type: 'SatisIade', invoice_category: 'IADE', status: 'Taslak', currency_code: 'TRY' },
       },
     ],
   },
@@ -10188,11 +10188,25 @@ const KTB_MENU_SCREEN_VARIANTS = [
   if (unified) unified.hidden = true;
   const alis = findIn('alis-faturalari');
   if (alis) {
-    const gizle = new Set(['sales_rep', 'ship_to_partner_id', 'ecommerce_web', 'ecommerce_name', 'ecommerce_last_name', 'ecommerce_email']);
+    alis.techId = 'PUR-INV-SCR-001';
+    alis.numeratorSeri = 'ALIS_FATURA';
+    const gizle = new Set(['ship_to_partner_id', 'ecommerce_web', 'ecommerce_name', 'ecommerce_last_name', 'ecommerce_email']);
     const siparisAlani = { key: 'purchase_order_id', label: 'Sipariş', type: 'lookup', lookup: 'satin-alma-siparisleri', valueKey: 'id', labelKey: 'order_no' };
     alis.masterFields = (alis.masterFields || [])
       .filter((f) => !gizle.has(f.key) && f.key !== 'sales_order_id')
-      .map((f) => (f.key === 'public_note' ? { ...f, label: 'Tedarikçi Notu' } : f));
+      .map((f) => {
+        if (f.key === 'public_note') return { ...f, label: 'Tedarikçi Notu' };
+        if (f.key === 'partner_id') return { ...f, label: 'Tedarikçi', lookup: 'partners-tedarikci' };
+        if (f.key === 'sales_rep') return { ...f, label: 'Satınalma Sorumlusu' };
+        if (f.key === 'customer_invoice_ref') return { ...f, label: 'Tedarikçi Fatura No', required: true };
+        if (f.key === 'invoice_category') return { ...f, options: ['ALIS', 'IADE', 'TEVKIFAT', 'ISTISNA'] };
+        if (f.key === 'e_document_status') return { ...f, label: 'e-Belge durumu', readOnly: true };
+        return f;
+      });
+    if (!alis.masterFields.some((f) => f.key === 'direction')) {
+      alis.masterFields.push({ key: 'direction', label: 'e-Belge yönü', readOnly: true });
+    }
+    alis.defaults = { ...(alis.defaults || {}), direction: 'Gelen' };
     if (!alis.masterFields.some((f) => f.key === 'purchase_order_id')) alis.masterFields.push(siparisAlani);
     alis.formTabs = (alis.formTabs || []).map((tab) => ({
       ...tab,
@@ -18499,6 +18513,8 @@ function renderDocumentFooter(rec, noteFields, gridFields, gridKey) {
   const rows = gridKey && Array.isArray(rec?.[gridKey]) ? rec[gridKey] : [];
   const totals = computeDocumentTotals(rows, gridFields);
   const hideInternalMoney = state.screenId === 'stok-hareketleri' && isInternalStockMovement(rec || state.formRecord || {});
+  const iadeBelgesi = ['SatisIade', 'AlisIade', 'Iade'].includes(String(rec?.invoice_type || state.formRecord?.invoice_type || ''));
+  const isaret = iadeBelgesi ? -1 : 1;
   const showMoney = totals.subtotal != null && !hideInternalMoney;
   if (!notes.length && !showMoney && !gridKey) return '';
   const notesHtml = notes.length
@@ -18524,10 +18540,10 @@ function renderDocumentFooter(rec, noteFields, gridFields, gridKey) {
   const genel = showMoney ? (Number(totals.grand_total) || 0) - altiIsk : null;
   const totalsHtml = showMoney
     ? `
-      <div class="md-total-row"><label>Mal tutarı</label><input type="text" readonly tabindex="-1" value="${escAttr(formatTotalAmount(totals.subtotal))}" /></div>
+      <div class="md-total-row"><label>Mal tutarı</label><input type="text" readonly tabindex="-1" value="${escAttr(formatTotalAmount(isaret * Math.abs(Number(totals.subtotal) || 0)))}" /></div>
       ${extraRows.join('')}
-      <div class="md-total-row"><label>Toplam KDV</label><input type="text" readonly tabindex="-1" value="${escAttr(formatTotalAmount(totals.tax_amount))}" /></div>
-      <div class="md-total-row md-total-row--grand"><label>Genel toplam</label><input type="text" readonly tabindex="-1" value="${escAttr(formatTotalAmount(genel))}" /></div>`
+      <div class="md-total-row"><label>Toplam KDV</label><input type="text" readonly tabindex="-1" value="${escAttr(formatTotalAmount(isaret * Math.abs(Number(totals.tax_amount) || 0)))}" /></div>
+      <div class="md-total-row md-total-row--grand"><label>Genel toplam</label><input type="text" readonly tabindex="-1" value="${escAttr(formatTotalAmount(isaret * Math.abs(Number(genel) || 0)))}" /></div>`
     : `
       <div class="md-total-row"><label>Satır</label><input type="text" readonly tabindex="-1" value="${totals.count} adet" /></div>`;
   return `

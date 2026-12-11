@@ -7,15 +7,65 @@ const {
   round2,
 } = require('./muhasebeMotorService');
 
-async function findRule(client, belgeTipi) {
+async function findRule(client, belgeTipi, companyId = null) {
   const r = await client.query(
+    `SELECT * FROM account_determination_rules
+     WHERE document_type=$1 AND is_active=TRUE
+       AND ($2::int IS NULL OR company_id = $2 OR company_id IS NULL)
+     ORDER BY CASE WHEN company_id = $2 THEN 0 ELSE 1 END,
+              CASE WHEN rule_code LIKE '%_TR' THEN 0 ELSE 1 END
+     LIMIT 1`,
+    [belgeTipi, companyId]
+  );
+  if (r.rows[0]) return r.rows[0];
+  const any = await client.query(
     `SELECT * FROM account_determination_rules
      WHERE document_type=$1 AND is_active=TRUE
      ORDER BY CASE WHEN rule_code LIKE '%_TR' THEN 0 ELSE 1 END
      LIMIT 1`,
-    [belgeTipi]
+    [belgeTipi],
   );
-  return r.rows[0] || null;
+  return any.rows[0] || null;
+}
+
+async function taxByCode(client, vatCode, rate, companyId) {
+  if (vatCode) {
+    const byCode = await client.query(
+      `SELECT tax_code, input_tax_account_code, output_tax_account_code
+       FROM fin_tax_codes
+       WHERE tax_code=$1 AND is_active
+         AND ($2::int IS NULL OR company_id = $2 OR company_id IS NULL)
+       ORDER BY CASE WHEN company_id = $2 THEN 0 ELSE 1 END
+       LIMIT 1`,
+      [vatCode, companyId || null],
+    );
+    if (byCode.rows[0]) return byCode.rows[0];
+  }
+  const byRate = await client.query(
+    `SELECT vk.tax_code, vk.input_tax_account_code, vk.output_tax_account_code
+     FROM fin_tax_codes vk
+     JOIN fin_tax_rates vo ON vo.tax_code_id = vk.id
+     WHERE vk.is_active AND ABS(vo.rate - $1) < 0.01
+     ORDER BY vo.valid_from DESC
+     LIMIT 1`,
+    [Number(rate) || 20],
+  );
+  return byRate.rows[0] || null;
+}
+
+async function leafAccount(client, code) {
+  const exact = await client.query(
+    `SELECT id, account_type, account_code FROM gl_accounts WHERE account_code=$1 LIMIT 1`,
+    [code],
+  );
+  if (exact.rows[0]?.account_type === 'Dogrudan') return exact.rows[0].id;
+  const leaf = await client.query(
+    `SELECT id FROM gl_accounts
+     WHERE account_type='Dogrudan' AND account_code LIKE $1 AND COALESCE(is_active, TRUE)=TRUE
+     ORDER BY account_code LIMIT 1`,
+    [`${code}%`],
+  );
+  return leaf.rows[0]?.id || null;
 }
 
 async function taxRate(client, ulkeKodu, rate) {
@@ -133,7 +183,7 @@ async function faturadanMuhasebe(client, faturaId, { kullaniciKodu = null, ulkeK
   const doviz = !isBaseCurrency(kur.currency_code);
   const { malTry, kdvTry, odenecekTry } = tryTutarlari({ mal, kdv, odenecek, rate: kur.rate });
 
-  const kural = await findRule(client, type);
+  const kural = await findRule(client, type, fatura.company_id || null);
   if (!kural) {
     throw Object.assign(new Error(`Hesap belirleme kuralı yok: ${type}. Finans → Hesap Belirleme Kuralları.`), {
       status: 400,
@@ -159,24 +209,68 @@ async function faturadanMuhasebe(client, faturaId, { kullaniciKodu = null, ulkeK
     return l;
   };
 
+  const partnerHesap = await client.query(`SELECT gl_account_id FROM partners WHERE id=$1`, [fatura.partner_id]);
+  const satirKod = await client.query(
+    `SELECT vat_code, vat_rate, withholding_amount, amount_ex_tax, total_amount
+     FROM invoice_lines WHERE invoice_id=$1 ORDER BY id`,
+    [faturaId],
+  );
+  const ilkKod = satirKod.rows.find((s) => s.vat_code)?.vat_code || null;
+  const tevkifatTutar = round2(Math.abs(Number(fatura.withholding_amount || fatura.total_withholding || 0))
+    || satirKod.rows.reduce((s, r) => s + Math.abs(Number(r.withholding_amount) || 0), 0));
+  const altIskonto = round2(Math.abs(Number(fatura.invoice_footer_discount || 0)));
+
   if (type === 'Satis') {
-    const alici = await resolveAccountId(client, { account_code: kural.debit_account_code, country_code: country });
+    let alici = await resolveAccountId(client, { account_code: kural.debit_account_code, country_code: country });
+    if (partnerHesap.rows[0]?.gl_account_id) {
+      alici = await resolveAccountId(client, { account_id: partnerHesap.rows[0].gl_account_id });
+    }
     const gelir = await resolveAccountId(client, { account_code: kural.credit_account_code, country_code: country });
     // Satış: Borç alıcı / Alacak gelir+KDV. İade: ters.
     lines.push(kalem(alici, iade ? 'A' : 'B', odenecekTry, odenecek, {
       partner_id: fatura.partner_id, description: fatura.invoice_no,
     }));
-    lines.push(kalem(gelir, iade ? 'B' : 'A', malTry, mal, { description: fatura.invoice_no }));
+    const gelirTutar = round2(mal + altIskonto);
+    const gelirTry = round2(gelirTutar * (kur.rate || 1));
+    lines.push(kalem(gelir, iade ? 'B' : 'A', gelirTry, gelirTutar, { description: fatura.invoice_no }));
+    if (altIskonto > 0) {
+      const iskHesap = await leafAccount(client, kural.discount_account_code || '611');
+      if (iskHesap) {
+        lines.push(kalem(iskHesap, iade ? 'A' : 'B', round2(altIskonto * (kur.rate || 1)), altIskonto, {
+          description: `İskonto ${fatura.invoice_no}`,
+        }));
+      }
+    }
     if (kdv > 0) {
-      const vo = await taxRate(client, country, fatura.vat_rate_default || 20);
-      const kdvKod = vo?.output_tax_account_code || '391.01.001';
+      const vo = await taxByCode(client, ilkKod, fatura.vat_rate_default || 20, fatura.company_id);
+      const kdvKod = vo?.output_tax_account_code;
+      if (!kdvKod) throw Object.assign(new Error('Satış KDV hesabı vergi kodundan bulunamadı.'), { status: 400, kod: 'KDV_HESAP_YOK' });
       const kdvHesap = await resolveAccountId(client, { account_code: kdvKod, country_code: country });
-      lines.push(kalem(kdvHesap, iade ? 'B' : 'A', kdvTry, kdv, {
-        tax_code: vo?.tax_code || 'KDV20', description: `KDV ${fatura.invoice_no}`,
-      }));
+      const tev = Math.min(kdv, tevkifatTutar);
+      const kalanKdv = round2(kdv - tev);
+      if (kalanKdv > 0) {
+        lines.push(kalem(kdvHesap, iade ? 'B' : 'A', round2(kalanKdv * (kur.rate || 1)), kalanKdv, {
+          tax_code: vo?.tax_code || ilkKod, description: `KDV ${fatura.invoice_no}`,
+        }));
+      }
+      if (tev > 0) {
+        const tevHesap = await leafAccount(client, kural.withholding_account_code || '360');
+        lines.push(kalem(tevHesap, iade ? 'B' : 'A', round2(tev * (kur.rate || 1)), tev, {
+          description: `Tevkifat ${fatura.invoice_no}`,
+        }));
+      }
+    }
+    if (altIskonto > 0) {
+      const fark = round2(lines.reduce((s, l) => s + Number(l.debit || 0), 0) - lines.reduce((s, l) => s + Number(l.credit || 0), 0));
+      if (Math.abs(fark) >= 0.01) {
+        lines.push(kalem(gelir, fark > 0 ? 'A' : 'B', Math.abs(fark), Math.abs(fark), { description: 'İskonto dengeleme' }));
+      }
     }
   } else {
-    const satici = await resolveAccountId(client, { account_code: kural.credit_account_code, country_code: country });
+    let satici = await resolveAccountId(client, { account_code: kural.credit_account_code, country_code: country });
+    if (partnerHesap.rows[0]?.gl_account_id) {
+      satici = await resolveAccountId(client, { account_id: partnerHesap.rows[0].gl_account_id });
+    }
     const satirlar = await client.query(
       `SELECT il.*, i.item_type
        FROM invoice_lines il
@@ -221,15 +315,16 @@ async function faturadanMuhasebe(client, faturaId, { kullaniciKodu = null, ulkeK
       lines.push(kalem(stok, iade ? 'A' : 'B', malTry, mal, { description: fatura.invoice_no }));
     }
     if (kdv > 0) {
-      const vo = await taxRate(client, country, fatura.vat_rate_default || 20);
-      const kdvKod = vo?.input_tax_account_code || '191.01.001';
+      const vo = await taxByCode(client, ilkKod, fatura.vat_rate_default || 20, fatura.company_id);
+      const kdvKod = vo?.input_tax_account_code;
+      if (!kdvKod) throw Object.assign(new Error('Alış KDV hesabı vergi kodundan bulunamadı.'), { status: 400, kod: 'KDV_HESAP_YOK' });
       const kdvHesap = await resolveAccountId(client, { account_code: kdvKod, country_code: country });
       lines.push(kalem(kdvHesap, iade ? 'A' : 'B', kdvTry, kdv, {
         tax_code: vo?.tax_code || 'KDV20', description: `KDV ${fatura.invoice_no}`,
       }));
     }
     if (tevkifat > 0.009) {
-      const tevHesap = await hesapId('360', '360');
+      const tevHesap = await leafAccount(client, kural.withholding_account_code || '360');
       const tevTry = round2(tevkifat * (kur.rate || 1));
       lines.push(kalem(tevHesap, iade ? 'B' : 'A', tevTry, tevkifat, { description: `Tevkifat ${fatura.invoice_no}` }));
     }

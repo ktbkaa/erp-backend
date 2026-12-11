@@ -77,6 +77,10 @@ const RULES = {
   'olcu-birimleri': 'Miktar kolonlarındaki uom_code değeri units_of_measure kaydına bağlıdır.',
 };
 
+function escapeMd(value) {
+  return String(value ?? '').replace(/\|/g, '\\|');
+}
+
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -231,7 +235,7 @@ function renderMarkdown(screens) {
     lines.push('| Alan | Anahtar | Tablo.kolon | Tip | Zorunlu | DB NULL | Açıklama |');
     lines.push('| --- | --- | --- | --- | --- | --- | --- |');
     s.fields.forEach((f) => {
-      lines.push(`| ${f.label} | ${f.key} | ${f.table}.${f.column} | ${f.type} | ${f.required} | ${f.nullable} | ${f.purpose} |`);
+      lines.push(`| ${escapeMd(f.label)} | ${escapeMd(f.key)} | ${escapeMd(`${f.table}.${f.column}`)} | ${escapeMd(f.type)} | ${escapeMd(f.required)} | ${escapeMd(f.nullable)} | ${escapeMd(f.purpose)} |`);
     });
     lines.push('');
   });
@@ -241,7 +245,7 @@ function renderMarkdown(screens) {
 function renderHtml(screens) {
   const parts = [];
   parts.push('<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>KTB ERP Stok Modülü</title>');
-  parts.push('<style>body{font-family:sans-serif;margin:24px;color:#1f2933}table{border-collapse:collapse;width:100%;margin:8px 0 20px}th,td{border:1px solid #d0d7de;padding:4px 6px;font-size:12px;text-align:left}h1,h2,h3{color:#102a43}</style>');
+  parts.push('<style>body{font-family:"DejaVu Sans",Inter,sans-serif;margin:24px;color:#1f2933}table{border-collapse:collapse;width:100%;margin:8px 0 20px}th,td{border:1px solid #d0d7de;padding:4px 6px;font-size:12px;text-align:left}h1,h2,h3{color:#102a43}</style>');
   parts.push('</head><body>');
   parts.push('<h1>KTB ERP Stok Modülü</h1>');
   parts.push(`<p>Ekran sayısı: ${screens.length}</p>`);
