@@ -170,11 +170,11 @@ router.post('/', async (req, res) => {
                      payment_term_code, payment_method, delivery_term_code,
                      exchange_rate, discount_rate, project_code, public_note, internal_note,
                      customer_quotation_no, price_list_id, delivery_date,
-                     subtotal, tax_amount, grand_total, discount_amount)
+                     subtotal, tax_amount, grand_total, discount_amount, warehouse_id, rate_type)
                 VALUES ($1,$2,COALESCE($3::date,CURRENT_DATE),$4,COALESCE($5,'TRY'),
                         COALESCE($6,'Taslak'),$7,$8,$9,$10,$11,$12,$13,$14,$15,
                         $16,$17,$18,COALESCE($19,1),COALESCE($20,0),$21,$22,$23,$24,$25,$26,
-                        $27,$28,$29,$30)
+                        $27,$28,$29,$30,$31,$32)
                 RETURNING id
                 `,
                 [
@@ -189,6 +189,7 @@ router.post('/', async (req, res) => {
                     public_note || null, internal_note || null,
                     customer_quotation_no || null, price_list_id || null, delivery_date || null,
                     top.subtotal, top.tax_amount, top.grand_total, top.total_discount,
+                    req.body.warehouse_id || null, req.body.rate_type || null,
                 ]
             );
             const tid = baslik.rows[0].id;
@@ -256,6 +257,8 @@ router.put('/:id', async (req, res) => {
                     lead_id = COALESCE($11, lead_id),
                     company_id = COALESCE($12, company_id),
                     plant_id = COALESCE($13, plant_id),
+                    warehouse_id = COALESCE($29, warehouse_id),
+                    rate_type = COALESCE($30, rate_type),
                     payment_term_code = COALESCE($14, payment_term_code),
                     payment_method = COALESCE($15, payment_method),
                     delivery_term_code = COALESCE($16, delivery_term_code),
@@ -285,6 +288,8 @@ router.put('/:id', async (req, res) => {
                     customer_quotation_no || null, price_list_id || null, delivery_date || null,
                     top ? top.subtotal : null, top ? top.tax_amount : null, top ? top.grand_total : null,
                     top ? top.total_discount : null,
+                    req.body.warehouse_id || null,
+                    req.body.rate_type || null,
                 ]
             );
             if (satirlar) {
@@ -371,14 +376,20 @@ router.post('/:id/siparise-donustur', async (req, res) => {
                     `
                     INSERT INTO sales_order_lines
                         (sales_order_id, item_id, item_code, item_name, stock_uom, quantity, unit_price, total_amount,
-                         discount_rate, discount_amount, vat_rate, vat_amount, line_no, quotation_line_id)
-                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+                         discount_rate, discount_amount, vat_rate, vat_amount, line_no, quotation_line_id,
+                         line_type, discount_rate_2, discount_rate_3, discount_amount_2, discount_amount_3,
+                         vat_mode, uom_code, region, amount_ex_tax)
+                    VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23)
                     `,
                     [
                         sid, s.item_id, s.item_code, s.item_name, s.uom_code, s.quantity, s.unit_price,
-                        Number(s.goods_service_amount) + Number(s.vat_amount),
+                        Number(s.goods_service_amount || 0) + Number(s.vat_amount || 0),
                         s.discount_rate, s.discount_amount, s.vat_rate, s.vat_amount, s.line_no,
                         s.id,
+                        s.line_type || 'S', s.discount_rate_2 || 0, s.discount_rate_3 || 0,
+                        s.discount_amount_2 || 0, s.discount_amount_3 || 0,
+                        s.vat_mode || 'Haric', s.uom_code || null, s.region || null,
+                        s.amount_ex_tax || s.goods_service_amount || null,
                     ]
                 );
             }
@@ -416,6 +427,49 @@ router.post('/:id/siparise-donustur', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
+        sendRouteError(res, err);
+    }
+});
+
+router.post('/:id/onayla', async (req, res) => {
+    try {
+        const r = await pool.query(
+            `UPDATE sales_quotations SET status='Onayli' WHERE id=$1 AND status='Taslak' RETURNING id`,
+            [req.params.id],
+        );
+        if (!r.rows[0]) {
+            const cur = await pool.query(`SELECT status FROM sales_quotations WHERE id=$1`, [req.params.id]);
+            if (!cur.rows[0]) return res.status(404).json({ hata: 'Teklif bulunamadı.' });
+            return res.status(409).json({ hata: `Teklif onaylanamaz. Durum: ${cur.rows[0].status}` });
+        }
+        res.json(await getQuotation(req.params.id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+});
+
+router.post('/:id/reddet', async (req, res) => {
+    try {
+        const r = await pool.query(
+            `UPDATE sales_quotations SET status='Red' WHERE id=$1 AND status IN ('Taslak','Onayli') RETURNING id`,
+            [req.params.id],
+        );
+        if (!r.rows[0]) return res.status(409).json({ hata: 'Teklif reddedilemez.' });
+        res.json(await getQuotation(req.params.id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+});
+
+router.post('/:id/iptal', async (req, res) => {
+    try {
+        const r = await pool.query(
+            `UPDATE sales_quotations SET status='Iptal' WHERE id=$1 AND status NOT IN ('SipariseDonustu','Iptal') RETURNING id`,
+            [req.params.id],
+        );
+        if (!r.rows[0]) return res.status(409).json({ hata: 'Teklif iptal edilemez.' });
+        res.json(await getQuotation(req.params.id));
+    } catch (err) {
         sendRouteError(res, err);
     }
 });

@@ -90,7 +90,21 @@ router.get('/:id', async (req, res, next) => {
   try {
     const row = await getReservation(req.params.id);
     if (!row) return res.status(404).json({ hata: 'Rezervasyon bulunamadı.' });
-    res.json(row);
+    res.json({
+      ...row,
+      satirlar: [{
+        item_id: row.item_id,
+        item_code: row.item_code,
+        item_name: row.item_name,
+        sales_order_line_id: row.sales_order_line_id || null,
+        quantity: row.quantity,
+        warehouse_id: row.warehouse_id,
+        lot_id: row.lot_id || null,
+        expiry_date: row.expiry_date || null,
+        uom_code: row.stok_birim || row.uom_code || null,
+        description: row.description || null,
+      }],
+    });
   } catch (err) {
     next(err);
   }

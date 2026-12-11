@@ -7,10 +7,40 @@ const { normCurrency, isBaseCurrency, resolveDocumentRate, round2, round6 } = re
  * Dövizli harekette kur girilmediyse kur tablosundan çözülür; çözülemezse KUR_YOK.
  * Kur farkı satırı: amount = 0, amountTry = TRY fark (yalnız TRY bakiyeyi etkiler).
  */
+async function resolveLedgerCompanyId(client, { companyId, belgeTipi, belgeId, cariId }) {
+  if (companyId) return Number(companyId);
+  const tip = String(belgeTipi || '').toUpperCase();
+  if (belgeId && tip.includes('FATURA')) {
+    const r = await client.query(`SELECT company_id FROM invoices WHERE id=$1`, [belgeId]);
+    if (r.rows[0]?.company_id) return Number(r.rows[0].company_id);
+  }
+  if (belgeId && (tip.includes('TAHSILAT') || tip.includes('ODEME') || tip === 'KUR_FARKI')) {
+    const r = await client.query(
+      `SELECT COALESCE(rp.company_id, p.company_id) AS company_id
+       FROM receipts_payments rp
+       LEFT JOIN partners p ON p.id = rp.partner_id
+       WHERE rp.id=$1`,
+      [belgeId],
+    ).catch(() => ({ rows: [] }));
+    if (r.rows[0]?.company_id) return Number(r.rows[0].company_id);
+    const inv = await client.query(
+      `SELECT i.company_id FROM exchange_difference_entries e
+       JOIN invoices i ON i.id = e.invoice_id
+       WHERE e.source_document_id=$1 LIMIT 1`,
+      [belgeId],
+    ).catch(() => ({ rows: [] }));
+    if (inv.rows[0]?.company_id) return Number(inv.rows[0].company_id);
+  }
+  const p = await client.query(`SELECT company_id FROM partners WHERE id=$1`, [cariId]);
+  if (p.rows[0]?.company_id) return Number(p.rows[0].company_id);
+  const c = await client.query(`SELECT id FROM companies ORDER BY id LIMIT 1`);
+  return c.rows[0]?.id || null;
+}
+
 async function addPartnerLedgerEntry(client, {
   cariId, direction, amount, paraBirimi = 'TRY', exchange_rate = 1,
   belgeTipi = null, belgeId = null, description = null, hareketTarihi = null,
-  amountTry = null, dueDate = null, createdBy = null,
+  amountTry = null, dueDate = null, createdBy = null, companyId = null,
 }) {
   if (!cariId || !direction || amount == null) {
     throw Object.assign(new Error('cariId, direction, amount zorunlu.'), { status: 400 });
@@ -32,13 +62,24 @@ async function addPartnerLedgerEntry(client, {
     tutarTry = amountTry != null ? round2(amountTry) : round2(tutar * kur);
   }
   const no = await nextDocumentNo(client, 'CARI_HAREKET');
+  const firmaId = await resolveLedgerCompanyId(client, { companyId, belgeTipi, belgeId, cariId });
+  const onceki = await client.query(
+    `SELECT COALESCE(balance_after, 0) AS bakiye
+     FROM partner_ledger_entries
+     WHERE partner_id=$1 AND company_id=$2 AND COALESCE(currency_code,'TRY')=$3
+     ORDER BY movement_date DESC, id DESC
+     LIMIT 1`,
+    [cariId, firmaId, cur],
+  );
+  const isaret = direction === 'Borc' ? 1 : -1;
+  const balanceAfter = round2(Number(onceki.rows[0]?.bakiye || 0) + isaret * Number(tutar));
   const r = await client.query(
     `INSERT INTO partner_ledger_entries
       (movement_no, partner_id, direction, amount, currency_code, exchange_rate, amount_try,
-       document_type, document_id, description, movement_date, due_date, created_by)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11,CURRENT_DATE),$12,$13) RETURNING *`,
+       document_type, document_id, description, movement_date, due_date, created_by, company_id, balance_after)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11,CURRENT_DATE),$12,$13,$14,$15) RETURNING *`,
     [no, cariId, direction, tutar, cur, kur, tutarTry, belgeTipi, belgeId, description,
-      hareketTarihi, dueDate, createdBy]
+      hareketTarihi, dueDate, createdBy, firmaId, balanceAfter]
   );
   return r.rows[0];
 }
@@ -47,7 +88,13 @@ async function addPartnerLedgerEntry(client, {
  * Bakiye TRY cinsinden (debit/credit/bakiye) + para birimi bazlı döviz kırılımı.
  * TRY-only carilerde sonuç eski davranışla aynıdır.
  */
-async function partnerBalance(pool, cariId) {
+async function partnerBalance(pool, cariId, { companyId = null } = {}) {
+  const params = [cariId];
+  let firmaSql = '';
+  if (companyId) {
+    params.push(companyId);
+    firmaSql = `AND company_id = $${params.length}`;
+  }
   const r = await pool.query(
     `
     SELECT
@@ -58,10 +105,10 @@ async function partnerBalance(pool, cariId) {
         THEN COALESCE(amount_try, amount * COALESCE(NULLIF(exchange_rate,0),1)) ELSE 0 END),0)::numeric AS debit_try,
       COALESCE(SUM(CASE WHEN direction='Alacak'
         THEN COALESCE(amount_try, amount * COALESCE(NULLIF(exchange_rate,0),1)) ELSE 0 END),0)::numeric AS credit_try
-    FROM partner_ledger_entries WHERE partner_id=$1
+    FROM partner_ledger_entries WHERE partner_id=$1 ${firmaSql}
     GROUP BY currency_code
     `,
-    [cariId]
+    params
   );
   let debit = 0;
   let credit = 0;
@@ -91,9 +138,13 @@ async function partnerBalance(pool, cariId) {
   };
 }
 
-async function partnerStatement(pool, cariId, { baslangic = null, bitis = null } = {}) {
+async function partnerStatement(pool, cariId, { baslangic = null, bitis = null, companyId = null } = {}) {
   const params = [cariId];
   const where = ['partner_id=$1'];
+  if (companyId) {
+    params.push(companyId);
+    where.push(`company_id=$${params.length}`);
+  }
   if (baslangic) {
     params.push(baslangic);
     where.push(`movement_date >= $${params.length}`);
@@ -106,7 +157,7 @@ async function partnerStatement(pool, cariId, { baslangic = null, bitis = null }
     `SELECT * FROM partner_ledger_entries WHERE ${where.join(' AND ')} ORDER BY movement_date, id`,
     params
   );
-  const ozet = await partnerBalance(pool, cariId);
+  const ozet = await partnerBalance(pool, cariId, { companyId });
   return { ...ozet, hareketler: hareketler.rows };
 }
 

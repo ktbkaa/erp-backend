@@ -1,0 +1,13 @@
+DROP TABLE IF EXISTS payment_allocations;
+ALTER TABLE partner_ledger_entries DROP CONSTRAINT IF EXISTS partner_ledger_entries_company_id_fkey;
+ALTER TABLE partner_ledger_entries DROP COLUMN IF EXISTS company_id;
+ALTER TABLE sales_order_lines DROP COLUMN IF EXISTS line_type;
+ALTER TABLE sales_order_lines DROP COLUMN IF EXISTS discount_rate_2;
+ALTER TABLE sales_order_lines DROP COLUMN IF EXISTS discount_rate_3;
+ALTER TABLE sales_order_lines DROP COLUMN IF EXISTS discount_amount_2;
+ALTER TABLE sales_order_lines DROP COLUMN IF EXISTS discount_amount_3;
+ALTER TABLE sales_order_lines DROP COLUMN IF EXISTS vat_mode;
+ALTER TABLE sales_order_lines DROP COLUMN IF EXISTS uom_code;
+ALTER TABLE sales_order_lines DROP COLUMN IF EXISTS region;
+ALTER TABLE sales_order_lines ADD COLUMN IF NOT EXISTS delivered_quantity_x numeric(18,4);
+ALTER TABLE receipts_payments ALTER COLUMN status SET DEFAULT 'Onayli';

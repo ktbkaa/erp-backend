@@ -60,6 +60,20 @@ async function repair(client) {
     `UPDATE sales_quotations
      SET status = 'SipariseDonustu'
      WHERE company_id = $1
+       AND quotation_no BETWEEN 'ST00009' AND 'ST00013'`,
+    [companyId],
+  );
+  await client.query(
+    `UPDATE delivery_notes
+     SET e_document_status = 'Gonderildi'
+     WHERE delivery_note_no IN ('IR00010', 'IR00012')
+       AND (company_id = $1 OR company_id IS NULL)`,
+    [companyId],
+  );
+  await client.query(
+    `UPDATE sales_quotations
+     SET status = 'SipariseDonustu'
+     WHERE company_id = $1
        AND quotation_no BETWEEN 'ST00002' AND 'ST00013'
        AND status = 'Taslak'`,
     [companyId],

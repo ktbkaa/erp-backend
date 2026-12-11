@@ -10,6 +10,7 @@ const SIPARIS_BASLIK = [
   'ship_to_address', 'ship_city', 'ship_district', 'ship_country', 'ship_postal_code',
   'currency_code', 'description', 'public_note', 'internal_note', 'order_source',
   'company_id', 'created_by', 'approved_by', 'movement_code_id', 'quotation_id',
+  'rate_type', 'region',
 ];
 
 // sales_order_lines mevcut kolonları (şema dışı alan INSERT’i kırar)
@@ -17,6 +18,8 @@ const SIPARIS_SATIR = [
   'line_description', 'delivery_date', 'warehouse_id', 'net_unit_price', 'amount_ex_tax',
   'amount_ttc', 'product_type', 'unit_cost', 'profit_margin', 'discount_rate',
   'discount_amount', 'vat_rate', 'vat_amount', 'line_no', 'quotation_line_id',
+  'line_type', 'discount_rate_2', 'discount_rate_3', 'discount_amount_2', 'discount_amount_3',
+  'vat_mode', 'uom_code', 'region', 'project_code', 'price_list_id',
 ];
 
 /** Boş string / NaN tarih-id alanlarını null yap — INSERT/UPDATE kaybını önler */

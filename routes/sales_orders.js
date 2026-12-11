@@ -173,6 +173,7 @@ async function resolvePartner(client, body) {
 }
 
 async function resolveKalemler(client, kalemler) {
+    const { calculateLine, belgelerToplam } = require('../src/utils/kalemHesap');
     const islenmis = [];
     let toplam = 0;
     for (const k of kalemler) {
@@ -196,19 +197,31 @@ async function resolveKalemler(client, kalemler) {
             k.unit_price !== undefined && k.unit_price !== null
                 ? Number(k.unit_price)
                 : Number(stok.sales_price);
-        const satirToplam = Number(k.quantity) * unit_price;
+        const hesap = calculateLine({
+            quantity: k.quantity,
+            unit_price,
+            discount_rate: k.discount_rate,
+            discount_rate_2: k.discount_rate_2,
+            discount_rate_3: k.discount_rate_3,
+            vat_rate: k.vat_rate != null ? k.vat_rate : 20,
+            vat_mode: k.vat_mode || 'Haric',
+            exchange_rate: k.exchange_rate || 1,
+        });
+        const satirToplam = hesap.satir_toplam;
         toplam += satirToplam;
         islenmis.push({
             item_id: stok.id,
             item_code: stok.item_code,
             item_name: stok.item_name,
-            stock_uom: stok.uom_code,
+            stock_uom: k.uom_code || stok.uom_code,
             quantity: k.quantity,
             unit_price,
             total_amount: satirToplam,
+            hesap,
         });
     }
-    return { islenmis, toplam };
+    const baslikToplam = belgelerToplam(islenmis.map((x) => x.hesap));
+    return { islenmis, toplam, baslikToplam };
 }
 
 router.post('/', async (req, res) => {
@@ -224,7 +237,7 @@ router.post('/', async (req, res) => {
 
         const id = await withTransaction(pool, async (client) => {
             const cari = await resolvePartner(client, req.body);
-            const { islenmis, toplam } = await resolveKalemler(client, kalemler);
+            const { islenmis, toplam, baslikToplam } = await resolveKalemler(client, kalemler);
 
             const belgeTipi =
                 String(order_type).toLowerCase().includes('verilen') ||
@@ -245,11 +258,10 @@ router.post('/', async (req, res) => {
               : null;
             const no = reserved || (await nextDocumentNo(client, belgeTipi));
             const extras = pickFields(req.body, SIPARIS_BASLIK);
-            if (extras.subtotal == null) extras.subtotal = toplam;
-            if (extras.grand_total == null) extras.grand_total = toplam;
-            if (extras.tax_amount == null && req.body.tax_amount != null) {
-              extras.tax_amount = Number(req.body.tax_amount) || 0;
-            }
+            extras.subtotal = baslikToplam.subtotal;
+            extras.tax_amount = baslikToplam.tax_amount;
+            extras.grand_total = baslikToplam.grand_total;
+            extras.discount_amount = baslikToplam.total_discount;
             if (extras.company_id == null) {
               const fid = companyIdFromReq(req);
               if (fid) extras.company_id = Number(fid);
@@ -280,9 +292,24 @@ router.post('/', async (req, res) => {
                 const ik = islenmis[i];
                 const raw = bodySatirlar[i] || {};
                 const satirEx = pickFields(raw, SIPARIS_SATIR);
+                if (ik.hesap) {
+                    satirEx.discount_amount = ik.hesap.discount_amount;
+                    satirEx.discount_amount_2 = ik.hesap.discount_amount_2;
+                    satirEx.discount_amount_3 = ik.hesap.discount_amount_3;
+                    satirEx.vat_amount = ik.hesap.vat_amount;
+                    satirEx.vat_mode = ik.hesap.vat_mode;
+                    satirEx.amount_ex_tax = ik.hesap.amount_ex_tax;
+                    satirEx.amount_ttc = ik.hesap.amount_ttc;
+                    satirEx.discount_rate = ik.hesap.discount_rate;
+                    satirEx.discount_rate_2 = ik.hesap.discount_rate_2;
+                    satirEx.discount_rate_3 = ik.hesap.discount_rate_3;
+                    satirEx.vat_rate = ik.hesap.vat_rate;
+                }
                 if (satirEx.amount_ex_tax == null) satirEx.amount_ex_tax = ik.total_amount;
                 if (satirEx.net_unit_price == null) satirEx.net_unit_price = ik.unit_price;
                 if (satirEx.line_no == null) satirEx.line_no = i + 1;
+                if (satirEx.uom_code == null) satirEx.uom_code = ik.stock_uom;
+                if (satirEx.line_type == null) satirEx.line_type = raw.line_type || 'S';
                 // Tek depo = master: satıra master deposunu yaz
                 if (hdrWh) satirEx.warehouse_id = hdrWh;
                 const sat = appendInsert(
@@ -297,6 +324,18 @@ router.post('/', async (req, res) => {
             }
             let onayKayit = null;
             if (belgeTipi === 'SATIS_SIPARIS' && (status || 'Taslak') === 'Onayli') {
+                const { krediLimitiKontrol } = require('../src/services/krediLimitiService');
+                const kredi = await krediLimitiKontrol(client, {
+                    partnerId: cari.id,
+                    companyId: extras.company_id || null,
+                    belgeTutari: extras.grand_total || toplam,
+                    belgeTipi: 'SATIS_SIPARIS',
+                    belgeId: siparisId,
+                    mevcutSiparisId: siparisId,
+                });
+                if (kredi.onayBekliyor) {
+                    await client.query(`UPDATE sales_orders SET status='OnayBekliyor' WHERE id=$1`, [siparisId]);
+                }
                 const kapi = await submitForApproval(client, {
                     documentTypeCode: 'SATIS_SIPARIS',
                     documentId: siparisId,
@@ -361,15 +400,35 @@ router.put('/:id', async (req, res) => {
               : (mevcut.rows[0].warehouse_id != null ? Number(mevcut.rows[0].warehouse_id) : null);
             if (Array.isArray(kalemler)) {
                 const resolved = await resolveKalemler(client, kalemler);
-                toplam = resolved.toplam;
+                toplam = resolved.baslikToplam ? resolved.baslikToplam.grand_total : resolved.toplam;
+                if (resolved.baslikToplam) {
+                    extras.subtotal = resolved.baslikToplam.subtotal;
+                    extras.tax_amount = resolved.baslikToplam.tax_amount;
+                    extras.grand_total = resolved.baslikToplam.grand_total;
+                    extras.discount_amount = resolved.baslikToplam.total_discount;
+                }
                 await client.query('DELETE FROM sales_order_lines WHERE sales_order_id=$1', [req.params.id]);
                 for (let i = 0; i < resolved.islenmis.length; i++) {
                     const ik = resolved.islenmis[i];
                     const raw = bodySatirlar[i] || {};
                     const satirEx = pickFields(raw, SIPARIS_SATIR);
+                    if (ik.hesap) {
+                        satirEx.discount_amount = ik.hesap.discount_amount;
+                        satirEx.discount_amount_2 = ik.hesap.discount_amount_2;
+                        satirEx.discount_amount_3 = ik.hesap.discount_amount_3;
+                        satirEx.vat_amount = ik.hesap.vat_amount;
+                        satirEx.vat_mode = ik.hesap.vat_mode;
+                        satirEx.amount_ex_tax = ik.hesap.amount_ex_tax;
+                        satirEx.amount_ttc = ik.hesap.amount_ttc;
+                        satirEx.discount_rate = ik.hesap.discount_rate;
+                        satirEx.discount_rate_2 = ik.hesap.discount_rate_2;
+                        satirEx.discount_rate_3 = ik.hesap.discount_rate_3;
+                        satirEx.vat_rate = ik.hesap.vat_rate;
+                    }
                     if (satirEx.amount_ex_tax == null) satirEx.amount_ex_tax = ik.total_amount;
                     if (satirEx.net_unit_price == null) satirEx.net_unit_price = ik.unit_price;
                     if (satirEx.line_no == null) satirEx.line_no = i + 1;
+                    if (satirEx.uom_code == null) satirEx.uom_code = ik.stock_uom;
                     if (hdrWh) satirEx.warehouse_id = hdrWh;
                     const sat = appendInsert(
                         ['sales_order_id', 'item_id', 'item_code', 'item_name', 'stock_uom', 'quantity', 'unit_price', 'total_amount'],
@@ -413,6 +472,21 @@ router.put('/:id', async (req, res) => {
                     `UPDATE sales_orders SET ${sets.join(', ')}, updated_at = NOW() WHERE id = $1`,
                     [req.params.id, ...params]
                 );
+            }
+            if (onayaGonder) {
+                const { krediLimitiKontrol } = require('../src/services/krediLimitiService');
+                const kredi = await krediLimitiKontrol(client, {
+                    partnerId: cari.id,
+                    companyId: mevcut.rows[0].company_id || extras.company_id || null,
+                    belgeTutari: extras.grand_total || mevcut.rows[0].grand_total || toplam,
+                    belgeTipi: 'SATIS_SIPARIS',
+                    belgeId: Number(req.params.id),
+                    mevcutSiparisId: Number(req.params.id),
+                });
+                if (kredi.onayBekliyor) {
+                    await client.query(`UPDATE sales_orders SET status='OnayBekliyor', updated_at=NOW() WHERE id=$1`, [req.params.id]);
+                    onayaGonder = false;
+                }
             }
             if (onayaGonder) {
                 const kapi = await submitForApproval(client, {
@@ -623,6 +697,43 @@ router.post('/:id/sevk-emri-olustur', async (req, res) => {
                     });
                 }
         sendRouteError(res, err);
+    }
+});
+
+router.post('/:id/onayla', async (req, res) => {
+    try {
+        const siparis = await getOrder(req.params.id);
+        if (!siparis) return res.status(404).json({ hata: 'Sipariş bulunamadı.' });
+        if (!['Taslak', 'OnayBekliyor'].includes(siparis.status)) {
+            return res.status(409).json({ hata: `Sipariş onaylanamaz. Durum: ${siparis.status}` });
+        }
+        const { krediLimitiKontrol } = require('../src/services/krediLimitiService');
+        const kredi = await krediLimitiKontrol(pool, {
+            partnerId: siparis.partner_id,
+            companyId: siparis.company_id || companyIdFromReq(req),
+            belgeTutari: siparis.grand_total || siparis.total_amount || 0,
+            belgeTipi: 'SATIS_SIPARIS',
+            belgeId: siparis.id,
+            mevcutSiparisId: siparis.id,
+        });
+        if (kredi.onayBekliyor) {
+            await pool.query(`UPDATE sales_orders SET status='OnayBekliyor' WHERE id=$1`, [siparis.id]);
+            return res.json({ ...(await getOrder(siparis.id)), onay_bekliyor: true, kod: 'KREDI_LIMITI_ASILDI', detay: kredi.detay });
+        }
+        await withTransaction(pool, async (client) => {
+            const kapi = await submitForApproval(client, {
+                documentTypeCode: 'SATIS_SIPARIS',
+                documentId: siparis.id,
+                user: await requestUser(client, req),
+                fromStatuses: [siparis.status],
+            });
+            if (!kapi.gated) {
+                await client.query(`UPDATE sales_orders SET status='Onayli', updated_at=NOW() WHERE id=$1`, [siparis.id]);
+            }
+        });
+        res.json(await getOrder(siparis.id));
+    } catch (err) {
+        res.status(err.status || 500).json({ hata: err.message, kod: err.code, detay: err.detay });
     }
 });
 

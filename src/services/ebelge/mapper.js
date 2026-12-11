@@ -182,7 +182,7 @@ function invoiceDirection(inv) {
   if (t.includes('alis') && t.includes('iade')) return { outgoing: true, isReturn: true };
   if (t.includes('satis') && t.includes('iade')) return { outgoing: false, isReturn: true };
   if (t.includes('alis')) return { outgoing: false, isReturn: false };
-  return { outgoing: true, isReturn: Boolean(inv.is_return) };
+  return { outgoing: true, isReturn: Boolean(inv.is_return) || /iade/i.test(String(inv.invoice_type || '')) };
 }
 
 function pctValue(v) {
@@ -330,7 +330,11 @@ function buildInvoiceModel(src, opts = {}) {
     if (!ref || ref.length !== 16) {
       issue(issues, 'error', 'IADE_REFERANS', `İade faturası için iade edilen faturanın 16 haneli GİB numarası gerekli (bulunan: ${ref || 'yok'}).`);
     }
-    billingReferences.push({ id: ref, issueDate: refDate });
+    billingReferences.push({
+      id: ref,
+      issueDate: refDate,
+      uuid: s?.uuid_ettn || null,
+    });
   }
 
   const currency = normalizeCurrency(inv.currency_code);
@@ -452,7 +456,9 @@ function buildDespatchModel(src, opts = {}) {
 
   const additionalReferences = [];
   let despatchTypeCode = 'SEVK';
-  if (dn.paper_series && dn.paper_sequence && dn.paper_document_date) {
+  if (dn.is_return === true || String(dn.delivery_note_type || '').toUpperCase() === 'IADE') {
+    despatchTypeCode = 'IADE';
+  } else if (dn.paper_series && dn.paper_sequence && dn.paper_document_date) {
     despatchTypeCode = 'MATBUDAN';
     additionalReferences.push({
       id: `${clean(dn.paper_series)}${clean(dn.paper_sequence)}`,
@@ -473,6 +479,13 @@ function buildDespatchModel(src, opts = {}) {
     supplier: companyParty(src.company, settings, issues),
     customer,
     orderReference: src.salesOrder ? { id: clean(src.salesOrder.order_no), issueDate: ymd(src.salesOrder.order_date || src.salesOrder.created_at) } : null,
+    sourceDespatch: src.sourceDespatch
+      ? {
+        id: clean(src.sourceDespatch.gib_number) || clean(src.sourceDespatch.delivery_note_no),
+        uuid: src.sourceDespatch.uuid_ettn || null,
+        issueDate: ymd(src.sourceDespatch.delivery_date || src.sourceDespatch.created_at),
+      }
+      : null,
     additionalReferences,
     shipment: {
       vehiclePlate: plate,
@@ -552,7 +565,7 @@ async function loadInvoiceSource(client, invoiceId, { lock = false } = {}) {
   let sourceInvoice = null;
   const srcId = invoice.invoice_source_id || (/IADE/i.test(String(invoice.source_document_type || '')) ? invoice.source_document_id : null);
   if (srcId) {
-    sourceInvoice = (await client.query(`SELECT invoice_no, gib_number, customer_invoice_ref, invoice_date, created_at FROM invoices WHERE id=$1`, [srcId])).rows[0] || null;
+    sourceInvoice = (await client.query(`SELECT invoice_no, gib_number, customer_invoice_ref, invoice_date, created_at, uuid_ettn FROM invoices WHERE id=$1`, [srcId])).rows[0] || null;
   }
   const p = partner.rows[0] || {};
   return {
@@ -590,6 +603,14 @@ async function loadDespatchSource(client, deliveryNoteId, { lock = false } = {})
     salesOrder = (await client.query(`SELECT order_no, order_date, created_at FROM sales_orders WHERE id=$1`, [deliveryNote.sales_order_id]).catch(() => ({ rows: [] }))).rows[0] || null;
   }
   const p = partner.rows[0] || {};
+  let sourceDespatch = null;
+  const kaynakId = deliveryNote.return_source_id || (deliveryNote.is_return ? deliveryNote.source_document_id : null);
+  if (kaynakId) {
+    sourceDespatch = (await client.query(
+      `SELECT id, delivery_note_no, gib_number, uuid_ettn, delivery_date, created_at FROM delivery_notes WHERE id=$1`,
+      [kaynakId],
+    )).rows[0] || null;
+  }
   return {
     deliveryNote,
     lines: lines.rows,
@@ -597,6 +618,7 @@ async function loadDespatchSource(client, deliveryNoteId, { lock = false } = {})
     company,
     settings,
     salesOrder,
+    sourceDespatch,
     registeredAliases: await registeredAliases(client, deliveryNote.tax_id || p.tax_id, 'EIRSALIYE'),
   };
 }

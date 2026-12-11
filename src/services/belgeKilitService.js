@@ -636,6 +636,12 @@ const KURALLAR = {
             }
             const d = durumOf(row);
             if (['Onayli', 'FaturayaDonustu', 'Kapali'].includes(d) || row.item_movement_id) {
+                const iadeBelgesi = row.is_return === true
+                  || String(row.delivery_note_type || '').toUpperCase() === 'IADE'
+                  || String(row.source_document_type || '') === 'SATIS_IADE';
+                if (iadeBelgesi) {
+                  return { kod: 'BELGE_KILITLI', neden: 'iade stok girişi yapılmış onaylı belge değiştirilemez/silinemez' };
+                }
                 return { kod: 'BELGE_KILITLI', neden: d === 'FaturayaDonustu' ? 'faturalanmış' : 'onaylı (stok çıkışı yapılmış)' };
             }
             if (d === 'Iptal') return { kod: 'BELGE_KILITLI', neden: 'iptal edilmiş' };

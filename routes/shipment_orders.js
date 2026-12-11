@@ -125,9 +125,9 @@ router.post('/', async (req, res) => {
                 INSERT INTO shipment_orders
                     (shipment_no, sales_order_id, partner_id, warehouse_id, ship_date, ship_to_address,
                      ship_city, ship_district, ship_country, ship_postal_code, status, movement_code_id, description,
-                     company_id)
+                     company_id, plant_id, public_note, project_code, region)
                 VALUES ($1,$2,$3,$4,COALESCE($5::date,CURRENT_DATE),$6,$7,$8,$9,$10,
-                        COALESCE($11,'Taslak'),$12,$13,$14)
+                        COALESCE($11,'Taslak'),$12,$13,$14,$15,$16,$17,$18)
                 RETURNING id
                 `,
                 [
@@ -136,7 +136,9 @@ router.post('/', async (req, res) => {
                     ship_city || siparis.province, ship_district || siparis.district,
                     ship_country || siparis.country || 'TR', ship_postal_code || siparis.postal_code,
                     status || 'Taslak', hk, description || `Sipariş ${siparis.order_no}`,
-                    firmaId,
+                    firmaId, req.body.plant_id || siparis.plant_id || null,
+                    req.body.public_note || null, req.body.project_code || siparis.project_code || null,
+                    req.body.region || null,
                 ]
             );
             const sid = baslik.rows[0].id;
@@ -194,13 +196,19 @@ router.put('/:id', async (req, res) => {
                     ship_postal_code = COALESCE($8, ship_postal_code),
                     status = COALESCE($9, status),
                     movement_code_id = COALESCE($10, movement_code_id),
-                    description = COALESCE($11, description)
+                    description = COALESCE($11, description),
+                    plant_id = COALESCE($12, plant_id),
+                    public_note = COALESCE($13, public_note),
+                    project_code = COALESCE($14, project_code),
+                    region = COALESCE($15, region)
                 WHERE id=$1
                 `,
                 [
                     req.params.id, warehouse_id || null, ship_date || null, ship_to_address ?? null,
                     ship_city ?? null, ship_district ?? null, ship_country ?? null, ship_postal_code ?? null,
                     status || null, movement_code_id || null, description ?? null,
+                    req.body.plant_id || null, req.body.public_note ?? null,
+                    req.body.project_code ?? null, req.body.region ?? null,
                 ]
             );
             if (Array.isArray(raw) && await canRewriteLines(client, {

@@ -3,9 +3,8 @@ const router = express.Router();
 const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
-const { addPartnerLedgerEntry } = require('../src/services/cariHareketService');
 const { resolveDocumentRate } = require('../src/services/kurService');
-const { gerceklesenKurFarkiIsle } = require('../src/services/kurFarkiService');
+const { onaylaTahsilat, iptalTahsilat } = require('../src/services/tahsilatService');
 const { reqUserCode } = require('../src/utils/yetki');
 const { companyIdFromReq, andPartnerCompany } = require('../src/utils/firmaScope');
 
@@ -63,7 +62,8 @@ router.get('/:id', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   try {
-    const { type, partner_id, amount, currency_code, payment_method, invoice_id, description, document_date, status } = req.body || {};
+    const { type, partner_id, amount, currency_code, payment_method, invoice_id, description, document_date } = req.body || {};
+    const status = 'Taslak';
     const girilenKur = req.body?.exchange_rate;
     if (!type || !['Tahsilat', 'Odeme'].includes(type)) {
       return res.status(400).json({ hata: 'type Tahsilat veya Odeme olmalı.' });
@@ -81,36 +81,28 @@ router.post('/', async (req, res, next) => {
       const r = await client.query(
         `
         INSERT INTO receipts_payments
-          (document_no, type, partner_id, amount, currency_code, payment_method, invoice_id, status, description, document_date, exchange_rate)
-        VALUES ($1,$2,$3,$4,COALESCE($5,'TRY'),COALESCE($6,'Nakit'),$7,COALESCE($8,'Onayli'),$9,COALESCE($10,CURRENT_DATE),$11)
+          (document_no, type, partner_id, amount, currency_code, payment_method, invoice_id, status, description, document_date, exchange_rate,
+           cash_account_code, bank_account_code, company_id)
+        VALUES ($1,$2,$3,$4,COALESCE($5,'TRY'),COALESCE($6,'Nakit'),$7,$8,$9,COALESCE($10,CURRENT_DATE),$11,$12,$13,$14)
         RETURNING id
         `,
-        [no, type, partner_id, Number(amount), currency_code, payment_method, invoice_id || null, status, description || null, document_date || null, kur.rate]
+        [no, type, partner_id, Number(amount), currency_code, payment_method, invoice_id || null, status, description || null, document_date || null, kur.rate,
+          req.body.cash_account_code || null, req.body.bank_account_code || null, companyIdFromReq(req) || req.body.company_id || null]
       );
       const newId = r.rows[0].id;
-      const onayDurum = (status || 'Onayli') === 'Onayli';
-      if (onayDurum) {
-        await addPartnerLedgerEntry(client, {
-          cariId: partner_id,
-          direction: type === 'Tahsilat' ? 'Alacak' : 'Borc',
-          amount: Number(amount),
-          paraBirimi: currency_code || 'TRY',
-          exchange_rate: kur.rate,
-          belgeTipi: type === 'Tahsilat' ? 'TAHSILAT' : 'ODEME',
-          belgeId: newId,
-          description: description || `${type} ${no}`,
-          hareketTarihi: document_date || null,
-        });
-        await gerceklesenKurFarkiIsle(client, {
-          faturaId: invoice_id || null,
-          belgeTipi: type === 'Tahsilat' ? 'TAHSILAT' : 'ODEME',
-          belgeId: newId,
-          fcTutar: Number(amount),
-          odemeKuru: kur.rate,
-          tarih: document_date || new Date(),
-          paraBirimi: currency_code || 'TRY',
-          kullaniciKodu: reqUserCode(req),
-        });
+      const allocs = Array.isArray(req.body.allocations) ? req.body.allocations : [];
+      for (const a of allocs) {
+        if (!a.invoice_id || !(Number(a.allocated_amount) > 0)) continue;
+        await client.query(
+          `INSERT INTO payment_allocations (receipt_payment_id, invoice_id, allocated_amount) VALUES ($1,$2,$3)`,
+          [newId, a.invoice_id, Number(a.allocated_amount)],
+        );
+      }
+      if (!allocs.length && invoice_id) {
+        await client.query(
+          `INSERT INTO payment_allocations (receipt_payment_id, invoice_id, allocated_amount) VALUES ($1,$2,$3)`,
+          [newId, invoice_id, Number(amount)],
+        );
       }
       return newId;
     });
@@ -131,33 +123,33 @@ router.post('/:id/onayla', async (req, res, next) => {
         rateType: row.type === 'Tahsilat' ? 'TCMB-ALIS' : 'TCMB-SATIS',
       });
       await client.query(
-        `UPDATE receipts_payments SET status='Onayli', exchange_rate=$2 WHERE id=$1`,
-        [row.id, kur.rate]
+        `UPDATE receipts_payments SET exchange_rate=$2, company_id=COALESCE(company_id, $3) WHERE id=$1`,
+        [row.id, kur.rate, companyIdFromReq(req) || null]
       );
-      await addPartnerLedgerEntry(client, {
-        cariId: row.partner_id,
-        direction: row.type === 'Tahsilat' ? 'Alacak' : 'Borc',
-        amount: Number(row.amount),
-        paraBirimi: row.currency_code || 'TRY',
-        exchange_rate: kur.rate,
-        belgeTipi: row.type === 'Tahsilat' ? 'TAHSILAT' : 'ODEME',
-        belgeId: row.id,
-        description: row.description || `${row.type} ${row.document_no}`,
-        hareketTarihi: row.document_date,
-      });
-      await gerceklesenKurFarkiIsle(client, {
-        faturaId: row.invoice_id || null,
-        belgeTipi: row.type === 'Tahsilat' ? 'TAHSILAT' : 'ODEME',
-        belgeId: row.id,
-        fcTutar: Number(row.amount),
-        odemeKuru: kur.rate,
-        tarih: row.document_date || new Date(),
-        paraBirimi: row.currency_code || 'TRY',
+      const guncel = (await client.query(`SELECT * FROM receipts_payments WHERE id=$1 FOR UPDATE`, [row.id])).rows[0];
+      await onaylaTahsilat(client, guncel, {
+        allocations: Array.isArray(req.body?.allocations) ? req.body.allocations : [],
         kullaniciKodu: reqUserCode(req),
       });
     });
     res.json(await fetchById(row.id));
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.code, detay: err.detay });
+    next(err);
+  }
+});
+
+router.post('/:id/iptal', async (req, res, next) => {
+  try {
+    const row = await fetchById(req.params.id);
+    if (!row) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+    await withTransaction(pool, async (client) => {
+      const guncel = (await client.query(`SELECT * FROM receipts_payments WHERE id=$1 FOR UPDATE`, [row.id])).rows[0];
+      await iptalTahsilat(client, guncel, { kullaniciKodu: reqUserCode(req) });
+    });
+    res.json(await fetchById(row.id));
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.code, detay: err.detay });
     next(err);
   }
 });
@@ -166,7 +158,7 @@ router.put('/:id', async (req, res, next) => {
   try {
     const mevcut = await fetchById(req.params.id);
     if (!mevcut) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
-    if (mevcut.status === 'Onayli') {
+    if (mevcut.status === 'Onayli' || mevcut.status === 'Iptal') {
       return res.status(409).json({ hata: 'Onaylı tahsilat/ödeme düzeltilemez. İptal edip yeniden oluşturun.' });
     }
     const b = req.body || {};
@@ -211,6 +203,11 @@ router.put('/:id', async (req, res, next) => {
 
 router.delete('/:id', async (req, res, next) => {
   try {
+    const mevcut = await fetchById(req.params.id);
+    if (!mevcut) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+    if (mevcut.status === 'Onayli') {
+      return res.status(409).json({ hata: 'Onaylı tahsilat/ödeme silinemez. İptal aksiyonunu kullanın.' });
+    }
     const r = await pool.query(`DELETE FROM receipts_payments WHERE id=$1 RETURNING id`, [req.params.id]);
     if (!r.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
     res.json({ is_deleted: true, id: Number(req.params.id) });
