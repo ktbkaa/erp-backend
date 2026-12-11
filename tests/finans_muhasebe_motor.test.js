@@ -75,7 +75,7 @@ describe('finans muhasebe motor', () => {
   it('4) aynı kaynak belge ikinci kez mükerrer fiş üretmez', async () => {
     const h100 = await accountId('100.01.001');
     const h120 = await accountId('120.01.001');
-    const kaynakId = 900001 + Math.floor(Math.random() * 1000);
+    const kaynakId = 900000000 + Math.floor(Math.random() * 1000000) + (Date.now() % 100000);
     await withTransaction(pool, (c) => createJournalEntry(c, {
       lines: [
         { account_id: h100, debit: 25, credit: 0 },

@@ -170,6 +170,8 @@ app.use('/banka-mutabakat', require('./routes/banka_mutabakat'));
 app.use('/sabit-kiymetler', require('./routes/fixed_assets'));
 app.use('/gl-butceler', require('./routes/gl_budgets'));
 app.use('/bakim-emirleri', require('./routes/maintenance_orders'));
+app.post('/bakim/cihaz-verisi', (req, res) => require('./routes/bakim').ingestDevice(req, res));
+app.use('/bakim', require('./routes/bakim'));
 app.use('/finans-vergi-kodlari', require('./routes/fin_tax_codes'));
 app.use('/auth', require('./routes/auth'));
 app.use('/kk-uygunsuzluklar', require('./routes/qc_nonconformances'));
@@ -261,6 +263,11 @@ server.listen(listenOpts, () => {
       warnDbStoredSecrets(pool).catch(() => {});
     }
     if (process.env.NODE_ENV !== 'test') {
+      try {
+        require('./src/services/bakimService').startScheduler();
+      } catch (err) {
+        console.error('[bakim] zamanlayıcı başlatılamadı:', err.message);
+      }
       try {
         require('./src/services/licenseService').startLicenseReminderScheduler();
       } catch (err) {
