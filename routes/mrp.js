@@ -180,8 +180,20 @@ router.delete('/bagimsiz-ihtiyaclar/:id', async (req, res, next) => {
 /** Çalışma listesi */
 router.get('/calismalar', async (req, res, next) => {
     try {
+        const params = [];
+        const where = ['1=1'];
+        const firmaId = companyIdFromReq(req);
+        if (firmaId) {
+            params.push(firmaId);
+            where.push(`company_id = $${params.length}`);
+        }
+        if (req.query.run_no) {
+            params.push(`%${String(req.query.run_no).trim()}%`);
+            where.push(`run_no ILIKE $${params.length}`);
+        }
         const r = await pool.query(
-            `SELECT * FROM mrp_runs ORDER BY id DESC LIMIT 100`
+            `SELECT * FROM mrp_runs WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 100`,
+            params,
         );
         res.json(r.rows);
     } catch (err) {
@@ -383,7 +395,7 @@ router.get('/parametreler', async (req, res, next) => {
         if (req.query.is_active === 'false') where.push('is_active = FALSE');
         if (req.query.company_id) {
             params.push(Number(req.query.company_id));
-            where.push(`(company_id = $${params.length} OR company_id IS NULL)`);
+            where.push(`company_id = $${params.length}`);
         }
         const r = await pool.query(
             `SELECT * FROM mrp_parameter_sets

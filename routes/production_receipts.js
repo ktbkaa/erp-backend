@@ -226,7 +226,7 @@ router.get('/', async (req, res) => {
         const firmaId = companyIdFromReq(req);
         if (firmaId) {
             params.push(firmaId);
-            where.push(`(ug.company_id = $${params.length} OR ue.company_id = $${params.length})`);
+            where.push(`ug.company_id = $${params.length}`);
         }
         if (req.query.source_type) {
             params.push(String(req.query.source_type));
@@ -310,6 +310,8 @@ router.post('/', async (req, res) => {
             uom_code: body.uom_code,
             serial_no: body.serial_no,
             shift_code: body.shift_code,
+            shift_id: body.shift_id,
+            operator_id: body.operator_id,
             started_at: body.started_at,
             ended_at: body.ended_at,
             description: body.description,

@@ -99,7 +99,8 @@ describe('belge kilidi — API + DB', () => {
     );
     partnerId = p.rows[0].id;
     const i = await pool.query(
-      `INSERT INTO items (item_code, item_name, uom_code) VALUES ($1, $2, 'ADET') RETURNING id`,
+      `INSERT INTO items (item_code, item_name, uom_code, company_id)
+       VALUES ($1, $2, 'ADET', (SELECT id FROM companies ORDER BY id LIMIT 1)) RETURNING id`,
       [`${TAG}-S`, `${TAG} Test Stok`]
     );
     itemId = i.rows[0].id;
@@ -337,10 +338,23 @@ describe('belge kilidi — API + DB', () => {
   });
 
   it('üretim emri: başlamış emirde ürün/malzeme değişmez, plan alanı değişir; üretimi olan iptal edilemez', async () => {
+    const wh = await pool.query(`SELECT id, plant_id FROM warehouses ORDER BY id LIMIT 1`);
+    const bom = await pool.query(
+      `INSERT INTO boms (finished_good_item_id, bom_code, bom_name, quantity, company_id, fg_warehouse_id)
+       VALUES ($1, $2, $3, 1, (SELECT company_id FROM items WHERE id=$1), $4) RETURNING id`,
+      [itemId, `${TAG}-BOM`, `${TAG} BOM`, wh.rows[0].id]
+    );
+    const rota = await pool.query(
+      `INSERT INTO routings (item_id, route_code, route_name, company_id)
+       VALUES ($1, $2, $3, (SELECT company_id FROM items WHERE id=$1)) RETURNING id`,
+      [itemId, `${TAG}-RT`, `${TAG} rota`]
+    );
     const e = await pool.query(
-      `INSERT INTO production_orders (order_no, item_id, planned_quantity, status, is_started, is_approved, produced_quantity)
-       VALUES ($1,$2,10,'Uretimde',TRUE,TRUE,4) RETURNING id`,
-      [`${TAG}-UE`, itemId]
+      `INSERT INTO production_orders (order_no, item_id, planned_quantity, status, is_started, is_approved, produced_quantity,
+          company_id, product_bom_id, route_id, component_warehouse_id, fg_warehouse_id, plant_id)
+       VALUES ($1,$2,10,'Uretimde',TRUE,TRUE,4,
+          (SELECT company_id FROM items WHERE id=$2), $3, $4, $5, $5, $6) RETURNING id`,
+      [`${TAG}-UE`, itemId, bom.rows[0].id, rota.rows[0].id, wh.rows[0].id, wh.rows[0].plant_id]
     );
     const id = e.rows[0].id;
     const urun = await request(app, 'PUT', `/uretim-emirleri/${id}`, { body: { planned_quantity: 50 } });
@@ -360,8 +374,11 @@ describe('belge kilidi — API + DB', () => {
     assert.equal(sqlDel?.code, 'BK001');
 
     const yeni = await pool.query(
-      `INSERT INTO production_orders (order_no, item_id, planned_quantity, status) VALUES ($1,$2,5,'Acik') RETURNING id`,
-      [`${TAG}-UE2`, itemId]
+      `INSERT INTO production_orders (order_no, item_id, planned_quantity, status,
+          company_id, product_bom_id, route_id, component_warehouse_id, fg_warehouse_id, plant_id)
+       VALUES ($1,$2,5,'Taslak',
+          (SELECT company_id FROM items WHERE id=$2), $3, $4, $5, $5, $6) RETURNING id`,
+      [`${TAG}-UE2`, itemId, bom.rows[0].id, rota.rows[0].id, wh.rows[0].id, wh.rows[0].plant_id]
     );
     const sil = await request(app, 'DELETE', `/uretim-emirleri/${yeni.rows[0].id}`);
     assert.equal(sil.status, 200, sil.text);

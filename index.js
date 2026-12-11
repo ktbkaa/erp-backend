@@ -103,6 +103,8 @@ app.use('/bom', require('./routes/bom_araclari'));
 app.use('/stok-siniflari', require('./routes/item_classes'));
 app.use('/is-merkezleri', require('./routes/work_centers'));
 app.use('/is-merkezi-yuku', require('./routes/work_center_load'));
+app.use('/is-takvimleri', require('./routes/work_calendars'));
+app.use('/uretim-duruslari', require('./routes/production_downtimes'));
 app.use('/is-istasyonlari', require('./routes/work_stations'));
 app.use('/routings', require('./routes/routings'));
 app.use('/satin-alma-talepleri', require('./routes/purchase_requisitions'));

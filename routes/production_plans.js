@@ -74,7 +74,8 @@ router.get('/:id', async (req, res) => {
     try {
         const row = await getPlan(req.params.id);
         if (!row) return res.status(404).json({ hata: 'Üretim planı bulunamadı.' });
-        res.json(row);
+        const lines = await pool.query(`SELECT * FROM production_plan_lines WHERE plan_id=$1 ORDER BY id`, [req.params.id]);
+        res.json({ ...row, lines: lines.rows });
     } catch (err) {
         if (err.code === '23503') {
                     return res.status(409).json({
@@ -124,9 +125,24 @@ router.post('/', async (req, res) => {
                     description || null,
                 ]
             );
-            return r.rows[0].id;
+            const planId = r.rows[0].id;
+            const planCompany = company_id || companyIdFromReq(req);
+            const lines = Array.isArray(req.body.lines) && req.body.lines.length
+                ? req.body.lines
+                : [{ item_id, quantity, due_date: delivery_date || null, priority: 10 }];
+            for (const line of lines) {
+                if (!line.item_id || !(Number(line.quantity) > 0) || !planCompany) continue;
+                await client.query(
+                    `INSERT INTO production_plan_lines (plan_id, company_id, item_id, due_date, quantity, priority, line_status)
+                     VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,'Acik'))`,
+                    [planId, planCompany, line.item_id, line.due_date || delivery_date || null, line.quantity, line.priority || 10, line.line_status || null],
+                );
+            }
+            return planId;
         });
-        res.status(201).json(await getPlan(id));
+        const plan = await getPlan(id);
+        const lines = await pool.query(`SELECT * FROM production_plan_lines WHERE plan_id=$1 ORDER BY id`, [id]);
+        res.status(201).json({ ...plan, lines: lines.rows });
     } catch (err) {
         res.status(400).json({ hata: err.message });
     }

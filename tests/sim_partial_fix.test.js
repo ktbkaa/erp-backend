@@ -135,8 +135,9 @@ describe('sim partial fix (PR #129)', () => {
   it('assertItemWarehouseAllowed: Türkçe stok+depo mesajı, otomatik oluşturmaz', async () => {
     await withTransaction(pool, async (client) => {
       const item = await client.query(
-        `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active)
-         VALUES ('IW-MSG-' || floor(random()*1e6)::text, 'Depo mesaj test', 'Ticari', 'AD', TRUE)
+        `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active, company_id)
+         VALUES ('IW-MSG-' || floor(random()*1e6)::text, 'Depo mesaj test', 'Ticari', 'AD', TRUE,
+                 (SELECT id FROM companies ORDER BY id LIMIT 1))
          RETURNING id, item_code`
       );
       const wh = await client.query(`SELECT id, warehouse_code FROM warehouses ORDER BY id LIMIT 1`);
@@ -163,8 +164,9 @@ describe('sim partial fix (PR #129)', () => {
   it('createStockMovement depoZorunluAtla=true olsa bile bağ zorunlu', async () => {
     await withTransaction(pool, async (client) => {
       const item = await client.query(
-        `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active)
-         VALUES ('IW-MV-' || floor(random()*1e6)::text, 'Hareket engel test', 'Ticari', 'AD', TRUE)
+        `INSERT INTO items (item_code, item_name, item_type, uom_code, is_active, company_id)
+         VALUES ('IW-MV-' || floor(random()*1e6)::text, 'Hareket engel test', 'Ticari', 'AD', TRUE,
+                 (SELECT id FROM companies ORDER BY id LIMIT 1))
          RETURNING id`
       );
       const wh = await client.query(`SELECT id FROM warehouses ORDER BY id LIMIT 1`);

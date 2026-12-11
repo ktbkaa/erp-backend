@@ -122,11 +122,26 @@ router.get('/', async (req, res) => {
     `;
 
     const rows = await pool.query(sql, params);
+    const shiftNext = String(req.query.shift_to_next || '') === '1' || String(req.query.shift_to_next || '').toLowerCase() === 'evet';
+    const calRows = await pool.query(
+      `SELECT m.id AS work_center_id,
+              COALESCE(SUM(ws.capacity_minutes), 0)::numeric AS week_minutes,
+              COALESCE(MAX(m.parallel_machine_count), 1)::int AS parallel_machine_count
+       FROM work_centers m
+       LEFT JOIN work_shifts ws ON ws.calendar_id = m.calendar_id
+       GROUP BY m.id`,
+    ).catch(() => ({ rows: [] }));
+    const calMap = new Map(calRows.rows.map((c) => [String(c.work_center_id), c]));
 
     const result = rows.rows.map((r) => {
       const daily = Number(r.daily_capacity_hours) || 8;
       const eff = Math.max(1, Number(r.efficiency_pct) || 100) / 100;
-      const availableHours = daily * horizonDays * eff;
+      const cal = calMap.get(String(r.work_center_id));
+      const weekMinutes = Number(cal?.week_minutes) || 0;
+      const parallel = Math.max(1, Number(cal?.parallel_machine_count) || 1);
+      let availableHours = weekMinutes > 0
+        ? (weekMinutes / 60) * (horizonDays / 7) * parallel * eff
+        : daily * horizonDays * eff * parallel;
       const rem = Number(r.remaining_qty) || 0;
       const avgH = Number(r.avg_op_hours_per_unit) || 0;
       let roughLoadHours;
@@ -138,7 +153,9 @@ router.get('/', async (req, res) => {
         roughLoadHours = rem * 0.1;
         capacity_note = 'Kaba yük: rota süresi yok — 1 birim ≈ 0.1 saat varsayımı.';
       }
+      if (shiftNext && availableHours > 0) availableHours += (weekMinutes > 0 ? weekMinutes / 60 / 7 : daily) * parallel * eff;
       const loadPct = availableHours > 0 ? (roughLoadHours / availableHours) * 100 : 0;
+      const bottleneck = loadPct >= 100;
       let load_band = 'Bos';
       if (loadPct >= 100) load_band = 'Asiri';
       else if (loadPct >= 80) load_band = 'Yuksek';
@@ -152,6 +169,10 @@ router.get('/', async (req, res) => {
         rough_load_hours: Number(roughLoadHours.toFixed(2)),
         load_pct: Number(loadPct.toFixed(1)),
         load_band,
+        bottleneck,
+        bottleneck_warning: bottleneck ? 'İş merkezi kapasitesi aşıldı. Sonraki vardiyaya kaydırılabilir.' : null,
+        next_shift_option: bottleneck,
+        shifted_to_next_shift: shiftNext && bottleneck,
         capacity_note,
         uses_route_time: Boolean(useOpTime && avgH > 0),
         horizon_hours_nominal: horizonHours,
