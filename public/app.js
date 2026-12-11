@@ -9703,7 +9703,7 @@ const MODULES = [
       {
         id: 'kullanicilar',
         title: 'Kullanıcılar ve Yetkiler',
-        screenIds: ['kullanicilar', 'kullanici-gruplari', 'kullanici-takip'],
+        screenIds: ['kullanicilar', 'kullanici-gruplari', 'kullanici-takip', 'trace-izleme'],
       },
       {
         id: 'parametreler',
@@ -9790,6 +9790,48 @@ const MODULES = [
           { key: 'seat_named', label: 'Adlı koltuk', type: 'number', required: true },
           { key: 'is_active', label: 'Aktif', type: 'checkbox' },
           { key: 'notes', label: 'Not' },
+        ],
+      },
+      {
+        id: 'trace-izleme',
+        techId: 'SYS-TRC-SCR-001',
+        businessNameEn: 'TraceMonitorScreen',
+        title: 'Trace İzleme',
+        endpoint: '/trace',
+        crud: false,
+        readOnly: true,
+        listActions: ['incele'],
+        codeField: 'trace_no',
+        nameField: 'username',
+        filters: [
+          { key: 'trace_no', label: 'Trace numarası', queryParam: true },
+          { key: 'kullanici', label: 'Kullanıcı', queryParam: true },
+          { key: 'firma', label: 'Firma', queryParam: true },
+          { key: 'is_yeri', label: 'İş yeri', queryParam: true },
+          { key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true },
+          { key: 'status', label: 'Durum', queryParam: true },
+          { key: 'hatali', label: 'Hata içeren', queryParam: true },
+          { key: 'kritik', label: 'Kritik hata içeren', queryParam: true },
+        ],
+        columns: [
+          { key: 'trace_no', label: 'Trace no', mono: true },
+          { key: 'username', label: 'Kullanıcı adı' },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'last_name', label: 'Soyad' },
+          { key: 'firma', label: 'Firma' },
+          { key: 'is_yeri', label: 'İş yeri' },
+          { key: 'started_at', label: 'Başlangıç' },
+          { key: 'ended_at', label: 'Bitiş' },
+          { key: 'sure', label: 'Süre' },
+          { key: 'status', label: 'Durum' },
+          { key: 'event_count', label: 'Olay' },
+          { key: 'error_count', label: 'Hata' },
+          { key: 'critical_count', label: 'Kritik' },
+          { key: 'sonuc', label: 'Sonuç' },
+        ],
+        masterFields: [
+          { key: 'trace_no', label: 'Trace no' },
+          { key: 'status', label: 'Durum' },
         ],
       },
       {
@@ -12301,6 +12343,7 @@ function toastError(msg, code) {
 }
 
 function toastWarn(msg, code) {
+  if (typeof sendTraceUi === 'function') sendTraceUi(`Uyarı: ${msg}`, { severity: 'uyari', event_type: 'UI' });
   showAppMessage({ type: 'Uyari', message: msg, code: code || null });
 }
 
@@ -12400,6 +12443,189 @@ async function refreshOpenListSilently(msg = {}) {
   } catch (_) {
     return false;
   }
+}
+
+function setTraceStopVisible(on) {
+  const btn = document.getElementById('btnTraceStop');
+  if (btn) btn.hidden = !on;
+}
+
+async function refreshTraceState() {
+  try {
+    const aktif = await api('/trace/aktif');
+    if (aktif?.trace_no) {
+      localStorage.setItem('ktb_trace_no', aktif.trace_no);
+      localStorage.setItem('ktb_trace_id', String(aktif.id));
+      setTraceStopVisible(true);
+    } else {
+      localStorage.removeItem('ktb_trace_no');
+      localStorage.removeItem('ktb_trace_id');
+      setTraceStopVisible(false);
+    }
+  } catch (_) {
+    setTraceStopVisible(Boolean(localStorage.getItem('ktb_trace_no')));
+  }
+}
+
+async function sendTraceUi(action, extra = {}) {
+  if (!localStorage.getItem('ktb_trace_no')) return;
+  try {
+    await api('/trace/olay', {
+      method: 'POST',
+      body: JSON.stringify({
+        user_action: action,
+        screen_id: state.screenId,
+        module_name: extra.module_name || null,
+        severity: extra.severity || 'bilgi',
+        event_type: extra.event_type || 'UI',
+        error_message: extra.error_message || null,
+        detail: extra.detail || {},
+      }),
+    });
+  } catch (_) { /* trace olayı ana işlemi durdurmasın */ }
+}
+
+async function startUserTrace() {
+  try {
+    const row = await api('/trace/baslat', { method: 'POST', body: JSON.stringify({}) });
+    localStorage.setItem('ktb_trace_no', row.trace_no);
+    localStorage.setItem('ktb_trace_id', String(row.id));
+    setTraceStopVisible(true);
+    toast(`Trace başladı: ${row.trace_no}`);
+  } catch (err) {
+    toast(err.message || 'Trace başlatılamadı');
+  }
+}
+
+async function stopUserTrace() {
+  try {
+    const row = await api('/trace/durdur', { method: 'POST', body: JSON.stringify({}) });
+    localStorage.removeItem('ktb_trace_no');
+    localStorage.removeItem('ktb_trace_id');
+    setTraceStopVisible(false);
+    toast(`Trace tamamlandı: ${row.trace_no}`);
+  } catch (err) {
+    toast(err.message || 'Trace durdurulamadı');
+  }
+}
+
+async function showTraceDetail(id) {
+  const detail = await api(`/trace/${id}`);
+  const events = await api(`/trace/${id}/olaylar?limit=100&page=1`);
+  document.getElementById('traceDetailDlg')?.remove();
+  const rows = (events.kayitlar || []).map((ev) => `
+    <tr data-trace-event="${ev.id}" data-severity="${escapeAttr(ev.severity || '')}">
+      <td>${escapeHtml(String(ev.seq_no))}</td>
+      <td>${escapeHtml(String(ev.event_at || ''))}</td>
+      <td>${escapeHtml(ev.event_type || '')}</td>
+      <td>${escapeHtml(ev.user_action || '')}</td>
+      <td>${escapeHtml(ev.screen_id || '')}</td>
+      <td>${escapeHtml(ev.endpoint || '')}</td>
+      <td>${escapeHtml(ev.service_name || ev.controller_name || '')}</td>
+      <td><pre>${escapeHtml(ev.sql_text || '')}</pre></td>
+      <td>${escapeHtml(ev.sql_params || '')}</td>
+      <td>${escapeHtml(ev.sql_duration_ms == null ? '' : String(ev.sql_duration_ms))}</td>
+      <td>${escapeHtml(ev.duration_ms == null ? '' : String(ev.duration_ms))}</td>
+      <td>${escapeHtml(ev.http_status == null ? '' : String(ev.http_status))}</td>
+      <td>${escapeHtml(ev.error_code || '')}</td>
+      <td>${escapeHtml(ev.error_message || '')}</td>
+      <td><pre>${escapeHtml(ev.stack_trace || '')}</pre></td>
+      <td>${escapeHtml(ev.tx_state || '')}</td>
+      <td>${escapeHtml(ev.correlation_id || '')}</td>
+      <td>${escapeHtml(ev.request_id || '')}</td>
+    </tr>`).join('');
+  const analiz = detail.analiz || {};
+  const html = `<div id="traceDetailDlg" class="theme-modal">
+    <div class="theme-modal-backdrop" data-trace-close="1"></div>
+    <div class="theme-modal-card theme-modal-card--wide" role="dialog" aria-label="Trace inceleme">
+      <h2>${escapeHtml(detail.trace_no || 'Trace')} · ${escapeHtml(detail.status || '')}</h2>
+      <div class="trace-filter">
+        <label>Olay türü
+          <select id="traceEventFilter">
+            <option value="">Tümü</option>
+            <option value="kullanici">Kullanıcı işlemleri</option>
+            <option value="api">API istekleri</option>
+            <option value="backend">Backend işlemleri</option>
+            <option value="sql">SQL sorguları</option>
+            <option value="uyari">Uyarılar</option>
+            <option value="hata">Hatalar</option>
+            <option value="kritik">Kritik hatalar</option>
+            <option value="yavas">Yavaş işlemler</option>
+          </select>
+        </label>
+        <button type="button" class="btn" data-trace-close="1">Kapat</button>
+        <button type="button" class="btn" id="traceExportBtn">Dışa aktar</button>
+      </div>
+      <h3>Ham teknik kayıtlar</h3>
+      <div style="max-height:280px;overflow:auto">
+        <table>
+          <thead><tr>
+            <th>Sıra</th><th>Zaman</th><th>Tür</th><th>İşlem</th><th>Ekran</th><th>Endpoint</th><th>Servis</th>
+            <th>SQL</th><th>Parametre</th><th>Sorgu süresi</th><th>Süre</th><th>HTTP</th><th>Hata kodu</th>
+            <th>Hata</th><th>Stack</th><th>Transaction</th><th>Correlation</th><th>Request</th>
+          </tr></thead>
+          <tbody id="traceEventBody">${rows}</tbody>
+        </table>
+      </div>
+      <div id="traceAround"></div>
+      <h3>Trace özeti ve hata analizi</h3>
+      <p>${escapeHtml(analiz.summary_text || 'Özet henüz oluşmadı. Trace durdurulunca analiz üretilir.')}</p>
+      <p><strong>Modül / ekran:</strong> ${escapeHtml(analiz.module_name || '—')} / ${escapeHtml(analiz.screen_id || '—')}</p>
+      <p><strong>Hata zamanı:</strong> ${escapeHtml(String(analiz.error_at || '—'))}</p>
+      <p><strong>Teknik açıklama:</strong> ${escapeHtml(analiz.technical_text || '—')}</p>
+      <p><strong>Muhtemel neden:</strong> ${escapeHtml(analiz.probable_cause || '—')}</p>
+      <p><strong>Kullanıcıya etkisi:</strong> ${escapeHtml(analiz.user_impact || '—')}</p>
+      <p><strong>Tamamlandı:</strong> ${analiz.completed ? 'Evet' : 'Hayır'}</p>
+      <p><strong>Transaction:</strong> ${escapeHtml(analiz.tx_outcome || '—')}</p>
+      <p><strong>Çözüm önerisi:</strong> ${escapeHtml(analiz.suggestion || '—')}</p>
+      <p><strong>İlgili hatalar:</strong> ${escapeHtml((detail.hatalar || []).map((h) => `${h.error_code || ''} ${h.message || ''}`).join(' · ') || 'Yok')}</p>
+    </div>
+  </div>`;
+  document.body.insertAdjacentHTML('beforeend', html);
+  const dlg = document.getElementById('traceDetailDlg');
+  dlg.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-trace-close]')) dlg.remove();
+    const row = e.target.closest('[data-trace-event]');
+    if (row && (row.getAttribute('data-severity') === 'hata' || row.getAttribute('data-severity') === 'kritik')) {
+      const around = await api(`/trace/${id}/olaylar/${row.getAttribute('data-trace-event')}/cevre`);
+      const box = document.getElementById('traceAround');
+      if (box) box.innerHTML = `<h4>Hata çevresi</h4><pre>${escapeHtml((around || []).map((ev) => `${ev.seq_no} ${ev.event_type} ${ev.user_action || ''} ${ev.error_message || ''}`).join('\n'))}</pre>`;
+    }
+  });
+  document.getElementById('traceEventFilter')?.addEventListener('change', async (e) => {
+    const grup = e.target.value;
+    const next = await api(`/trace/${id}/olaylar?limit=100&page=1${grup ? `&grup=${encodeURIComponent(grup)}` : ''}`);
+    const body = document.getElementById('traceEventBody');
+    if (!body) return;
+    body.innerHTML = (next.kayitlar || []).map((ev) => `<tr data-trace-event="${ev.id}" data-severity="${escapeAttr(ev.severity || '')}"><td>${escapeHtml(String(ev.seq_no))}</td><td>${escapeHtml(String(ev.event_at || ''))}</td><td>${escapeHtml(ev.event_type || '')}</td><td>${escapeHtml(ev.user_action || '')}</td><td colspan="14">${escapeHtml(ev.endpoint || ev.sql_command || '')}</td></tr>`).join('');
+  });
+  document.getElementById('traceExportBtn')?.addEventListener('click', async () => {
+    const out = await api(`/trace/${id}/disa-aktar`);
+    toast(`Dışa aktarıldı: ${(out.olaylar || []).length} olay`);
+  });
+}
+
+function bindTraceUi() {
+  if (window.__traceUiBound) return;
+  window.__traceUiBound = true;
+  document.getElementById('btnTraceStart')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    toggleSettingsMenu(false);
+    startUserTrace();
+  });
+  document.getElementById('btnTraceStop')?.addEventListener('click', () => stopUserTrace());
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('button, [data-list-ctx], .menu-item');
+    if (!btn || btn.id === 'btnTraceStart' || btn.id === 'btnTraceStop') return;
+    sendTraceUi(`Buton: ${(btn.textContent || '').trim().slice(0, 80)}`);
+  });
+  document.addEventListener('dblclick', (e) => {
+    if (state.screenId !== 'trace-izleme') return;
+    const tr = e.target.closest('#dataBody tr[data-id]');
+    if (!tr) return;
+    showTraceDetail(tr.getAttribute('data-id')).catch((err) => toast(err.message));
+  });
+  refreshTraceState();
 }
 
 function startSessionMonitor() {
@@ -12502,6 +12728,7 @@ async function api(path, options = {}) {
         ...(kullaniciKodu ? { 'X-Kullanici-Kodu': kullaniciKodu } : {}),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
         ...(localStorage.getItem('ktb_session_id') ? { 'X-Session-Id': localStorage.getItem('ktb_session_id') } : {}),
+        ...(state.screenId ? { 'X-Screen-Id': state.screenId } : {}),
         ...(headerFirma ? { 'X-Firma-Id': String(headerFirma) } : {}),
         ...(optHeaders || {}),
       },
@@ -12604,6 +12831,10 @@ function resolveDefaultFirsatStageId() {
 
 /** Oluşturulan kaydı hedef ekranda düzelt/incele modunda aç */
 async function openRecordById(screenId, id, mode = 'duzelt') {
+  if (screenId === 'trace-izleme') {
+    await showTraceDetail(id);
+    return;
+  }
   const target = findScreen(screenId);
   if (!target || id == null) {
     toast('Hedef kayıt açılamadı.');
@@ -17260,6 +17491,8 @@ function approvalResultMessage(result, fallback) {
 }
 
 async function openScreen(id, opts = {}) {
+  if (state.screenId && state.screenId !== id) sendTraceUi(`Ekran kapatma: ${state.screenId}`);
+  sendTraceUi(`Ekran açma: ${id}`);
   try {
     const screen = findScreen(id);
     if (!screen) {
@@ -30898,6 +31131,7 @@ function bootFromHash() {
   initUiPrefs();
   initErpSync();
   startSessionMonitor();
+  bindTraceUi();
   initDmyInputs();
   initBannerInfo();
   bindEvents();
