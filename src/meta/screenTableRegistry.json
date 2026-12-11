@@ -331,14 +331,14 @@
     "techId": "INV-BAL-SCR-001",
     "endpoint": "/stok-bakiyeleri",
     "auditTablo": "stok-bakiyeleri",
-    "primaryTable": "stock_movements",
+    "primaryTable": "stock_balances",
     "tables": [
       {
-        "name": "stock_movements",
+        "name": "stock_balances",
         "role": "master"
       },
       {
-        "name": "stock_movement_lines",
+        "name": "warehouse_bins",
         "role": "related"
       },
       {

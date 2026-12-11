@@ -276,7 +276,8 @@ async function runWeek1(ctx) {
   }
   docs.poAlloy = poAlloy;
 
-  const mkWh = wh.giris || wh.hmd;
+  // Mal kabul hammadde deposuna Kalitede girer; GKK onayı Kullanilabilir yapar.
+  const mkWh = wh.hmd || wh.giris;
   const mk = await apiAsUser(userSa, 'POST', '/mal-kabuller', {
     purchase_order_id: poAlloy.id,
     warehouse_id: mkWh.id,
@@ -315,9 +316,9 @@ async function runWeek2(ctx) {
   log(`\n=== ${tag} — Üretim Döküm/CNC + Proje + Onay ===`);
   const docs = {};
 
-  // Mamul + CKK depo bağlarını garanti et
+  // Mamul bağları yalnız mamul ve sevk depolarında kalır
   for (const it of [master.fgCast, master.fgCnc]) {
-    for (const w of [wh.mam, wh.ckk, wh.svk].filter(Boolean)) {
+    for (const w of [wh.mam, wh.svk].filter(Boolean)) {
       await pool.query(
         `INSERT INTO item_warehouses (item_id, warehouse_id, plant_id, is_active)
          SELECT $1,$2,$3,TRUE WHERE NOT EXISTS (

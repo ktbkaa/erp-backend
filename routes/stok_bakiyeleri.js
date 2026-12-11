@@ -8,6 +8,67 @@ const { sendRouteError } = require('../src/middleware/errorHandler');
 router.get('/', async (req, res) => {
     try {
         const yalnizca = req.query.yalnizca_stokta;
+        const firmaId = companyIdFromReq(req);
+        const params = [];
+        const where = ['1=1'];
+        if (firmaId) {
+            params.push(firmaId);
+            where.push(`b.company_id = $${params.length}`);
+        }
+        if (req.query.warehouse_id) {
+            params.push(Number(req.query.warehouse_id));
+            where.push(`b.warehouse_id = $${params.length}`);
+        }
+        if (req.query.item_id) {
+            params.push(Number(req.query.item_id));
+            where.push(`b.item_id = $${params.length}`);
+        }
+        if (req.query.stock_status) {
+            params.push(req.query.stock_status);
+            where.push(`b.stock_status = $${params.length}`);
+        }
+        if (req.query.warehouse_code) {
+            params.push(`%${req.query.warehouse_code}%`);
+            where.push(`d.warehouse_code ILIKE $${params.length}`);
+        }
+        if (req.query.item_code) {
+            params.push(`%${req.query.item_code}%`);
+            where.push(`st.item_code ILIKE $${params.length}`);
+        }
+        if (req.query.item_name) {
+            params.push(`%${req.query.item_name}%`);
+            where.push(`st.item_name ILIKE $${params.length}`);
+        }
+        if (req.query.item_type) {
+            params.push(req.query.item_type);
+            where.push(`st.item_type = $${params.length}`);
+        }
+        if (req.query.lot_no) {
+            params.push(`%${req.query.lot_no}%`);
+            where.push(`p.lot_no ILIKE $${params.length}`);
+        }
+        const onlyStock = yalnizca == null || yalnizca === '1' || yalnizca === 'true' || yalnizca === 'Evet';
+        if (onlyStock) where.push('b.quantity <> 0');
+        const listed = await pool.query(
+            `SELECT b.id, b.company_id, c.company_code, b.warehouse_id, d.warehouse_code, d.warehouse_name,
+                    b.bin_id, wb.bin_code, b.item_id, st.item_code, st.item_name, st.item_type,
+                    b.lot_id, p.lot_no, b.stock_status,
+                    b.quantity AS bakiye, b.quantity AS fiziksel_miktar,
+                    b.reserved_quantity AS rezerve,
+                    (b.quantity - b.reserved_quantity) AS kullanilabilir,
+                    st.safety_stock
+             FROM stock_balances b
+             JOIN items st ON st.id = b.item_id
+             JOIN warehouses d ON d.id = b.warehouse_id
+             LEFT JOIN companies c ON c.id = b.company_id
+             LEFT JOIN warehouse_bins wb ON wb.id = b.bin_id
+             LEFT JOIN item_lots p ON p.id = b.lot_id
+             WHERE ${where.join(' AND ')}
+             ORDER BY d.warehouse_code, st.item_code, b.stock_status, p.lot_no NULLS FIRST`,
+            params,
+        );
+        res.json(listed.rows);
+        return;
         const liste = await listWarehouseBalances(pool, {
             depoId: req.query.warehouse_id ? Number(req.query.warehouse_id) : null,
             stokId: req.query.item_id ? Number(req.query.item_id) : null,

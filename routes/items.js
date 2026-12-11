@@ -177,7 +177,7 @@ async function saveChildren(client, stokId, body) {
     }
 
     if (Array.isArray(body.birim_tanimlari)) {
-        await client.query('DELETE FROM item_uom_conversions WHERE item_id = $1', [stokId]);
+        const keptUom = [];
         let sira = 0;
         for (const d of body.birim_tanimlari) {
             if (!nonempty(d.uom_code)) continue;
@@ -202,12 +202,25 @@ async function saveChildren(client, stokId, body) {
                 err.alan = 'conversion_factor';
                 throw err;
             }
-            await client.query(
+            const saved = await client.query(
                 `
                 INSERT INTO item_uom_conversions (
                     item_id, line_no, uom_code, source_factor, conversion_factor, target_uom, barcode,
                     box_width_mm, box_length_mm, box_height_mm, volume, weight, is_tracking_uom
                 ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,COALESCE($13,FALSE))
+                ON CONFLICT (item_id, uom_code) DO UPDATE SET
+                    line_no = EXCLUDED.line_no,
+                    source_factor = EXCLUDED.source_factor,
+                    conversion_factor = EXCLUDED.conversion_factor,
+                    target_uom = EXCLUDED.target_uom,
+                    barcode = EXCLUDED.barcode,
+                    box_width_mm = EXCLUDED.box_width_mm,
+                    box_length_mm = EXCLUDED.box_length_mm,
+                    box_height_mm = EXCLUDED.box_height_mm,
+                    volume = EXCLUDED.volume,
+                    weight = EXCLUDED.weight,
+                    is_tracking_uom = EXCLUDED.is_tracking_uom
+                RETURNING id
                 `,
                 [
                     stokId, sira, uom_code, kaynakKatsayi, katsayi, cevr, trimOrNull(d.barcode),
@@ -215,11 +228,20 @@ async function saveChildren(client, stokId, body) {
                     d.volume ?? null, d.weight ?? null, Boolean(d.is_tracking_uom),
                 ]
             );
+            if (saved.rows[0]) keptUom.push(saved.rows[0].id);
+        }
+        if (keptUom.length) {
+            await client.query(
+                'DELETE FROM item_uom_conversions WHERE item_id = $1 AND NOT (id = ANY($2::int[]))',
+                [stokId, keptUom],
+            );
+        } else {
+            await client.query('DELETE FROM item_uom_conversions WHERE item_id = $1', [stokId]);
         }
     }
 
     if (Array.isArray(body.is_yeri_baglari)) {
-        await client.query('DELETE FROM item_plants WHERE item_id = $1', [stokId]);
+        const keptPlants = [];
         for (const d of body.is_yeri_baglari) {
             const iy = Number(d.plant_id);
             if (!Number.isFinite(iy)) continue;
@@ -240,35 +262,72 @@ async function saveChildren(client, stokId, body) {
                 err.alan = 'plant_id';
                 throw err;
             }
-            await client.query(
+            const savedPlant = await client.query(
                 `INSERT INTO item_plants (item_id, plant_id, is_active)
                  VALUES ($1,$2,COALESCE($3,TRUE))
-                 ON CONFLICT (item_id, plant_id) DO UPDATE SET is_active = EXCLUDED.is_active`,
+                 ON CONFLICT (item_id, plant_id) DO UPDATE SET is_active = EXCLUDED.is_active
+                 RETURNING id`,
                 [stokId, iy, typeof d.is_active === 'boolean' ? d.is_active : true]
             );
+            if (savedPlant.rows[0]) keptPlants.push(savedPlant.rows[0].id);
+        }
+        if (keptPlants.length) {
+            await client.query(
+                'DELETE FROM item_plants WHERE item_id = $1 AND NOT (id = ANY($2::int[]))',
+                [stokId, keptPlants],
+            );
+        } else {
+            await client.query('DELETE FROM item_plants WHERE item_id = $1', [stokId]);
         }
     }
 
     if (Array.isArray(body.barkodlar)) {
-        await client.query('DELETE FROM item_barcodes WHERE item_id = $1', [stokId]);
+        const keptBarcodes = [];
         for (const d of body.barkodlar) {
             if (!nonempty(d.barcode)) continue;
-            await client.query(
+            const savedBc = await client.query(
                 `INSERT INTO item_barcodes (item_id, barcode, uom_code, is_default)
-                 VALUES ($1,$2,$3,COALESCE($4,FALSE))`,
+                 VALUES ($1,$2,$3,COALESCE($4,FALSE))
+                 ON CONFLICT (barcode) DO UPDATE SET
+                    uom_code = EXCLUDED.uom_code,
+                    is_default = EXCLUDED.is_default
+                 WHERE item_barcodes.item_id = EXCLUDED.item_id
+                 RETURNING id`,
                 [stokId, trimOrNull(d.barcode), trimOrNull(d.uom_code), Boolean(d.is_default)]
             );
+            if (savedBc.rows[0]) keptBarcodes.push(savedBc.rows[0].id);
+        }
+        if (keptBarcodes.length) {
+            await client.query(
+                'DELETE FROM item_barcodes WHERE item_id = $1 AND NOT (id = ANY($2::int[]))',
+                [stokId, keptBarcodes],
+            );
+        } else {
+            await client.query('DELETE FROM item_barcodes WHERE item_id = $1', [stokId]);
+        }
+        const defBc = await client.query(
+            `SELECT barcode FROM item_barcodes WHERE item_id=$1 AND is_default = TRUE ORDER BY id LIMIT 1`,
+            [stokId],
+        );
+        if (defBc.rows[0]) {
+            await client.query('UPDATE items SET barcode=$2 WHERE id=$1', [stokId, defBc.rows[0].barcode]);
         }
     }
 
     if (Array.isArray(body.dil_tanimlari)) {
-        await client.query('DELETE FROM item_languages WHERE item_id = $1', [stokId]);
+        const keptLang = [];
         for (const d of body.dil_tanimlari) {
             if (!nonempty(d.language_code)) continue;
-            await client.query(
+            const savedLang = await client.query(
                 `INSERT INTO item_languages
                     (item_id, language_code, language_name, item_name, description, is_default)
-                 VALUES ($1,$2,$3,$4,$5,COALESCE($6,FALSE))`,
+                 VALUES ($1,$2,$3,$4,$5,COALESCE($6,FALSE))
+                 ON CONFLICT (item_id, language_code) DO UPDATE SET
+                    language_name = EXCLUDED.language_name,
+                    item_name = EXCLUDED.item_name,
+                    description = EXCLUDED.description,
+                    is_default = EXCLUDED.is_default
+                 RETURNING id`,
                 [
                     stokId,
                     trimOrNull(d.language_code),
@@ -278,11 +337,20 @@ async function saveChildren(client, stokId, body) {
                     Boolean(d.is_default),
                 ]
             );
+            if (savedLang.rows[0]) keptLang.push(savedLang.rows[0].id);
+        }
+        if (keptLang.length) {
+            await client.query(
+                'DELETE FROM item_languages WHERE item_id = $1 AND NOT (id = ANY($2::int[]))',
+                [stokId, keptLang],
+            );
+        } else {
+            await client.query('DELETE FROM item_languages WHERE item_id = $1', [stokId]);
         }
     }
 
     if (Array.isArray(body.depo_baglari)) {
-        await client.query('DELETE FROM item_warehouses WHERE item_id = $1', [stokId]);
+        const keptWh = [];
         const seen = new Set();
         for (const d of body.depo_baglari) {
             const wid = Number(d.warehouse_id);
@@ -296,7 +364,7 @@ async function saveChildren(client, stokId, body) {
             }
             const plantId = Number(d.plant_id) || Number(chk.rows[0].plant_id) || null;
             const isActive = d.is_active === false ? false : true;
-            await client.query(
+            const savedWh = await client.query(
                 `INSERT INTO item_warehouses (
                     item_id, warehouse_id, plant_id, is_active, is_default_receipt, is_default_issue
                  ) VALUES ($1,$2,$3,$4,COALESCE($5,FALSE),COALESCE($6,FALSE))
@@ -304,7 +372,8 @@ async function saveChildren(client, stokId, body) {
                     plant_id = EXCLUDED.plant_id,
                     is_active = EXCLUDED.is_active,
                     is_default_receipt = EXCLUDED.is_default_receipt,
-                    is_default_issue = EXCLUDED.is_default_issue`,
+                    is_default_issue = EXCLUDED.is_default_issue
+                 RETURNING id`,
                 [
                     stokId,
                     wid,
@@ -314,11 +383,20 @@ async function saveChildren(client, stokId, body) {
                     Boolean(d.is_default_issue),
                 ]
             );
+            if (savedWh.rows[0]) keptWh.push(savedWh.rows[0].id);
+        }
+        if (keptWh.length) {
+            await client.query(
+                'DELETE FROM item_warehouses WHERE item_id = $1 AND NOT (id = ANY($2::int[]))',
+                [stokId, keptWh],
+            );
+        } else {
+            await client.query('DELETE FROM item_warehouses WHERE item_id = $1', [stokId]);
         }
     }
 
     if (Array.isArray(body.firma_parametreleri)) {
-        await client.query('DELETE FROM item_company_params WHERE item_id = $1', [stokId]);
+        const keptParams = [];
         // Aynı firma altında birden fazla iş yeri; anahtar = firma:işyeri (veya taslak)
         const seen = new Set();
         for (const d of body.firma_parametreleri) {
@@ -347,29 +425,13 @@ async function saveChildren(client, stokId, body) {
                     throw err;
                 }
             }
-            await client.query(
-                `INSERT INTO item_company_params (
-                    item_id, company_id, plant_id, is_active,
-                    sales_price, purchase_uom, sales_uom,
-                    currency_code, purchase_currency_code,
-                    po_tolerance_min_pct, po_tolerance_max_pct, lead_time_days, issue_type,
-                    default_tax_code_id, default_vat_rate,
-                    safety_stock, min_stock, max_stock, reorder_level,
-                    fixed_order_quantity, optimum_order_quantity,
-                    default_receipt_warehouse_id, default_issue_warehouse_id,
-                    lot_policy, serial_policy, updated_at
-                 ) VALUES (
-                    $1,$2,$3,COALESCE($4,TRUE),
-                    $5,$6,$7,
-                    $8,$9,
-                    $10,$11,$12,$13,
-                    $14,$15,
-                    $16,$17,$18,$19,
-                    $20,$21,
-                    $22,$23,
-                    COALESCE($24,'Takipsiz'),COALESCE($25,'Takipsiz'),NOW()
-                 )`,
-                [
+            const existingParam = await client.query(
+                `SELECT id FROM item_company_params
+                 WHERE item_id=$1 AND company_id=$2 AND plant_id IS NOT DISTINCT FROM $3
+                 ORDER BY id LIMIT 1`,
+                [stokId, firmaId, plantId],
+            );
+            const paramVals = [
                     stokId, firmaId, plantId,
                     d.is_active === false ? false : true,
                     d.sales_price ?? null, trimOrNull(d.purchase_uom), trimOrNull(d.sales_uom),
@@ -385,14 +447,65 @@ async function saveChildren(client, stokId, body) {
                     d.default_issue_warehouse_id ? Number(d.default_issue_warehouse_id) : null,
                     trimOrNull(d.lot_policy) || 'Takipsiz',
                     trimOrNull(d.serial_policy) || 'Takipsiz',
-                ]
+                ];
+            if (existingParam.rows[0]) {
+                await client.query(
+                    `UPDATE item_company_params SET
+                        is_active=COALESCE($4,TRUE),
+                        sales_price=$5, purchase_uom=$6, sales_uom=$7,
+                        currency_code=$8, purchase_currency_code=$9,
+                        po_tolerance_min_pct=$10, po_tolerance_max_pct=$11, lead_time_days=$12, issue_type=$13,
+                        default_tax_code_id=$14, default_vat_rate=$15,
+                        safety_stock=$16, min_stock=$17, max_stock=$18, reorder_level=$19,
+                        fixed_order_quantity=$20, optimum_order_quantity=$21,
+                        default_receipt_warehouse_id=$22, default_issue_warehouse_id=$23,
+                        lot_policy=COALESCE($24,'Takipsiz'), serial_policy=COALESCE($25,'Takipsiz'),
+                        updated_at=NOW()
+                     WHERE id=$26 AND item_id=$1`,
+                    [...paramVals, existingParam.rows[0].id],
+                );
+                keptParams.push(existingParam.rows[0].id);
+            } else {
+                const insParam = await client.query(
+                    `INSERT INTO item_company_params (
+                        item_id, company_id, plant_id, is_active,
+                        sales_price, purchase_uom, sales_uom,
+                        currency_code, purchase_currency_code,
+                        po_tolerance_min_pct, po_tolerance_max_pct, lead_time_days, issue_type,
+                        default_tax_code_id, default_vat_rate,
+                        safety_stock, min_stock, max_stock, reorder_level,
+                        fixed_order_quantity, optimum_order_quantity,
+                        default_receipt_warehouse_id, default_issue_warehouse_id,
+                        lot_policy, serial_policy, updated_at
+                     ) VALUES (
+                        $1,$2,$3,COALESCE($4,TRUE),
+                        $5,$6,$7,
+                        $8,$9,
+                        $10,$11,$12,$13,
+                        $14,$15,
+                        $16,$17,$18,$19,
+                        $20,$21,
+                        $22,$23,
+                        COALESCE($24,'Takipsiz'),COALESCE($25,'Takipsiz'),NOW()
+                     ) RETURNING id`,
+                    paramVals,
+                );
+                if (insParam.rows[0]) keptParams.push(insParam.rows[0].id);
+            }
+        }
+        if (keptParams.length) {
+            await client.query(
+                'DELETE FROM item_company_params WHERE item_id = $1 AND NOT (id = ANY($2::int[]))',
+                [stokId, keptParams],
             );
+        } else {
+            await client.query('DELETE FROM item_company_params WHERE item_id = $1', [stokId]);
         }
     }
 
     if (Array.isArray(body.vergi_tanimlari)) {
         const allowed = new Set(['Alış', 'Satış', 'Efektif alış', 'Efektif satış']);
-        await client.query('DELETE FROM item_tax_by_rate_type WHERE item_id = $1', [stokId]);
+        const keptTax = [];
         const seen = new Set();
         for (const d of body.vergi_tanimlari) {
             if (!d || d.is_active === false) continue;
@@ -421,7 +534,7 @@ async function saveChildren(client, stokId, body) {
             }
             // KDV seçilmemiş boş tip satırlarını yazma
             if (!taxId && (rate == null || rate === '')) continue;
-            await client.query(
+            const savedTax = await client.query(
                 `INSERT INTO item_tax_by_rate_type (
                     item_id, rate_type, tax_code_id, vat_rate, is_active, updated_at
                  ) VALUES ($1,$2,$3,$4,TRUE,NOW())
@@ -429,9 +542,19 @@ async function saveChildren(client, stokId, body) {
                     tax_code_id = EXCLUDED.tax_code_id,
                     vat_rate = EXCLUDED.vat_rate,
                     is_active = TRUE,
-                    updated_at = NOW()`,
+                    updated_at = NOW()
+                 RETURNING id`,
                 [stokId, tip, taxId, rate]
             );
+            if (savedTax.rows[0]) keptTax.push(savedTax.rows[0].id);
+        }
+        if (keptTax.length) {
+            await client.query(
+                'DELETE FROM item_tax_by_rate_type WHERE item_id = $1 AND NOT (id = ANY($2::int[]))',
+                [stokId, keptTax],
+            );
+        } else {
+            await client.query('DELETE FROM item_tax_by_rate_type WHERE item_id = $1', [stokId]);
         }
     }
 }

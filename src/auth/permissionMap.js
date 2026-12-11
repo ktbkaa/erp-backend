@@ -167,6 +167,7 @@ const ROUTE_POLICIES = [
   { prefix: '/stok-hareketleri', screens: ['stok-hareketleri'], read: 'auth' },
   { prefix: '/stok-hareket-raporu', screens: ['stok-hareket-raporu'] },
   { prefix: '/stok-bakiyeleri', screens: ['depo-bakiye'], read: 'auth' },
+  { prefix: '/depo-gozleri', screens: ['depo-bakiye', 'stok-hareketleri', 'sayim-belgeleri', 'stok-depo'], read: 'auth' },
   { prefix: '/transfer-emirleri', screens: ['transfer-emirleri'] },
   { prefix: '/sayim-belgeleri', screens: ['sayim-belgeleri'] },
   { prefix: '/stok-depo', screens: ['stok-depo', 'stok-karti'], read: 'auth' },

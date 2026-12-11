@@ -486,7 +486,7 @@ async function createQcOrdersFromMovementCode(client, {
             let stokHareketId = hareket.id;
             let partiId = s.lot_id || null;
 
-            if (Number(depoId) !== Number(kaliteDepo.id)) {
+            if (Number(depoId) !== Number(kaliteDepo.id) && String(s.stock_status || '') !== 'Kalitede') {
                 // BUG-009: lot_id aktarımda korunmalı (parti düşürülmesin)
                 const tr = await transferBetweenWarehouses(client, {
                     kaynakDepoId: depoId,
@@ -520,7 +520,7 @@ async function createQcOrdersFromMovementCode(client, {
                     belgeId: hareket.id,
                     description: `${yon} statü → Kalitede`,
                 });
-            } else {
+            } else if (String(s.stock_status || '') !== 'Kalitede') {
                 await client.query(
                     `UPDATE stock_movement_lines SET stock_status='Kalitede'
                      WHERE id=$1`,

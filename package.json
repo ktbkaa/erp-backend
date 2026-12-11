@@ -35,6 +35,7 @@
     "yetki:admin-ata": "node scripts/yetki-admin-ata.js",
     "demo:dokum-dongu": "node scripts/demo-dokum-tam-dongu.js",
     "demo:marvel": "node scripts/demo-metal-marvel-sim.js",
+    "doc:stok": "node scripts/doc/build-stok-modul-dokuman.js",
     "qa:inventory": "node scripts/qa/extract-screen-inventory.mjs",
     "qa:smoke": "node scripts/qa/api-smoke.mjs",
     "qa:db": "node scripts/qa/db-integrity-audit.mjs",

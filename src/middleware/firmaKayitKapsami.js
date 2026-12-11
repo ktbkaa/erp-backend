@@ -108,6 +108,7 @@ const SPECS = {
   '/uretim-planlari': doc('production_plans'),
   '/is-takvimleri': doc('work_calendars'),
   '/uretim-duruslari': doc('production_downtimes'),
+  '/depo-gozleri': doc('warehouse_bins'),
   '/uretim-girisleri': doc('production_receipts', { plant: P }),
   '/uretim-parametreleri': doc('production_parameters', { plant: P }),
   '/stok-depo': { sql: directSql({ table: 'item_warehouses', plant: P, warehouse: W }) },

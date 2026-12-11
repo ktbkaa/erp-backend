@@ -304,6 +304,15 @@ function prepareLines(body, satirlar) {
             lot_id: s.lot_id || null,
             lot_no: s.lot_no || null,
             serial_no: s.serial_no || null,
+            serial_numbers: Array.isArray(s.serial_numbers)
+                ? s.serial_numbers
+                : (typeof s.serial_numbers === 'string' && s.serial_numbers.trim()
+                    ? s.serial_numbers.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean)
+                    : null),
+            series_ids: Array.isArray(s.series_ids) ? s.series_ids : null,
+            stock_status: s.stock_status || null,
+            bin_id: s.bin_id || null,
+            direction: s.direction != null ? Number(s.direction) : null,
             barkod_okumalar: Array.isArray(s.barkod_okumalar) ? s.barkod_okumalar : null,
             barcode: s.barcode || null,
             unit_price: Number.isFinite(unitPrice) ? unitPrice : 0,
@@ -421,7 +430,12 @@ async function createManualMovement(client, body, req, { hareketNoOpt = null } =
         description: body.description || `${hareketKodu.movement_name}`,
         hareketKoduId: hareketKodu.id,
         hareketNo: hareketNoOpt,
-        satirlar: satirHazir.map((s) => ({ ...s, direction })),
+        satirlar: satirHazir.map((s) => ({
+            ...s,
+            direction: hareketKodu.direction === 'CiftYonlu' && (s.direction === 1 || s.direction === -1)
+                ? s.direction
+                : direction,
+        })),
     });
     await saveBarcodeScans(client, {
         hareket: hareket.hareket,

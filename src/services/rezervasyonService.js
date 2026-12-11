@@ -25,6 +25,10 @@ async function createReservationLine(client, {
   itemId,
   depoId,
   quantity,
+  lotId = null,
+  uomCode = null,
+  expiryDate = null,
+  description = null,
 }) {
   const qty = Number(quantity);
   if (!itemId) throw Object.assign(new Error('item_id zorunlu.'), { status: 400 });
@@ -44,12 +48,47 @@ async function createReservationLine(client, {
     );
   }
   const no = await nextDocumentNo(client, 'REZERVASYON');
+  const item = await client.query(`SELECT company_id, uom_code FROM items WHERE id=$1`, [itemId]);
+  const uom = uomCode || item.rows[0]?.uom_code || null;
   const r = await client.query(
     `INSERT INTO item_reservations
-      (reservation_no, sales_order_id, sales_order_line_id, item_id, warehouse_id, quantity, remaining_quantity, status)
-     VALUES ($1,$2,$3,$4,$5,$6,$6,'Aktif') RETURNING *`,
-    [no, siparisId || null, siparisDetayId || null, itemId, depoId, qty]
+      (reservation_no, sales_order_id, sales_order_line_id, item_id, warehouse_id, quantity, remaining_quantity, status, uom_code, lot_id, expiry_date, description)
+     VALUES ($1,$2,$3,$4,$5,$6,$6,'Aktif',$7,$8,$9,$10) RETURNING *`,
+    [no, siparisId || null, siparisDetayId || null, itemId, depoId, qty, uom, lotId || null, expiryDate || null, description || null]
   );
+  if (item.rows[0]?.company_id) {
+    await client.query(
+      `INSERT INTO stock_balances
+          (company_id, warehouse_id, bin_id, item_id, lot_id, stock_status, quantity, reserved_quantity)
+       VALUES ($1,$2,NULL,$3,$4,'Kullanilabilir',0,0)
+       ON CONFLICT ON CONSTRAINT stock_balances_key_uq DO NOTHING`,
+      [item.rows[0].company_id, depoId, itemId, lotId || null],
+    );
+    const locked = await client.query(
+      `SELECT * FROM stock_balances
+       WHERE company_id=$1 AND warehouse_id=$2 AND item_id=$3
+         AND stock_status='Kullanilabilir' AND bin_id IS NULL
+         AND lot_id IS NOT DISTINCT FROM $4
+       FOR UPDATE`,
+      [item.rows[0].company_id, depoId, itemId, lotId || null],
+    );
+    const bal = locked.rows[0];
+    const available = bal ? Number(bal.quantity) - Number(bal.reserved_quantity || 0) : net.kullanilabilir;
+    if (bal && available + 1e-9 < qty && Number(bal.quantity) > 0) {
+      throw Object.assign(
+        new Error(`Rezervasyon için yetersiz kullanılabilir bakiye: item_id=${itemId} kullanılabilir=${available}`),
+        { status: 409, code: 'YETERSIZ_BAKIYE' },
+      );
+    }
+    if (bal) {
+      await client.query(
+        `UPDATE stock_balances
+         SET reserved_quantity = reserved_quantity + $1, updated_at = now()
+         WHERE id=$2`,
+        [qty, bal.id],
+      );
+    }
+  }
   if (siparisDetayId) {
     await client.query(
       `UPDATE sales_order_lines SET reserved_quantity = COALESCE(reserved_quantity,0) + $2 WHERE id=$1`,
@@ -119,6 +158,10 @@ async function satirlariRezerveEt(client, siparisId, {
       itemId,
       depoId: wh,
       quantity: qty,
+      lotId: raw.lot_id || null,
+      uomCode: raw.uom_code || null,
+      expiryDate: raw.expiry_date || null,
+      description: raw.description || null,
     });
     olusan.push(row);
   }
@@ -135,6 +178,31 @@ async function reserveOrder(client, siparisId, { depoId = null, satirlar = null 
   return satirlariRezerveEt(client, siparisId, { depoId, satirlar });
 }
 
+async function expireReservations(client) {
+  const due = await client.query(
+    `SELECT * FROM item_reservations
+     WHERE status IN ('Aktif', 'Kismi')
+       AND expiry_date IS NOT NULL
+       AND expiry_date < now()
+     FOR UPDATE`,
+  );
+  for (const row of due.rows) {
+    await client.query(
+      `UPDATE item_reservations SET status='SuresiDoldu', remaining_quantity=0 WHERE id=$1`,
+      [row.id],
+    );
+    await client.query(
+      `UPDATE stock_balances
+       SET reserved_quantity = GREATEST(0, reserved_quantity - $1), updated_at = now()
+       WHERE item_id=$2 AND warehouse_id=$3
+         AND stock_status='Kullanilabilir' AND bin_id IS NULL
+         AND lot_id IS NOT DISTINCT FROM $4`,
+      [row.remaining_quantity, row.item_id, row.warehouse_id, row.lot_id || null],
+    );
+  }
+  return due.rows.length;
+}
+
 async function cancelReservation(client, rezervasyonId) {
   const r = await client.query(
     `SELECT * FROM item_reservations WHERE id=$1 FOR UPDATE`,
@@ -148,6 +216,14 @@ async function cancelReservation(client, rezervasyonId) {
   await client.query(
     `UPDATE item_reservations SET status='Iptal', remaining_quantity=0, cancelled_date=NOW() WHERE id=$1`,
     [row.id]
+  );
+  await client.query(
+    `UPDATE stock_balances b
+     SET reserved_quantity = GREATEST(0, reserved_quantity - $1), updated_at = now()
+     WHERE b.item_id = $2 AND b.warehouse_id = $3
+       AND b.stock_status = 'Kullanilabilir' AND b.bin_id IS NULL
+       AND b.lot_id IS NOT DISTINCT FROM $4`,
+    [row.remaining_quantity, row.item_id, row.warehouse_id, row.lot_id || null],
   );
   if (row.sales_order_line_id) {
     await client.query(
@@ -178,6 +254,14 @@ async function rezervasyonTuket(client, { siparisDetayId, quantity }) {
       `UPDATE sales_order_lines SET reserved_quantity = GREATEST(0, COALESCE(reserved_quantity,0) - $2) WHERE id=$1`,
       [siparisDetayId, tuket]
     );
+    await client.query(
+      `UPDATE stock_balances
+       SET reserved_quantity = GREATEST(0, reserved_quantity - $1), updated_at = now()
+       WHERE item_id=$2 AND warehouse_id=$3
+         AND stock_status='Kullanilabilir' AND bin_id IS NULL
+         AND lot_id IS NOT DISTINCT FROM $4`,
+      [tuket, r.item_id, r.warehouse_id, r.lot_id || null],
+    );
     kalan -= tuket;
   }
 }
@@ -198,6 +282,14 @@ async function cancelOrderReservations(client, siparisId) {
         [r.sales_order_line_id, r.remaining_quantity]
       );
     }
+    await client.query(
+      `UPDATE stock_balances
+       SET reserved_quantity = GREATEST(0, reserved_quantity - $1), updated_at = now()
+       WHERE item_id=$2 AND warehouse_id=$3
+         AND stock_status='Kullanilabilir' AND bin_id IS NULL
+         AND lot_id IS NOT DISTINCT FROM $4`,
+      [r.remaining_quantity, r.item_id, r.warehouse_id, r.lot_id || null],
+    );
   }
 }
 
@@ -209,4 +301,5 @@ module.exports = {
   rezervasyonTuket,
   cancelOrderReservations,
   cancelReservation,
+  expireReservations,
 };
