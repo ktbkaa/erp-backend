@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { signAccess, signRefresh, verifyToken, hashToken } = require('../src/utils/jwt');
 const { parametreAl, isAdminUser } = require('../src/utils/yetki');
+const { isFirmaAdmin } = require('../src/utils/firmaYetki');
 const { parseJsonArr, isAuthRequired } = require('../src/middleware/authJwt');
 const { hashParola, dogrulaParola } = require('../src/utils/parola');
 const { authenticateLdap, ldapStatus } = require('../src/utils/ldapAuth');
@@ -34,9 +35,13 @@ async function loadCompanyPermissions(kisiId) {
   return r.rows;
 }
 
-/** Admin/yönetici: tüm profil firmaları (picker’da ELEK/TEKS vb. kaybolmasın). */
+/**
+ * Firma yöneticisi: tüm profil firmaları (picker’da ELEK/TEKS vb. kaybolmasın).
+ * companyContext / GET /companies ile aynı kural (isFirmaAdmin): aksi halde picker
+ * backend’in 403 verdiği firmaları gösterir veya erişilebilen firmaları gizler.
+ */
 async function loadCompanyPermissionsForUser(u) {
-  if (isAdminUser(u)) {
+  if (isFirmaAdmin(u)) {
     const r = await pool.query(
       `SELECT id AS company_id, company_code, company_name
        FROM companies

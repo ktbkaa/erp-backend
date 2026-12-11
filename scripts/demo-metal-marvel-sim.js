@@ -9,6 +9,11 @@
  *   npm run demo:marvel
  *   node scripts/demo-metal-marvel-sim.js --hafta=13 --baslangic=2026-08-31   # 3 aylık süreç
  *
+ * Önkoşul: aynı .env ile sunucu ayakta (npm start).
+ * owner yoksa oluşturulur; API çağrıları owner oturumu ile yapılır.
+ * MARVEL firması tüm aktif kullanıcılara yetkilendirilir (MARVEL_YETKI_TUM_KULLANICILAR=0 → owner/admin/tester).
+ * Adım hatası varsa çıkış kodu 1.
+ *
  * --hafta>1 iken her hafta W1/W2/W3 döngüsü tarih kaydırılarak tekrarlanır; bordro ay sonunda.
  * Tüm API çağrıları docs/metal-marvel/evidence/marvel-sim-api-log.json'a yazılır.
  */
@@ -30,6 +35,8 @@ const {
   seedCalibration,
   ensurePoApprovalRule,
   upsertErpUser,
+  ensureOwnerUser,
+  grantMarvelToUsers,
 } = require('./lib/marvel-org');
 const { seedMasterData } = require('./lib/marvel-master');
 const { runWeek1, runWeek2, runWeek3, runMonthEnd } = require('./lib/marvel-process');
@@ -73,6 +80,7 @@ async function main() {
   log('=== Metal Marvel simülasyonu ===');
   global.__SIM_API_LOG = [];
   global.__SIM_TAG = 'KURULUM';
+  await ensureOwnerUser();
   await ensureOwnerLogin();
 
   await purgeMarvelIfExists();
@@ -110,13 +118,7 @@ async function main() {
     log(`Firma ${firma.company_code}#${firma.id} · ${plant.plant_code}`);
   });
 
-  await db.query(
-    `INSERT INTO user_company_permissions (user_id, company_id)
-     SELECT u.id, $1 FROM users u
-     WHERE LOWER(COALESCE(u.user_code,'')) IN ('owner','admin','tester')
-     ON CONFLICT DO NOTHING`,
-    [firma.id],
-  );
+  await grantMarvelToUsers(db, firma.id);
   await upsertErpUser(db, {
     userCode: 'owner',
     first: 'Kagan',
@@ -328,7 +330,7 @@ async function main() {
   for (const [k, v] of Object.entries(summary.api.hata_gruplari)) log(`  ${v.adet}× ${k} · ${v.ornek_hata}`);
   log(`İK: ${JSON.stringify(summary.hr.counts)}`);
   await db.end().catch(() => null);
-  process.exit(0);
+  process.exit(summary.errors.length ? 1 : 0);
 }
 
 main().catch(async (e) => {
