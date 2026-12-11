@@ -8,16 +8,30 @@ describe('satınalma akış bütünlüğü', () => {
   let partnerId;
   let itemId;
   let invoiceId;
+  let companyId;
 
   before(async () => {
+    const firma = await pool.query(`SELECT id FROM companies ORDER BY id LIMIT 1`);
+    companyId = firma.rows[0]?.id || null;
     const partner = await pool.query(
       `INSERT INTO partners (partner_code, partner_name, partner_type, company_id)
-       VALUES ($1, 'SA Test Tedarikçi', 'Tedarikci', 8) RETURNING id`,
-      [`SAT${Date.now()}`],
+       VALUES ($1, 'SA Test Tedarikçi', 'Tedarikci', $2) RETURNING id`,
+      [`SAT${Date.now()}`, companyId],
     );
     partnerId = partner.rows[0].id;
-    const item = await pool.query(`SELECT id FROM items WHERE company_id = 8 ORDER BY id LIMIT 1`);
-    itemId = item.rows[0].id;
+    const item = await pool.query(
+      `SELECT id FROM items WHERE ($1::int IS NULL OR company_id = $1 OR company_id IS NULL) ORDER BY id LIMIT 1`,
+      [companyId],
+    );
+    itemId = item.rows[0]?.id;
+    if (!itemId) {
+      const created = await pool.query(
+        `INSERT INTO items (item_code, item_name, item_type, company_id)
+         VALUES ($1, 'SA Test Stok', 'Hammadde', $2) RETURNING id`,
+        [`SATI${Date.now()}`, companyId],
+      );
+      itemId = created.rows[0].id;
+    }
   });
 
   after(async () => {
@@ -35,9 +49,9 @@ describe('satınalma akış bütünlüğü', () => {
     const inv = await pool.query(
       `INSERT INTO invoices
         (invoice_no, partner_id, invoice_type, invoice_category, total_amount, net_amount, tax_amount, payable_amount, status, company_id, is_return)
-       VALUES ($1,$2,'AlisIade','IADE',100,100,20,120,'Taslak',8,TRUE)
+       VALUES ($1,$2,'AlisIade','IADE',100,100,20,120,'Taslak',$3,TRUE)
        RETURNING id, invoice_category, invoice_type`,
-      [`AFI${Date.now()}`, partnerId],
+      [`AFI${Date.now()}`, partnerId, companyId],
     );
     invoiceId = inv.rows[0].id;
     assert.equal(inv.rows[0].invoice_category, 'IADE');
@@ -46,9 +60,9 @@ describe('satınalma akış bütünlüğü', () => {
     const alis = await pool.query(
       `INSERT INTO invoices
         (invoice_no, partner_id, invoice_type, invoice_category, total_amount, net_amount, tax_amount, payable_amount, status, company_id)
-       VALUES ($1,$2,'Alis','ALIS',100,100,20,120,'Taslak',8)
+       VALUES ($1,$2,'Alis','ALIS',100,100,20,120,'Taslak',$3)
        RETURNING id`,
-      [`AFX${Date.now()}`, partnerId],
+      [`AFX${Date.now()}`, partnerId, companyId],
     );
     const alisId = alis.rows[0].id;
     await pool.query(
