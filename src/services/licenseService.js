@@ -218,7 +218,13 @@ async function assertCompanyLimit(client = pool) {
 }
 
 async function licenseWarning(companyId) {
+  const { localLicenseBypass } = require('../utils/yerelCalisma');
   if (!companyId) return { uyari: null, salt_okunur: false, kalan_gun: null };
+  if (localLicenseBypass()) {
+    const summary = await companyLicenseSummary(companyId);
+    const until = dateOnly(summary.license?.valid_until);
+    return { uyari: null, salt_okunur: false, kalan_gun: null, valid_until: until, yerel: true };
+  }
   const summary = await companyLicenseSummary(companyId);
   const lic = summary.license;
   if (!lic) return { uyari: 'Bu firma için geçerli lisans yok. Salt-okunur mod.', salt_okunur: true, kalan_gun: null };

@@ -275,14 +275,22 @@ router.get('/me', async (req, res, next) => {
     let kod = null;
     if (bearer) {
       kod = verifiedUserCode(bearer);
-      if (!kod) return res.status(401).json({ hata: 'Token geçersiz veya süresi dolmuş.' });
+      if (!kod && (await isAuthRequired(req))) {
+        return res.status(401).json({ hata: 'Token geçersiz veya süresi dolmuş.' });
+      }
     } else if (!(await isAuthRequired(req))) {
       kod = req.get('x-kullanici-kodu') || null;
+    }
+    if (!kod && !(await isAuthRequired(req))) {
+      const { localDefaultUserCode } = require('../src/utils/yerelCalisma');
+      kod = localDefaultUserCode();
     }
     if (!kod) return res.status(401).json({ hata: 'Kimlik yok.' });
     const u = await loadUser(kod);
     if (!u || u.is_active === false) return res.status(401).json({ hata: 'Kullanıcı yok veya pasif.' });
-    res.json(await userPayload(u));
+    const payload = await userPayload(u);
+    if (!(await isAuthRequired(req))) payload.yerel_oturum = true;
+    res.json(payload);
   } catch (err) {
     next(err);
   }

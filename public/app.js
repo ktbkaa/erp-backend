@@ -14889,6 +14889,7 @@ function setLoginError(msg) {
  */
 let _authRequiredShown = false;
 function handleAuthRequired() {
+  if (window.__yerelKimlik) return;
   if (_authRequiredShown || document.body.classList.contains('is-login')) return;
   _authRequiredShown = true;
   localStorage.removeItem('ktb_access_token');
@@ -30357,11 +30358,22 @@ async function restoreSession() {
     const kod = localStorage.getItem('ktb_kullanici_kodu');
     const token = localStorage.getItem('ktb_access_token');
     const cihaz = localStorage.getItem('ktb_cihaz_oturum') === '1';
-    if (!kod && !token && !cihaz) return false;
+    if (!kod && !token && !cihaz) {
+      try {
+        const yerel = await api('/auth/me');
+        if (yerel?.yerel_oturum) {
+          state.session = yerel;
+          window.__yerelKimlik = true;
+          return true;
+        }
+      } catch (_) { /* yerel oturum yoksa mevcut akış sürer */ }
+      return false;
+    }
 
     if (token) {
       try {
         state.session = await api('/auth/me');
+        if (state.session?.yerel_oturum) window.__yerelKimlik = true;
         localStorage.setItem('ktb_cihaz_oturum', '1');
         return Boolean(state.session);
       } catch (_) { /* access süresi dolmuş */ }
