@@ -82,6 +82,7 @@ function createApp() {
   app.use('/sabit-kiymetler', require('../../routes/fixed_assets'));
   app.use('/gl-butceler', require('../../routes/gl_budgets'));
   app.use('/bakim-emirleri', require('../../routes/maintenance_orders'));
+  app.use('/bakim', require('../../routes/bakim'));
   app.use('/is-merkezi-yuku', require('../../routes/work_center_load'));
   app.use('/invoices', require('../../routes/invoices'));
   app.use('/finans-vergi-kodlari', require('../../routes/fin_tax_codes'));
