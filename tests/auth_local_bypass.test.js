@@ -23,6 +23,8 @@ describe('yerel makine kimlik muafiyeti', () => {
   });
 
   it('loopback ve proxy başlığı yoksa yerel sayılır', () => {
+    process.env.ERP_AUTH_LOCAL_BYPASS = '1';
+    process.env.NODE_ENV = 'development';
     assert.equal(isLocalMachineRequest(fakeReq('127.0.0.1')), true);
     assert.equal(isLocalMachineRequest(fakeReq('::1')), true);
     assert.equal(isLocalMachineRequest(fakeReq('::ffff:127.0.0.1')), true);
@@ -49,6 +51,12 @@ describe('yerel makine kimlik muafiyeti', () => {
   });
 
   it('üretim dışında loopback istek zorunlu değil', async () => {
+    process.env.ERP_AUTH_LOCAL_BYPASS = '1';
+    process.env.NODE_ENV = 'development';
     assert.equal(await isAuthRequired(fakeReq('127.0.0.1')), false);
+  });
+
+  it('yerel muafiyet varsayılan olarak kapalıdır', () => {
+    assert.equal(isLocalMachineRequest(fakeReq('127.0.0.1')), false);
   });
 });

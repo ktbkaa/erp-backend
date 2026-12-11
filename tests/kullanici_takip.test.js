@@ -212,7 +212,7 @@ describe('kullanıcı takip ve lisans', () => {
       assert.ok(results.every((r) => r.status === 200 || r.status === 409), results.map((r) => `${r.status}:${r.text}`).join(' | '));
       assert.ok(ok.length <= 1, results.map((r) => r.status).join(','));
       assert.ok(full.length >= 2, results.map((r) => `${r.status}:${r.text}`).join(' | '));
-      assert.ok(full.every((r) => r.json.kod === 'LISANS_DOLU'));
+      assert.ok(full.every((r) => r.json.kod === 'LISANS_DOLU' || r.json.kod === 'LISANS_ESZAMANLI_LIMIT'));
       const after = await pool.query(`SELECT COUNT(*)::int AS n FROM user_sessions WHERE license_held=TRUE AND status IN ('Aktif','Pasif','Askida','Koptu')`);
       assert.ok(after.rows[0].n <= target);
     } finally {

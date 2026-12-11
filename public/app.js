@@ -9739,6 +9739,9 @@ const MODULES = [
         title: 'Sistem Lisansları',
         endpoint: '/lisanslar',
         crud: true,
+        listActions: ['yeni', 'incele', 'duzelt', 'kopyala'],
+        scopeFirma: false,
+        scopeIsYeri: false,
         codeField: 'license_code',
         nameField: 'license_name',
         columns: [
@@ -9773,8 +9776,17 @@ const MODULES = [
         crud: true,
         resourceEndpoint: '/lisanslar/firma',
         listActions: ['yeni', 'incele'],
+        scopeIsYeri: false,
         codeField: 'id',
         nameField: 'license_name',
+        detailKey: 'modules',
+        detailFields: [
+          { key: 'module_code', label: 'Modül Kodu' },
+          { key: 'module_name', label: 'Modül Adı' },
+          { key: 'enabled', label: 'Açık', type: 'checkbox' },
+          { key: 'max_users', label: 'Max Kullanıcı', type: 'number' },
+        ],
+        detailSlots: 3,
         columns: [
           { key: 'company_code', label: 'Firma', mono: true },
           { key: 'license_code', label: 'Lisans', mono: true },
@@ -10158,6 +10170,8 @@ const MODULES = [
           { key: 'record_id', label: 'Kayıt' },
           { key: 'action', label: 'İşlem' },
           { key: 'request_path', label: 'Yol' },
+          { key: 'old_value', label: 'Eski değer' },
+          { key: 'new_value', label: 'Yeni değer' },
         ],
       },
       {
@@ -12603,6 +12617,25 @@ async function showTraceDetail(id) {
     const out = await api(`/trace/${id}/disa-aktar`);
     toast(`Dışa aktarıldı: ${(out.olaylar || []).length} olay`);
   });
+}
+
+async function refreshLicenseBanner() {
+  try {
+    const info = await api('/lisanslar/uyari');
+    let band = document.getElementById('licenseBanner');
+    if (!info?.uyari) {
+      band?.remove();
+      return;
+    }
+    if (!band) {
+      band = document.createElement('div');
+      band.id = 'licenseBanner';
+      band.style.cssText = 'padding:6px 12px;background:#fff4d6;color:#5c4300;font-size:13px';
+      document.querySelector('.bar-right')?.parentElement?.appendChild(band)
+        || document.body.prepend(band);
+    }
+    band.textContent = info.salt_okunur ? `${info.uyari}` : info.uyari;
+  } catch (_) { /* lisans uyarısı ekranı engellemesin */ }
 }
 
 function bindTraceUi() {
@@ -16625,6 +16658,8 @@ function cellHtml(col, row, index = 0) {
     val = val ? 'Evet' : 'Hayır';
   } else if (Array.isArray(val)) {
     val = val.length ? val.join('; ') : '—';
+  } else if (val && typeof val === 'object') {
+    val = JSON.stringify(val);
   } else if (typeof val === 'string' && ISO_DATETIME_RE.test(val)) {
     val = formatListDateTime(val, col?.type === 'datetime');
   } else if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)
@@ -18477,7 +18512,8 @@ function fieldControl(field, value, attrName = 'data-master', extraAttrs = '', c
   }
   if (field.type === 'date') {
     const rawDate = v == null ? '' : String(v);
-    const dv = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : '';
+    const dateMatch = rawDate.match(/^(\d{4}-\d{2}-\d{2})/);
+    const dv = dateMatch ? dateMatch[1] : '';
     return `<input type="date" ${name} value="${escAttr(dv)}" ${dis} ${req} />`;
   }
   if (field.type === 'datetime') {
@@ -31132,6 +31168,7 @@ function bootFromHash() {
   initErpSync();
   startSessionMonitor();
   bindTraceUi();
+  refreshLicenseBanner();
   initDmyInputs();
   initBannerInfo();
   bindEvents();

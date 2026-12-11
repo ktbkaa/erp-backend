@@ -8,14 +8,15 @@ const { parametreAl, getUser } = require('../utils/yetki');
  * - ERP_AUTH_SOFT=1 → soft (lokal/CI)
  * - ERP_AUTH_REQUIRED=true → zorunlu (parametreye bakmadan)
  * - Üretim dışında aynı makineden (loopback, proxy başlığı yok) gelen istek → soft
- *   (kapatmak için ERP_AUTH_LOCAL_BYPASS=0)
+ *   (yalnız ERP_AUTH_LOCAL_BYPASS=1 ve NODE_ENV=development iken açık)
  * - Aksi halde system_parameters.AUTH_ZORUNLU (varsayılan Evet)
  */
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 
 function isLocalMachineRequest(req) {
   if (!req) return false;
-  if (String(process.env.ERP_AUTH_LOCAL_BYPASS || '').trim() === '0') return false;
+  if (String(process.env.ERP_AUTH_LOCAL_BYPASS || '').trim() !== '1') return false;
+  if (String(process.env.NODE_ENV || '').toLowerCase() !== 'development') return false;
   if (req.get?.('x-forwarded-for') || req.get?.('forwarded') || req.get?.('x-real-ip')) return false;
   return LOOPBACK.has(String(req.socket?.remoteAddress || ''));
 }

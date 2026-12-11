@@ -118,6 +118,14 @@ async function saveYetkiler(client, kisiId, yetkiler) {
 }
 
 async function saveCompanyPermissions(client, kisiId, companies) {
+  const ids = [];
+  if (Array.isArray(companies)) {
+    for (const raw of companies) {
+      const id = Number(raw?.company_id ?? raw?.id ?? raw);
+      if (id) ids.push(id);
+    }
+  }
+  await require('../src/services/licenseService').assertSeatLimit(client, kisiId, ids);
   await client.query(`DELETE FROM user_company_permissions WHERE user_id=$1`, [kisiId]);
   if (!Array.isArray(companies)) return;
   const seen = new Set();
@@ -286,6 +294,7 @@ router.post('/', requireAdmin, async (req, res) => {
     res.status(201).json(await hydrateUser(row));
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.kod || err.code || null });
     console.error('Kişi kayıt hatası:', err);
     if (err.status) return res.status(err.status).json({ hata: err.message });
     if (err.code === '23505') {
@@ -371,7 +380,7 @@ router.put('/:id', requireAdmin, async (req, res) => {
     res.json(await hydrateUser(result.rows[0]));
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
-    if (err.status) return res.status(err.status).json({ hata: err.message, ...(err.kod ? { kod: err.kod } : {}) });
+    if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.kod || err.code || null });
     if (err.code === '23505') {
       return res.status(409).json({ hata: 'Bu kullanıcı adı / kod zaten kayıtlı.', detay: err.detail });
     }

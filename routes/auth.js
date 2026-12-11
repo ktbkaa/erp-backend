@@ -9,6 +9,8 @@ const { hashParola, dogrulaParola } = require('../src/utils/parola');
 const { authenticateLdap, ldapStatus } = require('../src/utils/ldapAuth');
 const { authRateLimiters } = require('../src/middleware/security');
 const { openSession, closeByToken } = require('../src/services/oturumService');
+const { isLicenseCurrent } = require('../src/services/licenseService');
+const crypto = require('crypto');
 const { validateBody, schemas } = require('../src/utils/validate');
 
 const limiters = authRateLimiters();
@@ -141,9 +143,36 @@ router.post('/login', limiters.login, validateBody(schemas.login), async (req, r
     const ttl = Number(await parametreAl(pool, 'JWT_TTL_DK', '480')) || 480;
     const access_token = signAccess({ user_code: u.user_code, id: u.id }, ttl);
     const refresh_token = signRefresh({ user_code: u.user_code, id: u.id });
+    const license = await pool.query(
+      `SELECT valid_from, valid_until, is_active, max_concurrent_users
+       FROM system_licenses WHERE is_active IS DISTINCT FROM FALSE
+       ORDER BY id DESC LIMIT 1`,
+    );
+    const grace = Number(process.env.LICENSE_GRACE_DAYS || 7);
+    if (license.rows[0] && !isLicenseCurrent(license.rows[0], new Date().toISOString().slice(0, 10), grace)
+      && u.group_code !== 'ADMIN') {
+      return res.status(402).json({ hata: 'Lisans süresi dolduğu için yalnız yönetici giriş yapabilir.', kod: 'LISANS_GECERSIZ' });
+    }
+    if (license.rows[0]?.max_concurrent_users != null) {
+      const used = await pool.query(
+        `SELECT COUNT(*)::int AS n FROM user_sessions
+         WHERE license_held = TRUE AND status IN ('Aktif', 'Pasif', 'Askida', 'Koptu')`,
+      );
+      if (used.rows[0].n >= Number(license.rows[0].max_concurrent_users)) {
+        return res.status(409).json({ hata: 'Eşzamanlı kullanıcı limiti dolu.', kod: 'LISANS_ESZAMANLI_LIMIT' });
+      }
+    }
     let session = null;
     try {
       session = await openSession(u, req, { access_token, refresh_token });
+      if (session?.id) {
+        await pool.query(
+          `UPDATE user_sessions
+           SET token_jti=$2, expires_at=now() + ($3::text || ' minutes')::interval, last_seen_at=now()
+           WHERE id=$1`,
+          [session.id, crypto.randomUUID(), String(ttl)],
+        );
+      }
     } catch (err) {
       if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.code || null });
       throw err;
