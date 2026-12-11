@@ -4,7 +4,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { extractScreens, fieldNote } = require('./ui-db-sozluk');
+const { extractScreens, fieldNote, fieldColumn, normalizeNumericDefault } = require('./ui-db-sozluk');
 
 const ROOT = path.join(__dirname, '../..');
 const OUT = path.join(ROOT, 'docs/satis/satis-alan-sozlugu.md');
@@ -26,8 +26,9 @@ function main() {
   for (const s of screens) {
     lines.push(`## ${s.title}`, '');
     for (const f of s.fields) {
-      const note = fieldNote(s.id, f.key) || f.purpose || f.label;
-      lines.push(`- ${f.key}: ${note}`);
+      const note = normalizeNumericDefault(fieldNote(s.id, f.key) || f.purpose || f.label);
+      const kolon = fieldColumn(s.id, f.key);
+      lines.push(kolon ? `- ${f.key}: ${note} (${kolon})` : `- ${f.key}: ${note}`);
     }
     lines.push('');
   }

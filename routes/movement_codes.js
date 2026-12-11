@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { HAREKET_BELGE_TIPI } = require('../src/utils/belgeOmurga');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 
 /** Eski seed / UI PascalCase anahtarları (geriye uyumluluk) */
 const LEGACY_BELGE_TIPLERI = [
@@ -159,6 +160,11 @@ router.get('/', async (req, res) => {
         if (grup === 'inv') {
             where.push(`document_type IN ('StokGiris','StokCikis','Transfer','Sayim','Fire','Duzeltme','STOK_GIRIS','STOK_CIKIS','STOK_HAREKET','TRANSFER','SAYIM')`);
         }
+        const firmaId = companyIdFromReq(req);
+        if (firmaId) {
+            params.push(firmaId);
+            where.push(`(company_id IS NULL OR company_id = $${params.length})`);
+        }
         const sql = `
             SELECT * FROM movement_codes
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
@@ -225,15 +231,16 @@ router.post('/', async (req, res) => {
             INSERT INTO movement_codes
                 (movement_code, movement_name, document_type, direction, affects_stock, partner_required,
                  warehouse_required, allow_negative_balance, gl_account_code, description, is_active,
-                 create_incoming_qc_order, create_outgoing_qc_order)
+                 create_incoming_qc_order, create_outgoing_qc_order, company_id)
             VALUES ($1,$2,$3,$4,COALESCE($5,FALSE),COALESCE($6,FALSE),COALESCE($7,FALSE),
-                    COALESCE($8,FALSE),$9,$10,COALESCE($11,TRUE),COALESCE($12,FALSE),COALESCE($13,FALSE))
+                    COALESCE($8,FALSE),$9,$10,COALESCE($11,TRUE),COALESCE($12,FALSE),COALESCE($13,FALSE),$14)
             RETURNING *
             `,
             [
                 movement_code, movement_name, check.tip, type, affects_stock, partner_required,
                 warehouse_required, allow_negative_balance, gl_account_code || null, description || null, is_active,
                 asBool(create_incoming_qc_order, false), asBool(create_outgoing_qc_order, false),
+                companyIdFromReq(req),
             ]
         );
         res.status(201).json(result.rows[0]);

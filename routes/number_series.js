@@ -10,20 +10,27 @@ const {
 } = require('../src/utils/kodUretici');
 const { requireAdmin } = require('../src/middleware/authorize');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 
 router.get('/', async (req, res) => {
     try {
         const { ekran } = req.query;
         const params = [];
-        let where = '';
+        const clauses = [];
         if (ekran) {
             params.push(ekran);
-            where = 'WHERE screen_code = $1';
+            clauses.push(`screen_code = $${params.length}`);
         }
+        const firmaId = companyIdFromReq(req);
+        if (firmaId) {
+            params.push(firmaId);
+            clauses.push(`(company_id IS NULL OR company_id = $${params.length})`);
+        }
+        const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
         const result = await pool.query(
             `
             SELECT series_code AS id, series_code, prefix, description, last_number,
-                   screen_code, screen_name, is_active, created_at
+                   screen_code, screen_name, is_active, created_at, company_id
             FROM number_series
             ${where}
             ORDER BY COALESCE(screen_name, description), series_code
@@ -242,12 +249,12 @@ router.post('/', requireAdmin, async (req, res) => {
         }
         const result = await pool.query(
             `
-            INSERT INTO number_series (series_code, prefix, description, last_number, screen_code, screen_name, is_active)
-            VALUES ($1, $2, $3, COALESCE($4::numeric,0), $5, $6, TRUE)
+            INSERT INTO number_series (series_code, prefix, description, last_number, screen_code, screen_name, is_active, company_id)
+            VALUES ($1, $2, $3, COALESCE($4::numeric,0), $5, $6, TRUE, $7)
             RETURNING series_code AS id, series_code, prefix, description, last_number,
-                      screen_code, screen_name, is_active, created_at
+                      screen_code, screen_name, is_active, created_at, company_id
             `,
-            [series_code, String(onek).toUpperCase(), description, last_number ?? 0, screen_code || null, screen_name || null]
+            [series_code, String(onek).toUpperCase(), description, last_number ?? 0, screen_code || null, screen_name || null, companyIdFromReq(req)]
         );
         res.status(201).json(result.rows[0]);
     } catch (err) {

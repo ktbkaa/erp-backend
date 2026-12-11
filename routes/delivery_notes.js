@@ -394,10 +394,38 @@ function headerSource(body) {
     return { kaynakTip, kaynakId };
 }
 
+async function applyEirsaliyeRecipient(client, body) {
+    if (!body.partner_id) return body;
+    const partner = await client.query('SELECT tax_id FROM partners WHERE id=$1', [body.partner_id]);
+    const taxId = partner.rows[0]?.tax_id || null;
+    let kayit = null;
+    if (taxId) {
+        const found = await client.query(
+            `SELECT alias FROM e_document_registered_users
+             WHERE tax_id=$1 AND document_kind='EIRSALIYE' AND is_active IS DISTINCT FROM FALSE
+             ORDER BY id LIMIT 1`,
+            [taxId],
+        );
+        kayit = found.rows[0] || null;
+    }
+    if (kayit) {
+        if (!body.mailbox_alias) body.mailbox_alias = kayit.alias;
+        return body;
+    }
+    if (!String(body.paper_series || '').trim() || !String(body.paper_sequence || '').trim()) {
+        const err = new Error('Alıcı e-İrsaliye mükellefi değil, matbu seri/sıra giriniz');
+        err.status = 400;
+        err.code = 'MATBU_SERI_SIRA';
+        throw err;
+    }
+    return body;
+}
+
 async function upsertDeliveryNoteHeader(client, { id, body, hkId, no, kaynakTip, kaynakId }) {
+    await applyEirsaliyeRecipient(client, body);
     const vals = {
         customization_no: body.customization_no || 'TR1.2.1',
-        scenario: body.scenario || 'TEMELIRSALIYE',
+        scenario: 'TEMELIRSALIYE',
         delivery_note_type: body.delivery_note_type || 'SEVK',
         delivery_date: body.delivery_date || null,
         delivery_time: body.delivery_time || null,
@@ -960,7 +988,9 @@ router.post('/sevk-emrinden', async (req, res) => {
             carrier_tax_id: req.body.carrier_tax_id || sevk.carrier_tax_id || null,
             vehicle_plate: req.body.vehicle_plate || sevk.vehicle_plate || null,
             driver_name: req.body.driver_name || sevk.driver_name || null,
-            driver_phone: req.body.driver_phone || sevk.driver_phone || null,
+            driver_last_name: req.body.driver_last_name || sevk.driver_last_name || null,
+            driver_national_id: req.body.driver_national_id || sevk.driver_national_id || null,
+            driver_phone: req.body.driver_mobile || req.body.driver_phone || sevk.driver_mobile || sevk.driver_phone || null,
         };
 
         const id = await withTransaction(pool, async (client) => {
@@ -985,8 +1015,10 @@ router.post('/sevk-emrinden', async (req, res) => {
                     no, body.partner_id, body.sales_order_id, body.shipment_order_id, body.warehouse_id, hk.id,
                     body.ship_to_address, body.ship_city, body.ship_district, body.ship_country, body.ship_postal_code,
                     body.vehicle_plate || sevk.vehicle_plate || null, body.trailer_plate || null,
-                    body.driver_name || sevk.driver_name || null, body.driver_last_name || null, body.driver_national_id || null,
-                    body.driver_phone || sevk.driver_phone || null,
+                    body.driver_name || sevk.driver_name || null,
+                    body.driver_last_name || sevk.driver_last_name || null,
+                    body.driver_national_id || sevk.driver_national_id || null,
+                    body.driver_phone || sevk.driver_mobile || sevk.driver_phone || null,
                     body.carrier_title || sevk.carrier_title || null, body.carrier_tax_id || sevk.carrier_tax_id || null, body.description,
                     BELGE_TIPI.SEVK_EMRI, sevk.id,
                     firmaId, body.plant_id || sevk.plant_id || null, body.project_code || sevk.project_code || null,
@@ -999,14 +1031,14 @@ router.post('/sevk-emrinden', async (req, res) => {
                     const so = await client.query(
                         `SELECT unit_price, vat_rate, discount_rate, discount_amount,
                                 discount_rate_2, discount_rate_3, discount_amount_2, discount_amount_3,
-                                vat_mode, uom_code, region
+                                vat_mode, uom_code, region, withholding_code, currency_code
                          FROM sales_order_lines WHERE id=$1`,
                         [s.sales_order_line_id],
                     );
                     price = so.rows[0] || {};
                 }
                 const siparis = sevk.sales_order_id
-                    ? (await client.query(`SELECT price_list_id, project_code, exchange_rate FROM sales_orders WHERE id=$1`, [sevk.sales_order_id])).rows[0] || {}
+                    ? (await client.query(`SELECT price_list_id, project_code, exchange_rate, currency_code FROM sales_orders WHERE id=$1`, [sevk.sales_order_id])).rows[0] || {}
                     : {};
                 const { calculateLine } = require('../src/utils/kalemHesap');
                 const hesap = calculateLine({
@@ -1027,8 +1059,8 @@ router.post('/sevk-emrinden', async (req, res) => {
                          unit_price, vat_rate, discount_rate, discount_amount,
                          discount_rate_2, discount_rate_3, vat_mode, price_list_id,
                          amount_ex_tax, vat_amount, local_unit_price,
-                         lot_id, lot_no, serial_no, bin_code)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
+                         lot_id, lot_no, serial_no, bin_code, withholding_code, currency_code)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25,$26,$27)`,
                     [
                         iid, s.line_no, s.item_id, s.quantity, price.uom_code || s.uom_code,
                         s.id, s.sales_order_line_id || null,
@@ -1039,6 +1071,7 @@ router.post('/sevk-emrinden', async (req, res) => {
                         price.vat_mode || 'Haric', siparis.price_list_id || null,
                         hesap.amount_ex_tax, hesap.vat_amount, hesap.yp_unit_price,
                         s.lot_id || null, s.lot_no || null, s.serial_no || null, s.bin_code || null,
+                        price.withholding_code || null, price.currency_code || siparis.currency_code || 'TRY',
                     ]
                 );
             }
@@ -1047,10 +1080,15 @@ router.post('/sevk-emrinden', async (req, res) => {
                  FROM delivery_note_lines WHERE delivery_note_id=$1`,
                 [iid],
             );
+            const pb = sevk.sales_order_id
+                ? (await client.query(`SELECT currency_code FROM sales_orders WHERE id=$1`, [sevk.sales_order_id])).rows[0]?.currency_code
+                : null;
             await client.query(
                 `UPDATE delivery_notes
                  SET subtotal=$2, tax_amount=$3, grand_total=$4,
-                     project_code=COALESCE(project_code, $5)
+                     project_code=COALESCE(project_code, $5),
+                     currency_code=COALESCE($6, currency_code),
+                     scenario='TEMELIRSALIYE'
                  WHERE id=$1`,
                 [
                     iid,
@@ -1058,6 +1096,7 @@ router.post('/sevk-emrinden', async (req, res) => {
                     Number(toplamlar.rows[0].kdv),
                     Number(toplamlar.rows[0].ara) + Number(toplamlar.rows[0].kdv),
                     sevk.project_code || null,
+                    pb || 'TRY',
                 ],
             );
             await client.query(

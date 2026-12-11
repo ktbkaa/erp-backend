@@ -72,6 +72,31 @@ async function listHandler(req, res) {
 router.get('/', listHandler);
 router.get('/kuyruk', listHandler);
 
+router.get('/eirsaliye-mukellef', async (req, res) => {
+  try {
+    const partnerId = Number(req.query.partner_id);
+    if (!Number.isInteger(partnerId) || partnerId <= 0) {
+      return res.status(400).json({ hata: 'partner_id zorunlu.' });
+    }
+    const partner = await pool.query('SELECT tax_id FROM partners WHERE id=$1', [partnerId]);
+    const taxId = partner.rows[0]?.tax_id || null;
+    if (!taxId) return res.json({ registered: false, alias: null, tax_id: null });
+    const found = await pool.query(
+      `SELECT alias FROM e_document_registered_users
+       WHERE tax_id=$1 AND document_kind='EIRSALIYE' AND is_active IS DISTINCT FROM FALSE
+       ORDER BY id LIMIT 1`,
+      [taxId],
+    );
+    res.json({
+      registered: Boolean(found.rows[0]),
+      alias: found.rows[0]?.alias || null,
+      tax_id: taxId,
+    });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 /** Mod (mock/test/canlı/engelli), eksik yapılandırma anahtarları (değer değil), durum sayıları. */
 router.get('/durum/ozet', async (req, res) => {
   try {

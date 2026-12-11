@@ -2,15 +2,18 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 
 router.get('/', async (req, res) => {
   try {
     const onlyActive = req.query.is_active === 'true';
+    const firmaId = companyIdFromReq(req);
     const r = await pool.query(
       `SELECT * FROM document_types
        WHERE ($1::boolean IS NOT TRUE OR is_active IS DISTINCT FROM FALSE)
+         AND ($2::int IS NULL OR company_id IS NULL OR company_id = $2)
        ORDER BY module, document_type_code`,
-      [onlyActive || null],
+      [onlyActive || null, firmaId],
     );
     res.json(r.rows);
   } catch (err) {
@@ -54,10 +57,10 @@ router.post('/', async (req, res) => {
     }
     const r = await pool.query(
       `INSERT INTO document_types (
-         document_type_code, document_type_name, module, affects_stock, is_active
-       ) VALUES ($1,$2,$3,COALESCE($4,FALSE),COALESCE($5,TRUE))
+         document_type_code, document_type_name, module, affects_stock, is_active, company_id
+       ) VALUES ($1,$2,$3,COALESCE($4,FALSE),COALESCE($5,TRUE),$6)
        RETURNING *`,
-      [b.document_type_code, b.document_type_name, b.module || null, b.affects_stock, b.is_active],
+      [b.document_type_code, b.document_type_name, b.module || null, b.affects_stock, b.is_active, companyIdFromReq(req)],
     );
     res.status(201).json(r.rows[0]);
   } catch (err) {
