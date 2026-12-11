@@ -1,4 +1,5 @@
 const { listWarehouseBalances } = require('./stokHareketService');
+const { bomComponentNeed } = require('./bomExplosion');
 
 /**
  * MRP motoru — parametre destekli (konsol):
@@ -65,6 +66,19 @@ function addDays(dateStr, days) {
 
 function todayStr() {
     return toDateStr(new Date());
+}
+
+function addWorkingDays(dateStr, days, holidays = new Set()) {
+    const step = Number(days || 0) < 0 ? -1 : 1;
+    let left = Math.abs(Number(days || 0));
+    let cur = toDateStr(dateStr) || todayStr();
+    while (left > 0) {
+        cur = addDays(cur, step);
+        const wd = new Date(`${cur}T12:00:00Z`).getUTCDay();
+        if (wd === 0 || wd === 6 || holidays.has(cur)) continue;
+        left -= 1;
+    }
+    return cur;
 }
 
 /** Varsayılan konsol parametreleri */
@@ -280,7 +294,7 @@ async function loadBomChildren(pool) {
     const r = await pool.query(
         `SELECT ua.id AS bom_id, ua.finished_good_item_id, ua.quantity AS baz_miktar,
                 ua.min_quantity, ua.max_quantity, ua.is_default_for_wo,
-                us.component_item_id, us.quantity AS bilesen_miktar, us.uom_code
+                us.component_item_id, us.quantity AS bilesen_miktar, us.scrap_pct, us.uom_code
          FROM boms ua
          JOIN bom_lines us ON us.product_bom_id = ua.id
          WHERE ua.is_active IS DISTINCT FROM FALSE
@@ -553,8 +567,33 @@ async function loadIndependentDemand(pool, {
         log.info('SO_SKIP', 'Satış siparişleri çalışma tipine göre dahil edilmedi.');
     }
 
+    if (p.auto_fetch_forecasts) {
+        const fcParams = [];
+        let fcSql = `
+            SELECT item_id, quantity, requirement_date, requirement_no
+            FROM mrp_independent_requirements
+            WHERE is_active IS DISTINCT FROM FALSE
+              AND source = 'Tahmin'`;
+        if (firmaId) {
+            fcParams.push(firmaId);
+            fcSql += ` AND company_id = $${fcParams.length}`;
+        }
+        if (isYeriId) {
+            fcParams.push(isYeriId);
+            fcSql += ` AND (plant_id IS NULL OR plant_id = $${fcParams.length})`;
+        }
+        const fc = await safeQuery(pool, fcSql, fcParams);
+        (fc.rows || []).forEach((row) => {
+            const dt = toDateStr(row.requirement_date) || p.start_date;
+            if (dt && p.start_date && dt < p.start_date) return;
+            if (dt && p.end_date && dt > p.end_date) return;
+            bump(row.item_id, row.quantity, dt, `Tahmin:${row.requirement_no || ''}`);
+        });
+        if (log) log.info('FC_LIVE', `${(fc.rows || []).length} satış tahmini canlı okundu.`);
+    }
+
     // Satış tahmin iskeleti (manuel satırlar)
-    if (useFc && Array.isArray(p.forecast_rows)) {
+    if (useFc && !p.auto_fetch_forecasts && Array.isArray(p.forecast_rows)) {
         for (const row of p.forecast_rows) {
             const itemId = num(row.item_id);
             const qty = num(row.quantity);
@@ -568,8 +607,32 @@ async function loadIndependentDemand(pool, {
         }
     }
 
+    if (p.auto_fetch_mps) {
+        const mpsParams = [];
+        let mpsSql = `
+            SELECT id, plan_no, item_id, quantity, delivery_date, planned_start
+            FROM production_plans
+            WHERE status NOT IN ('Kapali', 'Iptal')`;
+        if (firmaId) {
+            mpsParams.push(firmaId);
+            mpsSql += ` AND company_id = $${mpsParams.length}`;
+        }
+        if (isYeriId) {
+            mpsParams.push(isYeriId);
+            mpsSql += ` AND plant_id = $${mpsParams.length}`;
+        }
+        const mps = await safeQuery(pool, mpsSql, mpsParams);
+        (mps.rows || []).forEach((row) => {
+            const dt = toDateStr(row.delivery_date) || toDateStr(row.planned_start) || p.start_date;
+            if (dt && p.start_date && dt < p.start_date) return;
+            if (dt && p.end_date && dt > p.end_date) return;
+            bump(row.item_id, row.quantity, dt, `MPS:${row.plan_no || row.id}`);
+        });
+        if (log) log.info('MPS_LIVE', `${(mps.rows || []).length} üretim planı canlı okundu.`);
+    }
+
     // MPS iskeleti
-    if (Array.isArray(p.mps_rows) && p.mps_rows.length) {
+    if (!p.auto_fetch_mps && Array.isArray(p.mps_rows) && p.mps_rows.length) {
         for (const row of p.mps_rows) {
             const itemId = num(row.item_id);
             const qty = num(row.quantity);
@@ -588,8 +651,8 @@ async function loadIndependentDemand(pool, {
 }
 
 function lotSize(net, stok, { ignoreMin = false } = {}) {
-    if (!(net > 0)) return { qty: 0, rule: 'YOK' };
-    if (ignoreMin) return { qty: net, rule: 'NET' };
+    if (!(net > 0)) return { qty: 0, rule: 'YOK', rounding: 0 };
+    if (ignoreMin) return { qty: net, rule: 'NET', rounding: 0 };
     let qty = net;
     const rules = [];
     const moq = num(stok.min_order_quantity);
@@ -607,7 +670,7 @@ function lotSize(net, stok, { ignoreMin = false } = {}) {
         qty = eoq;
         rules.push('EOQ');
     }
-    return { qty, rule: rules.join('+') || 'NET' };
+    return { qty, rule: rules.join('+') || 'NET', rounding: qty - net };
 }
 
 function isProduction(stok) {
@@ -628,6 +691,9 @@ async function calculateMrp(pool, {
     const p = defaultMrpParametre(parametre);
     const log = makeLogger();
     log.info('START', `MRP ufuk ${p.start_date} → ${p.end_date}`);
+
+    const holidayRows = await safeQuery(pool, `SELECT holiday_date FROM work_calendar_holidays`, []);
+    const holidaySet = new Set((holidayRows.rows || []).map((r) => toDateStr(r.holiday_date)).filter(Boolean));
 
     const stokMap = await loadItemMap(pool, {
         stokId: null,
@@ -652,7 +718,29 @@ async function calculateMrp(pool, {
         if (d.date) needDate.set(k, d.date);
     });
 
-    // Açık UE bileşenleri → bağımlı
+    const openWoRemaining = new Map();
+    {
+        const owParams = [];
+        let owSql = `
+            SELECT item_id,
+                   SUM(GREATEST(planned_quantity - COALESCE(produced_quantity,0), 0))::numeric AS kalan
+            FROM production_orders
+            WHERE status NOT IN ('Kapali', 'Iptal', 'Tamamlandi')
+              AND COALESCE(is_deleted, FALSE) = FALSE`;
+        if (isYeriId) {
+            owParams.push(isYeriId);
+            owSql += ` AND plant_id = $${owParams.length}`;
+        }
+        if (firmaId) {
+            owParams.push(firmaId);
+            owSql += ` AND company_id = $${owParams.length}`;
+        }
+        owSql += ' GROUP BY item_id';
+        const ow = await safeQuery(pool, owSql, owParams);
+        (ow.rows || []).forEach((r) => openWoRemaining.set(String(r.item_id), num(r.kalan)));
+    }
+
+    // Açık UE bileşenleri → bağımlı. Üst mamulün açık iş emri arzı ayrıca patlatılmaz.
     {
         const bParams = [];
         let bSql = `
@@ -691,7 +779,10 @@ async function calculateMrp(pool, {
         if (visitedExplosion.has(key) || job.depth > 12) continue;
         visitedExplosion.add(key);
 
-        const children = pickBomLinesForQty(bomByParent.get(String(job.stokId)) || [], job.qty);
+        const covered = job.depth === 0 ? (openWoRemaining.get(String(job.stokId)) || 0) : 0;
+        const explodeQty = Math.max(0, num(job.qty) - covered);
+        if (explodeQty <= 0) continue;
+        const children = pickBomLinesForQty(bomByParent.get(String(job.stokId)) || [], explodeQty);
         if (!children.length && p.bulk_explode_warning === 'uyar') {
             const st = stokMap.get(String(job.stokId));
             if (st && isProduction(st)) {
@@ -700,15 +791,19 @@ async function calculateMrp(pool, {
         }
         const parent = stokMap.get(String(job.stokId));
         for (const ch of children) {
-            const baz = num(ch.baz_miktar) || 1;
-            const need = (num(ch.bilesen_miktar) / baz) * num(job.qty);
+            const need = bomComponentNeed({
+                parentQty: explodeQty,
+                componentQty: ch.bilesen_miktar,
+                baseQty: ch.baz_miktar,
+                scrapPct: ch.scrap_pct,
+            });
             if (need <= 0) continue;
             explodeCount += 1;
             const cid = String(ch.component_item_id);
             bagimli.set(cid, (bagimli.get(cid) || 0) + need);
             if (!parentOf.has(cid)) parentOf.set(cid, Number(job.stokId));
             const lead = num(parent?.lead_time_days);
-            const childDate = job.date ? addDays(job.date, -lead) : null;
+            const childDate = job.date ? addWorkingDays(job.date, -lead, holidaySet) : null;
             if (childDate && (!needDate.has(cid) || childDate < needDate.get(cid))) {
                 needDate.set(cid, childDate);
             }
@@ -774,9 +869,11 @@ async function calculateMrp(pool, {
             ? Math.max(0, hedefOrtalama - Math.max(0, afterDemand))
             : 0;
         const netRaw = Math.max(0, brut + emniyet + Math.max(ropGap, bandGap) - eldeki - siparis - uretim);
-        const lot = lotSize(netRaw, s, { ignoreMin: p.ignore_min_production_qty });
+        const ignoreMin = isProduction(s) ? p.ignore_min_production_qty : p.ignore_min_purchase_qty;
+        const lot = lotSize(netRaw, s, { ignoreMin });
         const onerilen = lot.qty;
         const lotRule = lot.rule;
+        const lotRounding = lot.rounding || 0;
         let oneri = 'Yeterli';
         if (onerilen > 0) oneri = isProduction(s) ? 'Üretim emri' : 'Satınalma';
 
@@ -785,8 +882,11 @@ async function calculateMrp(pool, {
             ihtiyacTarihi = p.start_date;
         }
         const planlananBaslangic = ihtiyacTarihi
-            ? addDays(ihtiyacTarihi, -num(s.lead_time_days))
-            : addDays(p.start_date, -num(s.lead_time_days));
+            ? addWorkingDays(ihtiyacTarihi, -num(s.lead_time_days), holidaySet)
+            : addWorkingDays(p.start_date, -num(s.lead_time_days), holidaySet);
+        if (planlananBaslangic && planlananBaslangic < todayStr()) {
+            log.warn('PAST_START_DATE', `${s.item_code}: planlanan başlangıç ${planlananBaslangic} bugünden önce.`);
+        }
 
         results.push({
             id: s.id,
@@ -813,6 +913,7 @@ async function calculateMrp(pool, {
             net_requirement: netRaw,
             suggested_quantity: onerilen,
             lot_rule: lotRule,
+            lot_rounding_qty: lotRounding,
             suggestion: oneri,
             requirement_date: ihtiyacTarihi,
             planned_start: planlananBaslangic,
@@ -826,6 +927,42 @@ async function calculateMrp(pool, {
         if (b.net_requirement !== a.net_requirement) return b.net_requirement - a.net_requirement;
         return String(a.item_code).localeCompare(String(b.item_code), 'tr');
     });
+
+    if (p.consider_rough_capacity) {
+        const load = await safeQuery(pool, `
+            SELECT m.id, m.center_code,
+                   COALESCE(m.daily_capacity_hours, 8) * 7 AS available_hours,
+                   COALESCE(SUM(
+                     CASE WHEN ue.id IS NOT NULL
+                       AND COALESCE(ue.status, '') NOT IN ('Kapali', 'Iptal')
+                       AND GREATEST(COALESCE(op.planned_quantity,0) - COALESCE(op.produced_quantity,0), 0) > 0
+                     THEN GREATEST(COALESCE(op.planned_quantity,0) - COALESCE(op.produced_quantity,0), 0) * 0.1
+                     ELSE 0 END
+                   ), 0) AS load_hours
+            FROM work_centers m
+            LEFT JOIN production_order_operations op ON op.work_center_id = m.id
+            LEFT JOIN production_orders ue ON ue.id = op.order_id
+            GROUP BY m.id, m.center_code, m.daily_capacity_hours
+        `, []);
+        const overloaded = (load.rows || []).filter((r) => num(r.available_hours) > 0 && num(r.load_hours) > num(r.available_hours));
+        for (const wc of overloaded) {
+            const items = await safeQuery(pool, `
+                SELECT DISTINCT r.item_id, i.item_code
+                FROM routing_operations ro
+                JOIN routings r ON r.id = ro.route_id
+                JOIN items i ON i.id = r.item_id
+                WHERE ro.work_center_id = $1
+            `, [wc.id]);
+            const codes = new Set((items.rows || []).map((x) => String(x.item_id)));
+            for (const row of results) {
+                if (!codes.has(String(row.item_id))) continue;
+                log.warn('CAPACITY_OVERLOAD', `${row.item_code}: ${wc.center_code} iş merkezi kapasitesi %100 üzerinde.`);
+            }
+            if (!(items.rows || []).length) {
+                log.warn('CAPACITY_OVERLOAD', `${wc.center_code} iş merkezi kapasitesi %100 üzerinde.`);
+            }
+        }
+    }
 
     const filtered = results.filter((r) =>
         stokId
@@ -923,7 +1060,7 @@ async function mrpCalistir(client, {
         const hv = hareketMap.get(String(r.item_id)) || { receipt_total: 0, issue_total: 0 };
         r.receipt_total = hv.receipt_total;
         r.issue_total = hv.issue_total;
-        r.open_work_order_qty = num(r.planned_production);
+        r.planned_production = num(r.planned_production);
         await client.query(
             `INSERT INTO mrp_results (
                 run_id, item_id, bom_level, source_item_id,
@@ -931,8 +1068,8 @@ async function mrpCalistir(client, {
                 safety_stock, reorder_point, available_stock,
                 open_purchase_qty, planned_production, net_requirement, suggested_quantity,
                 suggestion, requirement_date, planned_start, uom_code,
-                min_stock, max_stock, target_average, receipt_total, issue_total, open_work_order_qty,
-                lot_rule, run_no, company_id, plant_id
+                min_stock, max_stock, target_average, receipt_total, issue_total,
+                lot_rule, run_no, company_id, plant_id, lot_rounding_qty
              ) VALUES (
                 $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,
                 $19,$20,$21,$22,$23,$24,$25,$26,$27,$28
@@ -944,8 +1081,9 @@ async function mrpCalistir(client, {
                 r.open_purchase_qty, r.planned_production, r.net_requirement, r.suggested_quantity,
                 r.suggestion, r.requirement_date, r.planned_start, r.uom_code,
                 r.min_stock || 0, r.max_stock || 0, r.target_average || 0,
-                r.receipt_total || 0, r.issue_total || 0, r.open_work_order_qty || 0,
+                r.receipt_total || 0, r.issue_total || 0,
                 r.lot_rule || null, calisma.run_no || null, safeFirma || null, safeIsYeri || null,
+                r.lot_rounding_qty || 0,
             ]
         );
     }
@@ -1064,7 +1202,7 @@ async function buildMrpRapor(pool, runId) {
     const ue = await safeQuery(
         pool,
         `SELECT item_id,
-                SUM(GREATEST(planned_quantity - COALESCE(produced_quantity,0), 0))::numeric AS open_work_order_qty,
+                SUM(GREATEST(planned_quantity - COALESCE(produced_quantity,0), 0))::numeric AS planned_production,
                 COUNT(*)::int AS isemri_adet
          FROM production_orders
          WHERE status NOT IN ('Kapali', 'Iptal', 'Tamamlandi')
@@ -1097,7 +1235,7 @@ async function buildMrpRapor(pool, runId) {
             ...r,
             receipt_total: num(r.receipt_total) || hv.receipt_total,
             issue_total: num(r.issue_total) || hv.issue_total,
-            open_work_order_qty: num(r.open_work_order_qty) || num(u.open_work_order_qty),
+            planned_production: num(r.planned_production) || num(u.planned_production),
             isemri_adet: num(u.isemri_adet),
             acik_sa_adet: num(s.sa_adet),
             acik_sa_miktar: num(s.acik_sa) || num(r.open_purchase_qty),

@@ -2290,7 +2290,7 @@ const MODULES = [
         numeratorSeri: 'SATINALMA_TALEP',
         codeField: 'requisition_no',
         nameField: 'description',
-        approveAction: { label: 'Onayla + E-posta', path: '/satin-alma-talepleri/{id}/onayla' },
+        approveAction: { label: 'Onayla + E-posta', path: '/satin-alma-talepleri/{id}/onayla', description: 'Talebi onaylar ve tedarikçiye e-posta kuyruğuna alır.' },
         filters: [
           { key: 'requisition_no', label: 'Talep no' },
           { key: 'status', label: 'Durum' },
@@ -2299,6 +2299,10 @@ const MODULES = [
           { key: 'requisition_no', label: 'Talep', mono: true },
           { key: 'status', label: 'Durum' },
           { key: 'description', label: 'Açıklama' },
+          { key: 'requisition_date', label: 'Talep Tarihi' },
+          { key: 'supplier_name', label: 'Tedarikçi' },
+          { key: 'target_delivery_date', label: 'Hedef Teslim' },
+          { key: 'source_mrp_no', label: 'Kaynak MRP No', mono: true },
         ],
         masterFields: [
           { key: 'requisition_no', label: 'Talep no', code: true },
@@ -3966,6 +3970,7 @@ const MODULES = [
           { key: 'plan_no', label: 'Plan no' },
           { key: 'item_code', label: 'Stok kodu' },
           { key: 'status', label: 'Durum' },
+          { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', queryParam: true },
         ],
         columns: [
           { key: 'plan_no', label: 'Plan', mono: true },
@@ -3973,7 +3978,7 @@ const MODULES = [
           { key: 'item_name', label: 'Ad' },
           { key: 'quantity', label: 'Miktar' },
           { key: 'delivery_date', label: 'Teslim' },
-          { key: 'is_started', label: 'Başlatıldı' },
+          { key: 'plant_code', label: 'İş yeri', mono: true },
           { key: 'status', label: 'Durum' },
           { key: 'order_no', label: 'Emir', mono: true },
         ],
@@ -3985,7 +3990,7 @@ const MODULES = [
           { key: 'quantity', label: 'Miktar', type: 'number', required: true, group: 'kimlik' },
           { key: 'planned_start', label: 'Planlanan başlangıç', type: 'datetime', group: 'planlama' },
           { key: 'delivery_date', label: 'Teslim tarihi', type: 'date', group: 'planlama' },
-          { key: 'is_started', label: 'Başlatıldı', type: 'checkbox', group: 'status' },
+          { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', group: 'organizasyon' },
           { key: 'is_fixed', label: 'Sabit', type: 'checkbox', group: 'status' },
           { key: 'material', label: 'Malzeme (MRP)', type: 'checkbox', group: 'status' },
           { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Baslatildi', 'Kapali', 'Iptal'], group: 'status' },
@@ -3998,7 +4003,7 @@ const MODULES = [
         },
         detailFields: [],
         detailKey: null,
-        defaults: { status: 'Acik', is_started: false, is_fixed: false, material: false },
+        defaults: { status: 'Acik', is_fixed: false, material: false },
       },
       {
         id: 'mrp-parametre',
@@ -4131,10 +4136,8 @@ const MODULES = [
         readOnly: true,
         hideActions: true,
         banner: 'Anlık hesap (what-if). Resmi çalışma MRP Konsol üzerinden kaydedilir.',
-        mrpTalepAction: true,
-        mrpUretimAction: true,
-        mrpCalistirAction: true,
         filters: [
+          { key: 'parameter_set_id', label: 'Parametre seti', type: 'lookup', lookup: 'mrp-parametreler', valueKey: 'id', labelKey: 'description', codeKey: 'parameter_code', queryParam: true },
           { key: 'item_code', label: 'Stok kodu' },
           { key: 'suggestion', label: 'Öneri' },
         ],
@@ -4179,9 +4182,13 @@ const MODULES = [
           { key: 'dependent_demand', label: 'Bağımlı' },
           { key: 'safety_stock', label: 'Emniyet' },
           { key: 'available_stock', label: 'Eldeki' },
+          { key: 'open_purchase_qty', label: 'Açık SA' },
+          { key: 'planned_production', label: 'Açık UE' },
           { key: 'net_requirement', label: 'Net' },
           { key: 'suggested_quantity', label: 'Öneri miktar' },
+          { key: 'converted_quantity', label: 'Dönüşen' },
           { key: 'lot_rule', label: 'Lot kuralı' },
+          { key: 'lot_rounding_qty', label: 'Lot yuvarlama' },
           { key: 'suggestion', label: 'Öneri' },
           { key: 'donusturuldu', label: 'Dönüştü' },
           { key: 'donusum_document_no', label: 'Belge' },
@@ -17061,14 +17068,22 @@ async function openScreen(id, opts = {}) {
     if (screen.mrpSonucMode) {
       // Son seçilen veya en son MRP çalışmasının sonuçları
       let calismaId = state.mrpCalismaId;
+      let calismaNo = '';
       if (!calismaId) {
         const calismalar = await api('/mrp/calismalar');
-        calismaId = Array.isArray(calismalar) && calismalar[0] ? calismalar[0].id : null;
+        const son = Array.isArray(calismalar)
+          ? (calismalar.find((c) => c.status === 'Tamamlandi') || calismalar[0])
+          : null;
+        calismaId = son ? son.id : null;
+        calismaNo = son?.run_no || '';
         state.mrpCalismaId = calismaId;
       }
       data = calismaId ? await api(`/mrp/calismalar/${calismaId}/sonuclar`) : [];
+      if (Array.isArray(data)) {
+        data = data.map((r) => ({ ...r, run_no: r.run_no || calismaNo }));
+      }
       if (banner && calismaId) {
-        banner.textContent = `${screen.title} · çalışma #${calismaId} · UI build 20261017u`;
+        banner.textContent = `${screen.title} · ${calismaNo || ('çalışma #' + calismaId)} · UI build 20261017u`;
       }
     } else {
       data = await api(
@@ -17852,7 +17867,8 @@ function fieldControl(field, value, attrName = 'data-master', extraAttrs = '', c
     return `<input type="number" ${name} value="${escAttr(v)}" ${dis} ${req} />`;
   }
   if (field.type === 'date') {
-    const dv = v ? String(v).slice(0, 10) : '';
+    const rawDate = v == null ? '' : String(v);
+    const dv = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : '';
     return `<input type="date" ${name} value="${escAttr(dv)}" ${dis} ${req} />`;
   }
   if (field.type === 'datetime') {
@@ -19950,9 +19966,11 @@ function mrpSelect(key, label, value, options, readonly) {
 }
 
 function mrpDate(key, label, value, readonly) {
+  const raw = value == null ? '' : String(value);
+  const iso = /^\d{4}-\d{2}-\d{2}/.test(raw) ? raw.slice(0, 10) : '';
   return `<label class="mrp-field">
     <span>${escapeHtml(label)}</span>
-    <input type="date" data-mrp-param="${escapeHtml(key)}" value="${escapeHtml(value || '')}" ${readonly ? 'readonly' : ''} />
+    <input type="date" data-mrp-param="${escapeHtml(key)}" value="${escapeHtml(iso)}" ${readonly ? 'readonly' : ''} />
   </label>`;
 }
 
@@ -20082,7 +20100,7 @@ function renderMrpParametrePane(rec, opts = {}) {
         ${mrpToggle('past_demand_to_today', 'Geçmiş tarihli ihtiyaç önerileri bugüne açılsın', p.past_demand_to_today, readonly)}
         ${mrpToggle('supply_in_period_as_available', 'Üretim/sipariş süresi içindeki arzlar eldeki sayılsın', p.supply_in_period_as_available, readonly)}
         ${mrpToggle('consider_rough_capacity', 'Kaba kapasite planlama detayları dikkate alınsın', p.consider_rough_capacity, readonly)}
-        ${mrpToggle('ignore_safety_stock', 'Emniyet stok miktarını dikkate alma!', p.ignore_safety_stock, readonly)}
+        ${mrpToggle('ignore_safety_stock', 'Emniyet stok miktarını hesaba katma', p.ignore_safety_stock, readonly)}
         ${mrpToggle('ignore_safety_when_no_demand', 'Talebi olmayan kalemde emniyet stoğu yoksay', p.ignore_safety_when_no_demand, readonly)}
       </div>
       <div class="mrp-field-row">
@@ -20115,11 +20133,11 @@ function renderMrpParametrePane(rec, opts = {}) {
       <div class="mrp-toggle-grid">
         ${mrpToggle('consider_po', 'Satınalma siparişleri dikkate alınsın', p.consider_po, readonly)}
         ${mrpToggle('open_po_as_on_hand', 'Açık SA sipariş miktarı eldeki sayılsın', p.open_po_as_on_hand, readonly)}
-        ${mrpToggle('ignore_frozen_po', 'SA donuk dönem parametreleri dikkate alınmasın!', p.ignore_frozen_po, readonly)}
+        ${mrpToggle('ignore_frozen_po', 'Satınalma donuk dönem parametrelerini yok say', p.ignore_frozen_po, readonly)}
         ${mrpToggle('consider_pr', 'Satınalma talepleri dikkate alınsın', p.consider_pr, readonly)}
         ${mrpToggle('open_pr_as_on_hand', 'Açık SA talep miktarı eldeki sayılsın', p.open_pr_as_on_hand, readonly)}
-        ${mrpToggle('ignore_po_without_delivery_date', 'Teslimat tarihi olmayan siparişler dikkate alınmasın!', p.ignore_po_without_delivery_date, readonly)}
-        ${mrpToggle('ignore_min_purchase_qty', 'Minimum satınalma miktarı dikkate alınmasın!', p.ignore_min_purchase_qty, readonly)}
+        ${mrpToggle('ignore_po_without_delivery_date', 'Teslim tarihi boş satınalma siparişlerini hariç tut', p.ignore_po_without_delivery_date, readonly)}
+        ${mrpToggle('ignore_min_purchase_qty', 'Minimum satınalma miktarını uygulama', p.ignore_min_purchase_qty, readonly)}
         ${mrpToggle('check_po_approval', 'SA siparişlerinde onay kontrolü yapılsın', p.check_po_approval, readonly)}
         ${mrpToggle('check_pr_approval', 'SA taleplerinde onay kontrolü yapılsın', p.check_pr_approval, readonly)}
       </div>
@@ -20136,7 +20154,7 @@ function renderMrpParametrePane(rec, opts = {}) {
       </div>
       <div class="mrp-toggle-grid">
         ${mrpToggle('check_so_approval', 'Satış siparişlerinde onay kontrolü yapılsın', p.check_so_approval, readonly)}
-        ${mrpToggle('ignore_so_without_ship_date', 'Sevk tarihi olmayan siparişler dikkate alınmasın!', p.ignore_so_without_ship_date, readonly)}
+        ${mrpToggle('ignore_so_without_ship_date', 'Sevk tarihi boş satış siparişlerini hariç tut', p.ignore_so_without_ship_date, readonly)}
         ${mrpToggle('auto_fetch_forecasts', 'Satış tahminleri otomatik getirilsin', p.auto_fetch_forecasts, readonly)}
       </div>
     </details>
@@ -20157,7 +20175,7 @@ function renderMrpParametrePane(rec, opts = {}) {
           { value: 'dahil', label: 'Planlı iş emirlerini dahil et' },
           { value: 'kesin', label: 'Yalnızca kesin' },
         ], readonly)}
-        ${mrpSelect('wo_consume_mode', 'İşemri malzeme tüketim tipi', p.wo_consume_mode, [
+        ${mrpSelect('wo_consume_mode', 'İş Emri - Üretim malzeme tüketimi', p.wo_consume_mode, [
           { value: 'standart', label: 'Standart' },
           { value: 'geriye', label: 'Geriye dönük' },
           { value: 'ileri', label: 'İleri' },
@@ -20165,8 +20183,8 @@ function renderMrpParametrePane(rec, opts = {}) {
       </div>
       <div class="mrp-toggle-grid">
         ${mrpToggle('open_wo_as_on_hand', 'Açık iş emri miktarı eldeki sayılsın', p.open_wo_as_on_hand, readonly)}
-        ${mrpToggle('ignore_frozen_production', 'Üretim donuk dönem parametreleri dikkate alınmasın!', p.ignore_frozen_production, readonly)}
-        ${mrpToggle('ignore_min_production_qty', 'Minimum üretim miktarı dikkate alınmasın!', p.ignore_min_production_qty, readonly)}
+        ${mrpToggle('ignore_frozen_production', 'Üretim donuk dönem parametrelerini yok say', p.ignore_frozen_production, readonly)}
+        ${mrpToggle('ignore_min_production_qty', 'Minimum üretim miktarını uygulama', p.ignore_min_production_qty, readonly)}
         ${mrpToggle('allow_param_change_during_run', 'MRP oluştururken parametrelerin değiştirilmesine izin verilsin', p.allow_param_change_during_run, readonly)}
         ${mrpToggle('auto_fetch_mps', 'Ana üretim çizelgeleri (MPS) otomatik getirilsin', p.auto_fetch_mps, readonly)}
         ${mrpToggle('lead_time_from_routing', 'Üretim temin süresi ürün rotasından hesaplansın', p.lead_time_from_routing, readonly)}
@@ -20246,7 +20264,7 @@ function renderMrpKapsamPane(rec, opts = {}) {
       </div>
       <div class="mrp-scope-col">
         ${renderMrpEditableScopeRows('forecast_rows', p.forecast_rows, 'forecast_code', 'description', readonly)}
-        ${mrpScopeTable('İşemri tipleri', wotRows)}
+        ${mrpScopeTable('İş Emri - Üretim tipleri', wotRows)}
         ${mrpScopeTable('Satınalma siparişleri (hareket kodu)', poRows)}
       </div>
     </div>
@@ -20278,7 +20296,7 @@ function renderMrpSonucPane(rec) {
         <td class="num">${escapeHtml(fmt(r.max_stock))}</td>
         <td class="num">${escapeHtml(fmt(r.target_average))}</td>
         <td class="num">${escapeHtml(fmt(r.open_purchase_qty))}</td>
-        <td class="num">${escapeHtml(fmt(r.open_work_order_qty ?? r.planned_production))}</td>
+        <td class="num">${escapeHtml(fmt(r.planned_production))}</td>
         <td class="num">${escapeHtml(fmt(r.receipt_total))}</td>
         <td class="num">${escapeHtml(fmt(r.issue_total))}</td>
         <td class="num">${escapeHtml(fmt(r.net_requirement))}</td>
@@ -20642,6 +20660,13 @@ async function createMrpRequisitions() {
   const sel = selectedRow();
   const body = {};
   if (sel?.item_id) body.stok_idler = [sel.item_id];
+  if (sel?.id) body.result_id = sel.id;
+  if (sel?.suggested_quantity != null) {
+    const kalan = Number(sel.suggested_quantity) - Number(sel.converted_quantity || 0);
+    const girilen = window.prompt('Dönüştürülecek miktar', String(kalan > 0 ? kalan : sel.suggested_quantity));
+    if (girilen == null) return;
+    body.quantity = Number(girilen);
+  }
   const runId = state.mrpCalismaId || state.formRecord?.id;
   if ((screen?.mrpSonucMode || screen?.mrpKonsol) && runId) body.run_id = runId;
   if (getActiveCompanyId()) body.company_id = getActiveCompanyId();
@@ -20656,6 +20681,13 @@ async function createMrpProductionOrders() {
   const sel = selectedRow();
   const body = {};
   if (sel?.item_id) body.stok_idler = [sel.item_id];
+  if (sel?.id) body.result_id = sel.id;
+  if (sel?.suggested_quantity != null) {
+    const kalan = Number(sel.suggested_quantity) - Number(sel.converted_quantity || 0);
+    const girilen = window.prompt('Dönüştürülecek miktar', String(kalan > 0 ? kalan : sel.suggested_quantity));
+    if (girilen == null) return;
+    body.quantity = Number(girilen);
+  }
   const runId = state.mrpCalismaId || state.formRecord?.id;
   if ((screen?.mrpSonucMode || screen?.mrpKonsol) && runId) body.run_id = runId;
   if (getActiveCompanyId()) body.company_id = getActiveCompanyId();

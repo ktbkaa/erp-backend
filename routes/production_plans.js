@@ -10,13 +10,15 @@ async function getPlan(id) {
     const r = await pool.query(
         `
         SELECT up.*,
+               (up.status = 'Baslatildi') AS is_started,
                s.item_code, s.item_name, s.uom_code AS stok_birim,
-               ue.order_no,
+               ue.order_no, iy.plant_code, iy.plant_name,
                f.company_code, f.company_name
         FROM production_plans up
         JOIN items s ON s.id = up.item_id
         LEFT JOIN production_orders ue ON ue.id = up.production_order_id
         LEFT JOIN companies f ON f.id = up.company_id
+        LEFT JOIN plants iy ON iy.id = up.plant_id
         WHERE up.id = $1
         `,
         [id]
@@ -44,6 +46,10 @@ router.get('/', async (req, res) => {
         if (req.query.item_code) {
             params.push(`%${req.query.item_code}%`);
             where.push(`s.item_code ILIKE $${params.length}`);
+        }
+        if (req.query.plant_id) {
+            params.push(Number(req.query.plant_id));
+            where.push(`up.plant_id = $${params.length}`);
         }
         const sql = `
             SELECT up.id
@@ -92,50 +98,61 @@ router.post('/', async (req, res) => {
         const {
             plan_no, company_id, item_id, quantity, uom_code,
             planned_start, delivery_date, is_started, is_fixed,
-            status, material: malzeme, mrp_result_id, description,
+            status, material: malzeme, mrp_result_id, description, plant_id,
         } = req.body || {};
         if (!item_id || quantity == null || Number(quantity) <= 0) {
             return res.status(400).json({ hata: 'item_id ve pozitif miktar zorunlu.' });
         }
         const id = await withTransaction(pool, async (client) => {
             const no = plan_no || (await nextDocumentNo(client, 'URETIM_PLAN'));
+            const planCompany = company_id || companyIdFromReq(req) || null;
+            let planPlant = plant_id || null;
+            if (!planPlant && planCompany) {
+                const pl = await client.query(
+                    'SELECT id FROM plants WHERE company_id=$1 ORDER BY id LIMIT 1',
+                    [planCompany],
+                );
+                planPlant = pl.rows[0]?.id || null;
+            }
+            if (!planPlant) throw new Error('Üretim planı için iş yeri zorunlu.');
+            const planStatus = status || (is_started ? 'Baslatildi' : 'Acik');
             const r = await client.query(
                 `
                 INSERT INTO production_plans
-                    (plan_no, company_id, item_id, quantity, uom_code,
-                     planned_start, delivery_date, is_started, is_fixed,
+                    (plan_no, company_id, plant_id, item_id, quantity, uom_code,
+                     planned_start, delivery_date, is_fixed,
                      status, material, mrp_result_id, description)
-                VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8,FALSE),COALESCE($9,FALSE),
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9,FALSE),
                         COALESCE($10,'Acik'),COALESCE($11,FALSE),$12,$13)
                 RETURNING id
                 `,
                 [
                     no,
-                    company_id || companyIdFromReq(req) || null,
+                    planCompany,
+                    planPlant,
                     item_id,
                     quantity,
                     uom_code || null,
                     planned_start || null,
                     delivery_date || null,
-                    typeof is_started === 'boolean' ? is_started : null,
                     typeof is_fixed === 'boolean' ? is_fixed : null,
-                    status || null,
+                    planStatus,
                     typeof malzeme === 'boolean' ? malzeme : null,
                     mrp_result_id || null,
                     description || null,
                 ]
             );
             const planId = r.rows[0].id;
-            const planCompany = company_id || companyIdFromReq(req);
+            const lineCompany = company_id || companyIdFromReq(req);
             const lines = Array.isArray(req.body.lines) && req.body.lines.length
                 ? req.body.lines
                 : [{ item_id, quantity, due_date: delivery_date || null, priority: 10 }];
             for (const line of lines) {
-                if (!line.item_id || !(Number(line.quantity) > 0) || !planCompany) continue;
+                if (!line.item_id || !(Number(line.quantity) > 0) || !lineCompany) continue;
                 await client.query(
                     `INSERT INTO production_plan_lines (plan_id, company_id, item_id, due_date, quantity, priority, line_status)
                      VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,'Acik'))`,
-                    [planId, planCompany, line.item_id, line.due_date || delivery_date || null, line.quantity, line.priority || 10, line.line_status || null],
+                    [planId, lineCompany, line.item_id, line.due_date || delivery_date || null, line.quantity, line.priority || 10, line.line_status || null],
                 );
             }
             return planId;
@@ -151,8 +168,8 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
     try {
         const fields = [
-            'company_id', 'item_id', 'quantity', 'uom_code',
-            'planned_start', 'delivery_date', 'is_started', 'is_fixed',
+            'company_id', 'plant_id', 'item_id', 'quantity', 'uom_code',
+            'planned_start', 'delivery_date', 'is_fixed',
             'status', 'material', 'mrp_result_id', 'description',
         ];
         const sets = [];
@@ -162,6 +179,10 @@ router.put('/:id', async (req, res) => {
                 params.push(req.body[f]);
                 sets.push(`${f}=$${params.length}`);
             }
+        }
+        if (req.body.is_started !== undefined && req.body.status === undefined) {
+            params.push(req.body.is_started ? 'Baslatildi' : 'Acik');
+            sets.push(`status=$${params.length}`);
         }
         if (!sets.length) return res.status(400).json({ hata: 'Güncellenecek alan yok.' });
         const r = await pool.query(
@@ -214,7 +235,7 @@ router.post('/:id/cevir', async (req, res) => {
                 throw new Error(`Plan durumu çevrilemez: ${plan.status}`);
             }
 
-            let isYeriId = body.plant_id || null;
+            let isYeriId = body.plant_id || plan.plant_id || null;
             let hmDepo = body.component_warehouse_id || null;
             let mamDepo = body.fg_warehouse_id || null;
             let agacId = body.product_bom_id || null;
@@ -284,8 +305,7 @@ router.post('/:id/cevir', async (req, res) => {
                 `
                 UPDATE production_plans SET
                     production_order_id = $2,
-                    status = 'Baslatildi',
-                    is_started = TRUE
+                    status = 'Baslatildi'
                 WHERE id = $1
                 `,
                 [planId, emir.rows[0].id]

@@ -360,7 +360,8 @@ router.get('/', async (req, res, next) => {
     if (itemIds.length || itemId) {
       const ids = itemId ? [itemId] : itemIds;
       const sa = await pool.query(
-        `SELECT ss.item_id, st.item_code, st.item_name, st.uom_code,
+        `SELECT DISTINCT ON (ss.id)
+                ss.id AS line_id, ss.item_id, st.item_code, st.item_name, st.uom_code,
                 s.order_no, s.order_date, s.delivery_date, ss.delivery_date AS line_delivery_date,
                 GREATEST(ss.quantity - COALESCE(ss.received_quantity,0), 0)::numeric AS open_qty
          FROM purchase_order_lines ss
@@ -369,11 +370,16 @@ router.get('/', async (req, res, next) => {
          WHERE s.status NOT IN ('Iptal', 'Kapali')
            AND ss.item_id = ANY($1::int[])
            AND GREATEST(ss.quantity - COALESCE(ss.received_quantity,0), 0) > 0
-         ORDER BY COALESCE(ss.delivery_date, s.delivery_date, s.order_date), s.id`,
+         ORDER BY ss.id, COALESCE(ss.delivery_date, s.delivery_date, s.order_date), s.id`,
         [ids]
       );
+      const seenPo = new Set();
       for (const r of sa.rows) {
-        const tarih = toDateStr(r.line_delivery_date || r.delivery_date || r.order_date || ufukBas);
+        if (seenPo.has(r.line_id)) continue;
+        seenPo.add(r.line_id);
+        const teslim = r.line_delivery_date || r.delivery_date;
+        if (parametre.ignore_po_without_delivery_date && !teslim) continue;
+        const tarih = toDateStr(teslim || r.order_date || ufukBas);
         if (!inDateRange(tarih, baslangic, bitis)) continue;
         const qty = Number(r.open_qty) || 0;
         pushRow(rows, {

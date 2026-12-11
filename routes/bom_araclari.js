@@ -4,6 +4,7 @@ const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { bomComponentNeed } = require('../src/services/bomExplosion');
 
 /** Seçili firmaya ait ağaçlar (ua.company_id veya mamul stok firması) */
 function bomCompanyClause(firmaId, params) {
@@ -140,7 +141,12 @@ router.get('/patlatma', async (req, res) => {
                 const c = children[idx];
                 const birimMiktar = Number(c.quantity) || 0;
                 const scrap = Math.max(0, Number(c.scrap_pct) || 0);
-                const toplam = birimMiktar * parentQty * (1 + scrap / 100);
+                const toplam = bomComponentNeed({
+                    parentQty,
+                    componentQty: birimMiktar,
+                    baseQty: 1,
+                    scrapPct: scrap,
+                });
                 const nodePath = [...path, c.item_code];
                 const line = {
                     level,

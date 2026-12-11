@@ -30,10 +30,22 @@ function num(v) {
 /** Anlık MRP listesi (çalışma kaydetmeden) */
 router.get('/', async (req, res, next) => {
     try {
+        let parametre = {};
+        if (req.query.parameter_set_id) {
+            const set = await pool.query('SELECT * FROM mrp_parameter_sets WHERE id=$1', [Number(req.query.parameter_set_id)]);
+            if (set.rows[0]) {
+                parametre = {
+                    ...(set.rows[0].parameters_json || {}),
+                    start_date: set.rows[0].start_date || set.rows[0].parameters_json?.start_date,
+                    end_date: set.rows[0].end_date || set.rows[0].parameters_json?.end_date,
+                };
+            }
+        }
         const liste = await calculateMrp(pool, {
-            isYeriId: req.query.plant_id ? Number(req.query.plant_id) : null,
-            firmaId: req.query.company_id ? Number(req.query.company_id) : null,
+            isYeriId: req.query.plant_id ? Number(req.query.plant_id) : (parametre.plant_id || null),
+            firmaId: req.query.company_id ? Number(req.query.company_id) : companyIdFromReq(req),
             stokId: req.query.item_id ? Number(req.query.item_id) : null,
+            parametre,
         });
         res.json(liste);
     } catch (err) {
@@ -192,7 +204,9 @@ router.get('/calismalar', async (req, res, next) => {
             where.push(`run_no ILIKE $${params.length}`);
         }
         const r = await pool.query(
-            `SELECT * FROM mrp_runs WHERE ${where.join(' AND ')} ORDER BY id DESC LIMIT 100`,
+            `SELECT * FROM mrp_runs WHERE ${where.join(' AND ')}
+             ORDER BY CASE WHEN status = 'Tamamlandi' THEN 0 ELSE 1 END, id DESC
+             LIMIT 100`,
             params,
         );
         res.json(r.rows);
@@ -309,7 +323,7 @@ function renderMrpRaporHtml(rapor) {
       <td class="num">${n4(r.max_stock)}</td>
       <td class="num">${n4(r.target_average)}</td>
       <td class="num">${n4(r.open_purchase_qty)}</td>
-      <td class="num">${n4(r.open_work_order_qty || r.planned_production)}</td>
+      <td class="num">${n4(r.planned_production)}</td>
       <td class="num">${n4(r.receipt_total)}</td>
       <td class="num">${n4(r.issue_total)}</td>
       <td class="num">${n4(r.net_requirement)}</td>
@@ -375,8 +389,8 @@ function mapParametreSetRow(row) {
     const parametre = defaultMrpParametre({
         ...(row.parameters_json || {}),
         parameter_code: row.parameter_code || (row.parameters_json || {}).parameter_code,
-        start_date: row.start_date || (row.parameters_json || {}).start_date,
-        end_date: row.end_date || (row.parameters_json || {}).end_date,
+        start_date: String(row.start_date || (row.parameters_json || {}).start_date || '').slice(0, 10) || null,
+        end_date: String(row.end_date || (row.parameters_json || {}).end_date || '').slice(0, 10) || null,
         notes: row.notes != null ? row.notes : (row.parameters_json || {}).notes,
     });
     return {
@@ -448,8 +462,8 @@ router.post('/parametreler', async (req, res, next) => {
                     num(req.body.company_id) || companyIdFromReq(req),
                     num(req.body.plant_id),
                     JSON.stringify(parametre),
-                    parametre.start_date,
-                    parametre.end_date,
+                    String(parametre.start_date || '').slice(0, 10) || null,
+                    String(parametre.end_date || '').slice(0, 10) || null,
                     parametre.notes || null,
                     typeof req.body.is_active === 'boolean' ? req.body.is_active : true,
                     trimOrNull(req.headers['x-kullanici-kodu']) || trimOrNull(req.body.created_by),
@@ -502,8 +516,8 @@ router.put('/parametreler/:id', async (req, res, next) => {
                 num(req.body.company_id) != null ? num(req.body.company_id) : prev.company_id,
                 num(req.body.plant_id) != null ? num(req.body.plant_id) : prev.plant_id,
                 JSON.stringify(parametre),
-                parametre.start_date,
-                parametre.end_date,
+                String(parametre.start_date || '').slice(0, 10) || null,
+                String(parametre.end_date || '').slice(0, 10) || null,
                 parametre.notes || null,
                 typeof req.body.is_active === 'boolean' ? req.body.is_active : null,
             ]
@@ -592,10 +606,11 @@ router.post('/talep-olustur', async (req, res, next) => {
                  WHERE ms.run_id = $1
                    AND ms.suggestion = 'Satınalma'
                    AND ms.net_requirement > 0
-                   AND ms.donusturuldu IS DISTINCT FROM TRUE`,
+                   AND COALESCE(ms.converted_quantity, 0) < COALESCE(ms.suggested_quantity, 0)`,
                 [calismaId]
             );
             adaylar = r.rows.filter((row) => !filtreIds || filtreIds.includes(Number(row.item_id)));
+            if (num(req.body.result_id)) adaylar = adaylar.filter((row) => Number(row.id) === Number(req.body.result_id));
         } else {
             const liste = await calculateMrp(pool, {
                 isYeriId: num(req.body.plant_id),
@@ -630,22 +645,38 @@ router.post('/talep-olustur', async (req, res, next) => {
             );
             const id = t.rows[0].id;
             for (const a of adaylar) {
+                const remaining = Math.max(0, Number(a.suggested_quantity || a.net_requirement || 0) - Number(a.converted_quantity || 0));
+                const requested = req.body.quantity != null && adaylar.length === 1 ? Number(req.body.quantity) : remaining;
+                if (!(requested > 0) || requested - remaining > 1e-9) {
+                    throw new Error('Dönüşüm miktarı kalan öneriden büyük olamaz.');
+                }
                 await client.query(
                     `INSERT INTO purchase_requisition_lines (requisition_id, item_id, quantity, uom_code)
                      VALUES ($1,$2,$3,$4)`,
-                    [id, a.item_id, a.suggested_quantity || a.net_requirement, a.uom_code || null]
+                    [id, a.item_id, requested, a.uom_code || null]
                 );
                 if (a.id && calismaId) {
                     await client.query(
                         `UPDATE mrp_results SET
-                            donusturuldu = TRUE,
+                            converted_quantity = COALESCE(converted_quantity, 0) + $4,
+                            donusturuldu = (COALESCE(converted_quantity, 0) + $4) >= COALESCE(suggested_quantity, 0),
                             donusum_type = 'SatinAlmaTalep',
                             donusum_document_id = $2,
                             donusum_document_no = $3
                          WHERE id = $1`,
-                        [a.id, id, no]
+                        [a.id, id, no, requested]
                     );
                 }
+            }
+            if (calismaId) {
+                const run = await client.query('SELECT run_no FROM mrp_runs WHERE id=$1', [calismaId]);
+                await client.query(
+                    `UPDATE purchase_requisitions
+                     SET source_document_type = 'MRP', source_document_id = $2, description = COALESCE(description, '') 
+                     WHERE id = $1`,
+                    [id, calismaId],
+                );
+                void run;
             }
             return id;
         });
@@ -682,10 +713,11 @@ router.post('/uretim-emri-olustur', async (req, res, next) => {
                  WHERE ms.run_id = $1
                    AND ms.suggestion = 'Üretim emri'
                    AND ms.net_requirement > 0
-                   AND ms.donusturuldu IS DISTINCT FROM TRUE`,
+                   AND COALESCE(ms.converted_quantity, 0) < COALESCE(ms.suggested_quantity, 0)`,
                 [calismaId]
             );
             adaylar = r.rows.filter((row) => !filtreIds || filtreIds.includes(Number(row.item_id)));
+            if (num(req.body.result_id)) adaylar = adaylar.filter((row) => Number(row.id) === Number(req.body.result_id));
         } else {
             const liste = await calculateMrp(pool, {
                 isYeriId: num(req.body.plant_id),
@@ -745,7 +777,11 @@ router.post('/uretim-emri-olustur', async (req, res, next) => {
                     throw new Error(`${a.item_code || a.item_id}: ürün ağacı veya rota yok.`);
                 }
                 const no = await nextDocumentNo(client, 'URETIM_EMRI');
-                const quantity = a.suggested_quantity || a.net_requirement;
+                const remaining = Math.max(0, Number(a.suggested_quantity || a.net_requirement || 0) - Number(a.converted_quantity || 0));
+                const quantity = req.body.quantity != null && adaylar.length === 1 ? Number(req.body.quantity) : remaining;
+                if (!(quantity > 0) || quantity - remaining > 1e-9) {
+                    throw new Error('Dönüşüm miktarı kalan öneriden büyük olamaz.');
+                }
                 const firmaId = num(req.body.company_id) || companyIdFromReq(req) || null;
                 const wipDepo = num(req.body.wip_warehouse_id) || null;
                 const emir = await client.query(
@@ -779,12 +815,13 @@ router.post('/uretim-emri-olustur', async (req, res, next) => {
                 if (a.id && calismaId) {
                     await client.query(
                         `UPDATE mrp_results SET
-                            donusturuldu = TRUE,
+                            converted_quantity = COALESCE(converted_quantity, 0) + $4,
+                            donusturuldu = (COALESCE(converted_quantity, 0) + $4) >= COALESCE(suggested_quantity, 0),
                             donusum_type = 'UretimEmri',
                             donusum_document_id = $2,
                             donusum_document_no = $3
                          WHERE id = $1`,
-                        [a.id, emir.rows[0].id, emir.rows[0].order_no]
+                        [a.id, emir.rows[0].id, emir.rows[0].order_no, quantity]
                     );
                 }
                 out.push(emir.rows[0]);

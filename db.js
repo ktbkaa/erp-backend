@@ -1,6 +1,10 @@
 require('dotenv').config();
-const { Pool } = require('pg');
+const { Pool, types } = require('pg');
 const { buildPoolConfig } = require('./src/utils/dbConfig');
+
+// DATE kolonlarını YYYY-MM-DD string olarak döndür. JS Date + JSON UTC dönüşümü
+// gün bazlı tarihi bir gün kaydırır.
+types.setTypeParser(1082, (value) => value);
 
 const pool = new Pool(buildPoolConfig());
 
