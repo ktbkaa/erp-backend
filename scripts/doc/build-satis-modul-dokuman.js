@@ -28,7 +28,8 @@ function main() {
     for (const f of s.fields) {
       const note = normalizeNumericDefault(fieldNote(s.id, f.key) || f.purpose || f.label);
       const kolon = fieldColumn(s.id, f.key);
-      lines.push(kolon ? `- ${f.key}: ${note} (${kolon})` : `- ${f.key}: ${note}`);
+      const guvenli = String(note).replace(/\|/g, '\\|');
+      lines.push(kolon ? `- ${f.key}: ${guvenli} (${kolon})` : `- ${f.key}: ${guvenli}`);
     }
     lines.push('');
   }

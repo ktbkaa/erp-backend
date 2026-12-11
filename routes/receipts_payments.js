@@ -101,6 +101,14 @@ router.post('/', async (req, res, next) => {
           req.body.cheque_no || null, req.body.due_date || null]
       );
       const newId = r.rows[0].id;
+      if (invoice_id) {
+        const fat = await client.query(`SELECT invoice_date FROM invoices WHERE id=$1`, [invoice_id]);
+        const faturaTarih = fat.rows[0]?.invoice_date;
+        const belgeTarih = document_date || new Date().toISOString().slice(0, 10);
+        if (faturaTarih && String(belgeTarih).slice(0, 10) < String(faturaTarih).slice(0, 10)) {
+          throw Object.assign(new Error('Tahsilat/ödeme tarihi fatura tarihinden önce olamaz.'), { status: 400, code: 'TARIH_FATURADAN_ONCE' });
+        }
+      }
       const allocs = Array.isArray(req.body.allocations) ? req.body.allocations : [];
       for (const a of allocs) {
         if (!a.invoice_id || !(Number(a.allocated_amount) > 0)) continue;
@@ -108,17 +116,28 @@ router.post('/', async (req, res, next) => {
           `INSERT INTO payment_allocations (receipt_payment_id, invoice_id, allocated_amount) VALUES ($1,$2,$3)`,
           [newId, a.invoice_id, Number(a.allocated_amount)],
         );
+        await client.query(
+          `INSERT INTO receipt_payment_allocations (receipt_payment_id, invoice_id, allocated_amount, currency_code, exchange_rate)
+           VALUES ($1,$2,$3,$4,$5)`,
+          [newId, a.invoice_id, Number(a.allocated_amount), currency_code || 'TRY', kur.rate],
+        );
       }
       if (!allocs.length && invoice_id) {
         await client.query(
           `INSERT INTO payment_allocations (receipt_payment_id, invoice_id, allocated_amount) VALUES ($1,$2,$3)`,
           [newId, invoice_id, Number(amount)],
         );
+        await client.query(
+          `INSERT INTO receipt_payment_allocations (receipt_payment_id, invoice_id, allocated_amount, currency_code, exchange_rate)
+           VALUES ($1,$2,$3,$4,$5)`,
+          [newId, invoice_id, Number(amount), currency_code || 'TRY', kur.rate],
+        );
       }
       return newId;
     });
     res.status(201).json(await fetchById(id));
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.code || null });
     next(err);
   }
 });

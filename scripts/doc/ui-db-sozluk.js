@@ -39,6 +39,23 @@ const SCREEN_FIELD_NOTES = {
     affects_stock: 'Belge tipinin stok hareketi üretip üretmediği.',
     module: 'Belge tipinin ait olduğu modül.',
   },
+  'muhasebe-belgeleri': {
+    status: 'Muhasebe fişinin taslak, onaylı veya iptal yaşam döngüsü.',
+  },
+  'tahsilat-odemeler': {
+    status: 'Tahsilat veya ödeme belgesinin taslak, onaylı ya da iptal durumu.',
+  },
+  'e-belge-kuyruk': {
+    status: 'e-Belge gönderim yaşam döngüsü: hazır, kuyrukta, gönderildi veya hata.',
+    document_type: 'e-Belge kuyruğundaki belge tipi: Fatura veya Irsaliye.',
+  },
+  'cari-ekstre': {
+    direction: 'Borc cariyi borçlandırır, Alacak cariyi alacaklandırır.',
+    document_type: 'Hareketi oluşturan belge tipi: fatura, tahsilat, ödeme veya kur farkı.',
+  },
+  'hesap-belirleme-kurallari': {
+    document_type: 'Kuralın uygulandığı belge tipi: Satis, Alis veya STOK_HAREKET.',
+  },
   'hareket-kodlari': {
     affects_stock: 'Hareket kodunun stok bakiyesini değiştirip değiştirmediği.',
   },
@@ -54,7 +71,7 @@ const SCREEN_FIELD_NOTES = {
   'alis-faturalari': { status: 'Alış faturasının taslak, onaylı veya iptal durumu.' },
   'tahsilat-odemeler': { status: 'Tahsilat veya ödeme belgesinin taslak, onaylı ya da iptal durumu.' },
   'cari-ekstre': {
-    direction: 'Cari hareket yönü: Borc veya Alacak.',
+    direction: 'Borc cariyi borçlandırır, Alacak cariyi alacaklandırır.',
     document_type: 'Hareketi oluşturan belge tipi: fatura, tahsilat, ödeme veya kur farkı.',
     amount: 'Cari hareket tutarı.',
   },

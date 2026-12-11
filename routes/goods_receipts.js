@@ -618,11 +618,48 @@ router.post('/:id/iade', async (req, res, next) => {
             }
             const hareketSatirlari = [];
             const ayrilan = new Map();
+            if (!req.body.warehouse_id && satirlar.rows[0]) {
+                const guncelDepo = await client.query(
+                    `SELECT h.warehouse_id, SUM(l.quantity * l.direction) AS bakiye
+                     FROM stock_movement_lines l
+                     JOIN stock_movements h ON h.id = l.movement_id
+                     WHERE l.item_id = $1
+                     GROUP BY h.warehouse_id
+                     HAVING SUM(l.quantity * l.direction) > 0
+                     ORDER BY SUM(l.quantity * l.direction) DESC, h.warehouse_id
+                     LIMIT 1`,
+                    [satirlar.rows[0].item_id],
+                );
+                if (guncelDepo.rows[0]?.warehouse_id) depoId = guncelDepo.rows[0].warehouse_id;
+            }
             for (const s of satirlar.rows) {
                 const quantity = req.body.miktarlar?.[s.id] != null
                     ? Number(req.body.miktarlar[s.id])
                     : Number(s.quantity);
                 if (!(quantity > 0)) continue;
+                const mevcut = await client.query(
+                    `SELECT h.warehouse_id, l.lot_id, SUM(l.quantity * l.direction) AS bakiye
+                     FROM stock_movement_lines l
+                     JOIN stock_movements h ON h.id = l.movement_id
+                     WHERE l.item_id = $1
+                     GROUP BY h.warehouse_id, l.lot_id
+                     HAVING SUM(l.quantity * l.direction) > 0
+                     ORDER BY h.warehouse_id, l.lot_id`,
+                    [s.item_id],
+                );
+                const toplam = mevcut.rows.reduce((n, r) => n + Number(r.bakiye || 0), 0);
+                if (toplam + 1e-9 < quantity) {
+                    const detay = mevcut.rows.map((r) => `depo ${r.warehouse_id} parti ${r.lot_id || '-'} bakiye ${Number(r.bakiye)}`).join('; ') || 'kullanılabilir bakiye yok';
+                    const err = new Error(`İade için stok yetersiz. İstenen ${quantity}, kullanılabilir ${toplam}. ${detay}`);
+                    err.status = 409;
+                    err.code = 'YETERSIZ_STOK';
+                    throw err;
+                }
+                const depoBakiye = mevcut.rows.filter((r) => Number(r.warehouse_id) === Number(depoId)).reduce((n, r) => n + Number(r.bakiye || 0), 0);
+                if (depoBakiye + 1e-9 < quantity && mevcut.rows[0]) {
+                    const uygun = mevcut.rows.find((r) => Number(r.bakiye) + 1e-9 >= quantity) || mevcut.rows[0];
+                    depoId = uygun.warehouse_id;
+                }
                 const dagitim = await allocateConsumptionLots(client, {
                     depoId,
                     itemId: s.item_id,
@@ -673,8 +710,22 @@ router.post('/:id/iade', async (req, res, next) => {
                     [kabul.purchase_order_id, durum],
                 );
             }
+            const iadeKayit = await client.query(
+                `INSERT INTO goods_receipt_returns (goods_receipt_id, stock_movement_id, company_id)
+                 VALUES ($1,$2,$3) RETURNING id`,
+                [kabulId, hareket.hareket.id, kabul.company_id || null],
+            );
+            await client.query(
+                `UPDATE invoices
+                 SET goods_receipt_return_id = $1,
+                     source_document_id = COALESCE(source_document_id, $2),
+                     source_document_type = COALESCE(source_document_type, 'MAL_KABUL_IADE')
+                 WHERE goods_receipt_id = $2 AND invoice_type = 'AlisIade'`,
+                [iadeKayit.rows[0].id, kabulId],
+            );
             return {
                 goods_receipt_id: kabulId,
+                goods_receipt_return_id: iadeKayit.rows[0].id,
                 warehouse_id: depoId,
                 stock_movement_id: hareket.hareket.id,
                 movement_no: hareket.hareket.movement_no,
@@ -682,6 +733,7 @@ router.post('/:id/iade', async (req, res, next) => {
         });
         res.status(201).json(result);
     } catch (err) {
+        if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.code || null });
         next(err);
     }
 });

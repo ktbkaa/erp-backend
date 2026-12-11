@@ -141,7 +141,7 @@ async function main() {
     md.push('| --- | --- | --- |');
     for (const f of extractFields(source, s.id)) {
       if (s.id === 'sevk-emirleri' && ['delivery_note_no', 'delivery_note_type', 'scenario', 'mailbox_alias'].includes(f.key)) continue;
-      md.push(`| ${f.label} | ${purpose(s.id, f)} | ${f.required ? 'Evet' : 'Hayır'} |`);
+      md.push(`| ${String(f.label).replace(/\|/g, '\\|')} | ${String(purpose(s.id, f)).replace(/\|/g, '\\|')} | ${f.required ? 'Evet' : 'Hayır'} |`);
     }
     md.push('');
     md.push('| Kolon | Tip | NULL |');
@@ -160,7 +160,7 @@ async function main() {
 
   const html = [];
   html.push('<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>KTB ERP Depo İşlemleri</title>');
-  html.push('<style>body{font-family:sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:8px 0 18px}th,td{border:1px solid #d0d7de;padding:4px 6px;font-size:12px;text-align:left}img{max-width:100%;border:1px solid #d0d7de}</style>');
+  html.push('<style>body{font-family:"DejaVu Sans",Inter,sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:8px 0 18px}th,td{border:1px solid #d0d7de;padding:4px 6px;font-size:12px;text-align:left}img{max-width:100%;border:1px solid #d0d7de}</style>');
   html.push('</head><body>');
   html.push('<h1>KTB ERP Depo İşlemleri</h1>');
   html.push(`<p>${escapeHtml(plainFormula('Bakiye = önceki bakiye + (miktar × yön). Toplam Σ satır miktarıdır. Akış: Mal kabul → GKK → Hammadde.'))}</p>`);

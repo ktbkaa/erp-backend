@@ -156,7 +156,11 @@ router.post('/', async (req, res, next) => {
 
     const id = await withTransaction(pool, async (client) => {
       Object.assign(ekstra, await normalizeInvoiceCurrencyFields(client, ekstra));
-      const tur = invoice_type || ekstra.invoice_category || 'Satis';
+      let tur = invoice_type || ekstra.invoice_category || 'Satis';
+      if (tur === 'Iade') tur = 'SatisIade';
+      if (!['Satis', 'Alis', 'SatisIade', 'AlisIade'].includes(tur)) {
+        throw Object.assign(new Error('Geçersiz fatura türü.'), { status: 400 });
+      }
       const seri = String(tur).toLowerCase().includes('alis') ? 'ALIS_FATURA' : 'FATURA';
       const no = invoice_no || (await nextDocumentNo(client, seri));
 
@@ -174,10 +178,36 @@ router.post('/', async (req, res, next) => {
       if (extras.company_id == null) {
         extras.company_id = resolveDocumentCompanyId(req, req.body);
       }
-      if (String(tur).includes('AlisIade') || (req.body.is_return && String(tur).toLowerCase().includes('alis'))) {
+      if (tur === 'AlisIade' || tur === 'SatisIade' || req.body.is_return) {
         extras.invoice_category = 'IADE';
+        extras.is_return = true;
       } else if (String(tur) === 'Alis' && (!extras.invoice_category || extras.invoice_category === 'SATIS')) {
         extras.invoice_category = 'ALIS';
+      }
+      extras.direction = String(tur).includes('Alis') ? 'Gelen' : 'Giden';
+      if (String(tur).includes('Alis')) {
+        const ref = String(req.body.customer_invoice_ref || '').trim();
+        if (!ref) throw Object.assign(new Error('Tedarikçi fatura no zorunludur.'), { status: 400, code: 'TEDARIKCI_FATURA_NO' });
+        const mukerrer = await client.query(
+          `SELECT id FROM invoices
+           WHERE partner_id=$1 AND customer_invoice_ref=$2 AND invoice_type IN ('Alis','AlisIade')
+           LIMIT 1`,
+          [partner_id, ref],
+        );
+        if (mukerrer.rows[0]) {
+          throw Object.assign(new Error('Bu tedarikçi fatura no daha önce kaydedilmiş.'), { status: 409, code: 'TEDARIKCI_FATURA_MUKERRER' });
+        }
+        extras.customer_invoice_ref = ref;
+      }
+      if (!req.body.due_date) {
+        let gun = Number(extras.payment_due_days || 0);
+        if (extras.payment_term_code) {
+          const vade = await client.query(`SELECT due_days FROM payment_terms WHERE term_code=$1 LIMIT 1`, [extras.payment_term_code]);
+          if (vade.rows[0]) gun = Number(vade.rows[0].due_days || 0);
+        }
+        const base = extras.invoice_date ? new Date(extras.invoice_date) : new Date();
+        base.setDate(base.getDate() + gun);
+        extras.due_date = base.toISOString().slice(0, 10);
       }
 
       if (extras.remaining_amount == null) extras.remaining_amount = total_amount + tax_amount;
@@ -477,11 +507,43 @@ router.post('/:id/iade', async (req, res, next) => {
         || kaynakKategori === 'ALIS_IADE'
         || String(source.invoice_type || '').toLowerCase().includes('alis');
       const tur = alis ? 'AlisIade' : 'SatisIade';
-      const kategori = alis ? 'IADE' : 'SATIS_IADE';
+      const kategori = 'IADE';
       const seri = alis ? 'ALIS_FATURA' : 'FATURA';
+      const istenen = Array.isArray(req.body?.kalemler) ? req.body.kalemler : (source.kalemler || []);
+      const onceki = await client.query(
+        `SELECT l.item_id, COALESCE(SUM(ABS(l.quantity)),0) AS miktar
+         FROM invoice_lines l
+         JOIN invoices i ON i.id = l.invoice_id
+         WHERE (i.invoice_source_id = $1 OR (i.source_document_id = $1 AND COALESCE(i.is_return, FALSE) = TRUE))
+           AND COALESCE(i.status, '') <> 'Iptal'
+         GROUP BY l.item_id`,
+        [source.id],
+      );
+      const iadeEdilen = new Map(onceki.rows.map((r) => [Number(r.item_id), Number(r.miktar) || 0]));
+      const kaynakMiktar = new Map();
+      for (const k of source.kalemler || []) {
+        kaynakMiktar.set(Number(k.item_id), (kaynakMiktar.get(Number(k.item_id)) || 0) + Math.abs(Number(k.quantity) || 0));
+      }
+      const satirlar = [];
+      for (const k of istenen) {
+        const kaynak = (source.kalemler || []).find((s) => Number(s.item_id) === Number(k.item_id)) || k;
+        const miktar = Math.abs(Number(k.quantity != null ? k.quantity : kaynak.quantity) || 0);
+        const kalan = (kaynakMiktar.get(Number(k.item_id)) || 0) - (iadeEdilen.get(Number(k.item_id)) || 0);
+        if (miktar - kalan > 1e-9) {
+          const err = new Error(`İade miktarı kaynak faturayı aşıyor (kalan ${Math.max(0, kalan)}).`);
+          err.status = 409;
+          err.code = 'IADE_MIKTAR_ASIMI';
+          throw err;
+        }
+        iadeEdilen.set(Number(k.item_id), (iadeEdilen.get(Number(k.item_id)) || 0) + miktar);
+        satirlar.push({ ...kaynak, ...k, quantity: miktar, unit_price: Math.abs(Number(k.unit_price ?? kaynak.unit_price) || 0) });
+      }
       const no = await nextDocumentNo(client, seri);
       const firmaId = source.company_id || companyIdFromReq(req) || null;
       const plantId = source.plant_id || null;
+      const oran = satirlar.reduce((s, k) => s + k.quantity * k.unit_price, 0);
+      const kaynakTutar = (source.kalemler || []).reduce((s, k) => s + Math.abs(Number(k.quantity) || 0) * Math.abs(Number(k.unit_price) || 0), 0) || 1;
+      const pay = Math.min(1, oran / kaynakTutar);
       const r = await client.query(
         `
         INSERT INTO invoices
@@ -494,10 +556,10 @@ router.post('/:id/iade', async (req, res, next) => {
         `,
         [
           no, source.partner_id, tur,
-          -Math.abs(Number(source.total_amount || 0)),
-          -Math.abs(Number(source.net_amount || source.total_amount || 0)),
-          -Math.abs(Number(source.tax_amount || 0)),
-          -Math.abs(Number(source.payable_amount || source.total_amount || 0)),
+          -Math.abs(Number(source.total_amount || 0)) * pay,
+          -Math.abs(Number(source.net_amount || source.total_amount || 0)) * pay,
+          -Math.abs(Number(source.tax_amount || 0)) * pay,
+          -Math.abs(Number(source.payable_amount || source.total_amount || 0)) * pay,
           alis ? 'ALIS_IADE' : 'SATIS_IADE',
           source.id,
           `İade ← ${source.invoice_no}`,
@@ -509,9 +571,9 @@ router.post('/:id/iade', async (req, res, next) => {
         ]
       );
       const iadeId = r.rows[0].id;
-      for (const k of source.kalemler || []) {
-        const quantity = Number(k.quantity);
-        const uom_code = Number(k.unit_price);
+      for (const k of satirlar) {
+        const quantity = Math.abs(Number(k.quantity));
+        const uom_code = Math.abs(Number(k.unit_price));
         const satir = quantity * uom_code;
         await client.query(
           `
@@ -529,6 +591,7 @@ router.post('/:id/iade', async (req, res, next) => {
     });
     res.status(201).json(await getInvoice(id));
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.code || null });
     next(err);
   }
 });

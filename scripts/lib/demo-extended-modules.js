@@ -581,6 +581,14 @@ async function seedExtendedModules(ctx) {
     }, firma.id).catch((e) => log(`  nakit hareket: ${e.message}`));
 
     let tahsilat = null;
+    const bugun = new Date().toISOString().slice(0, 10);
+    const faturaTarihi = async (id) => {
+      if (!id) return bugun;
+      const r = await pool.query('SELECT invoice_date FROM invoices WHERE id=$1', [id]);
+      const d = r.rows[0]?.invoice_date;
+      const iso = d ? new Date(d).toISOString().slice(0, 10) : bugun;
+      return iso > bugun ? iso : bugun;
+    };
     if (mus?.id) {
       tahsilat = await api('POST', '/tahsilat-odemeler', {
         type: 'Tahsilat',
@@ -591,7 +599,7 @@ async function seedExtendedModules(ctx) {
         invoice_id: ctx.links?.manSalesInvoiceId || null,
         status: 'Onayli',
         description: `[${tag}] Satış tahsilatı`,
-        document_date: new Date().toISOString().slice(0, 10),
+        document_date: await faturaTarihi(ctx.links?.manSalesInvoiceId),
         project_code: tagPrj,
       }, firma.id).catch((e) => {
         log(`  tahsilat: ${e.message}`);
@@ -608,7 +616,7 @@ async function seedExtendedModules(ctx) {
         invoice_id: ctx.links?.manPurchaseInvoiceId || null,
         status: 'Onayli',
         description: `[${tag}] Alış ödemesi`,
-        document_date: new Date().toISOString().slice(0, 10),
+        document_date: await faturaTarihi(ctx.links?.manPurchaseInvoiceId),
       }, firma.id).catch((e) => log(`  odeme: ${e.message}`));
     }
 

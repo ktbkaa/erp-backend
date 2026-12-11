@@ -93,6 +93,11 @@ async function partnerAccount(client, row) {
 }
 
 async function allocationsFor(client, row, extra = []) {
+  const savedNew = await client.query(
+    `SELECT invoice_id, allocated_amount FROM receipt_payment_allocations WHERE receipt_payment_id=$1 ORDER BY id`,
+    [row.id],
+  );
+  if (savedNew.rows.length) return savedNew.rows;
   const saved = await client.query(
     `SELECT invoice_id, allocated_amount FROM payment_allocations WHERE receipt_payment_id=$1 ORDER BY id`,
     [row.id],
@@ -113,13 +118,13 @@ async function applyAllocations(client, row, allocations, sign) {
       throw err;
     }
     const tutar = round2(a.allocated_amount);
-    const payable = round2(fatura.payable_amount || fatura.total_amount || 0);
+    const payable = Math.abs(round2(fatura.payable_amount || fatura.total_amount || 0));
     const paid = round2(fatura.paid_amount || 0);
     const remaining = fatura.remaining_amount != null ? round2(fatura.remaining_amount) : round2(payable - paid);
     if (sign > 0 && tutar > remaining + 0.009) {
       const err = new Error(`Tahsilat fatura kalan tutarını aşıyor (${fatura.invoice_no}, kalan ${remaining}).`);
       err.status = 409;
-      err.code = 'FATURA_KALAN_ASILDI';
+      err.code = 'FAZLA_ODEME';
       throw err;
     }
     const yeniPaid = round2(Math.max(0, paid + sign * tutar));
@@ -208,7 +213,7 @@ async function postJournal(client, row, allocations, kur) {
     kaynakBelgeId: row.id,
     kesinlestir: true,
   });
-  await client.query(`UPDATE receipts_payments SET journal_entry_id=$2 WHERE id=$1`, [row.id, fis.id]);
+  await client.query(`UPDATE receipts_payments SET journal_entry_id=$2, gl_document_id=$2 WHERE id=$1`, [row.id, fis.id]);
   return fis;
 }
 
@@ -233,6 +238,12 @@ async function onaylaTahsilat(client, row, { allocations = [], kullaniciKodu = n
       await client.query(
         `INSERT INTO payment_allocations (receipt_payment_id, invoice_id, allocated_amount) VALUES ($1,$2,$3)`,
         [row.id, a.invoice_id, round2(a.allocated_amount)],
+      );
+      await client.query(
+        `INSERT INTO receipt_payment_allocations
+          (receipt_payment_id, invoice_id, allocated_amount, currency_code, exchange_rate)
+         VALUES ($1,$2,$3,$4,$5)`,
+        [row.id, a.invoice_id, round2(a.allocated_amount), row.currency_code || 'TRY', row.exchange_rate || 1],
       );
     }
   }
