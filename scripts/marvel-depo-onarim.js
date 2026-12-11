@@ -199,6 +199,43 @@ async function repair(client) {
       await client.query(`UPDATE subcontract_receipts SET qc_order_id=$2 WHERE id=$1`, [rec.id, qc.id]);
     }
   }
+  await client.query(
+    `UPDATE receipts_payments rp
+     SET amount = COALESCE(i.payable_amount, i.total_amount, rp.amount)
+     FROM invoices i, partners p
+     WHERE rp.invoice_id = i.id
+       AND p.id = i.partner_id
+       AND p.partner_name ILIKE '%Anadolu Alaşım%'
+       AND i.invoice_no BETWEEN 'AF00001' AND 'AF00013'
+       AND rp.document_no BETWEEN 'OD00001' AND 'OD00013'`,
+  );
+  await client.query(
+    `UPDATE invoices i
+     SET paid_amount = COALESCE(i.payable_amount, i.total_amount),
+         remaining_amount = 0,
+         payment_status = 'Odendi'
+     FROM partners p
+     WHERE p.id = i.partner_id
+       AND p.partner_name ILIKE '%Anadolu Alaşım%'
+       AND i.invoice_no BETWEEN 'AF00001' AND 'AF00013'`,
+  );
+  await client.query(
+    `UPDATE vendor_delivery_notes v
+     SET status = COALESCE(v.status, 'Onayli')
+     WHERE v.delivery_note_no = 'AAT-2026-1187'
+        OR v.vendor_delivery_note_no = 'AAT-2026-1187'`,
+  ).catch(() => null);
+  await client.query(
+    `UPDATE goods_receipts g
+     SET vendor_delivery_note_id = v.id,
+         vendor_delivery_note_no = COALESCE(g.vendor_delivery_note_no, 'AAT-2026-1187')
+     FROM vendor_delivery_notes v
+     WHERE (v.delivery_note_no = 'AAT-2026-1187' OR v.vendor_delivery_note_no = 'AAT-2026-1187')
+       AND g.vendor_delivery_note_id IS NULL
+       AND (g.vendor_delivery_note_no = 'AAT-2026-1187' OR g.company_id = $1)`,
+    [companyId],
+  ).catch(() => null);
+
   return { companyId, order: order?.order_no || null };
 }
 

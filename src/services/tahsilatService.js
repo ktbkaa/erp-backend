@@ -71,7 +71,11 @@ async function cashOrBankAccount(client, row) {
     );
     if (c.rows[0]?.gl_account_id) return leafAccountId(client, c.rows[0].gl_account_id);
   }
-  const fallback = row.bank_account_code || String(row.payment_method || '') === 'Havale' ? '102' : '100';
+  const method = String(row.payment_method || '');
+  let fallback = '100';
+  if (method === 'Havale' || row.bank_account_code) fallback = '102';
+  else if (method === 'Cek' || method === 'Çek') fallback = row.type === 'Odeme' ? '103' : '101';
+  else if (method === 'Nakit') fallback = '100';
   return leafByPrefix(client, fallback, companyId);
 }
 

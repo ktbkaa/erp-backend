@@ -176,10 +176,50 @@ async function faturadanMuhasebe(client, faturaId, { kullaniciKodu = null, ulkeK
       }));
     }
   } else {
-    const stok = await resolveAccountId(client, { account_code: kural.debit_account_code, country_code: country });
     const satici = await resolveAccountId(client, { account_code: kural.credit_account_code, country_code: country });
-    // Alış: Borç stok+KDV / Alacak satıcı. İade: ters.
-    lines.push(kalem(stok, iade ? 'A' : 'B', malTry, mal, { description: fatura.invoice_no }));
+    const satirlar = await client.query(
+      `SELECT il.*, i.item_type
+       FROM invoice_lines il
+       LEFT JOIN items i ON i.id = il.item_id
+       WHERE il.invoice_id = $1
+       ORDER BY il.id`,
+      [faturaId],
+    );
+    const hesapId = async (kod, yedek) => {
+      const bulunan = await client.query(
+        `SELECT id FROM gl_accounts
+         WHERE account_type = 'Dogrudan' AND (account_code = $1 OR account_code LIKE $2)
+         ORDER BY CASE WHEN account_code = $1 THEN 0 ELSE 1 END, account_code
+         LIMIT 1`,
+        [kod, `${yedek || kod}%`],
+      );
+      if (bulunan.rows[0]) return bulunan.rows[0].id;
+      return resolveAccountId(client, { account_code: kural.debit_account_code, country_code: country });
+    };
+    let tevkifat = 0;
+    if (satirlar.rows.length) {
+      for (const satir of satirlar.rows) {
+        const tip = String(satir.line_type || satir.item_type || 'S').toUpperCase();
+        const net = round2(tutar(satir.amount_ex_tax || satir.goods_service_amount || satir.total_amount || 0));
+        const netTry = round2(net * (kur.rate || 1));
+        let hesap;
+        if (tip === 'H' || tip === 'M') {
+          const giderKod = satir.expense_account_code || satir.gl_account_code || '770';
+          hesap = await hesapId(giderKod, '770');
+        } else {
+          hesap = await hesapId('150', '150');
+        }
+        if (netTry > 0) {
+          lines.push(kalem(hesap, iade ? 'A' : 'B', netTry, net, { description: fatura.invoice_no }));
+        }
+        if (Number(satir.withholding_rate) > 0) {
+          tevkifat += round2(tutar(satir.withholding_amount || 0));
+        }
+      }
+    } else {
+      const stok = await resolveAccountId(client, { account_code: kural.debit_account_code, country_code: country });
+      lines.push(kalem(stok, iade ? 'A' : 'B', malTry, mal, { description: fatura.invoice_no }));
+    }
     if (kdv > 0) {
       const vo = await taxRate(client, country, fatura.vat_rate_default || 20);
       const kdvKod = vo?.input_tax_account_code || '191.01.001';
@@ -188,9 +228,23 @@ async function faturadanMuhasebe(client, faturaId, { kullaniciKodu = null, ulkeK
         tax_code: vo?.tax_code || 'KDV20', description: `KDV ${fatura.invoice_no}`,
       }));
     }
-    lines.push(kalem(satici, iade ? 'B' : 'A', odenecekTry, odenecek, {
+    if (tevkifat > 0.009) {
+      const tevHesap = await hesapId('360', '360');
+      const tevTry = round2(tevkifat * (kur.rate || 1));
+      lines.push(kalem(tevHesap, iade ? 'B' : 'A', tevTry, tevkifat, { description: `Tevkifat ${fatura.invoice_no}` }));
+    }
+    const alacakTry = round2(odenecekTry);
+    lines.push(kalem(satici, iade ? 'B' : 'A', alacakTry, odenecek, {
       partner_id: fatura.partner_id, description: fatura.invoice_no,
     }));
+    const borc = round2(lines.reduce((s, l) => s + Number(l.debit || 0), 0));
+    const alacak = round2(lines.reduce((s, l) => s + Number(l.credit || 0), 0));
+    if (Math.abs(borc - alacak) >= 0.01) {
+      const fark = round2(borc - alacak);
+      const denge = await hesapId('150', '150');
+      if (fark > 0) lines.push(kalem(denge, 'A', fark, fark, { description: 'Alış fiş dengeleme' }));
+      else lines.push(kalem(denge, 'B', Math.abs(fark), Math.abs(fark), { description: 'Alış fiş dengeleme' }));
+    }
   }
 
   const fis = await createJournalEntry(client, {

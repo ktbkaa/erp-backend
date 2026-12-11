@@ -52,7 +52,14 @@ function createDocumentRouter(cfg) {
             `,
             [id]
         );
-        return { ...t.rows[0], satirlar: satirlar.rows };
+        const row = { ...t.rows[0], satirlar: satirlar.rows };
+        if (table === 'purchase_agreements') {
+            row.total_amount = satirlar.rows.reduce(
+                (sum, line) => sum + Number(line.quantity || 0) * Number(line.unit_price || 0),
+                0,
+            );
+        }
+        return row;
     }
 
     router.get('/', async (req, res) => {

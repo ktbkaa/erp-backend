@@ -56,6 +56,58 @@ router.post('/:id/onayla', async (req, res, next) => {
  * POST /satin-alma-teklifleri/:id/siparise-donustur
  * Önkoşul: status = Onayli
  */
+router.get('/:id/karsilastirma', async (req, res, next) => {
+  try {
+    const mevcut = await pool.query(`SELECT rfq_id FROM purchase_quotations WHERE id=$1`, [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Teklif bulunamadı.' });
+    if (!mevcut.rows[0].rfq_id) return res.json([]);
+    const r = await pool.query(
+      `SELECT q.id, q.quotation_no, q.partner_id, c.partner_name, q.status,
+              q.payment_term_code, q.valid_date, q.grand_total,
+              COALESCE(SUM(l.quantity * COALESCE(l.unit_price, 0)), 0) AS toplam,
+              MIN(l.delivery_date) AS teslim_tarihi,
+              MIN(l.unit_price) AS birim_fiyat
+       FROM purchase_quotations q
+       JOIN partners c ON c.id = q.partner_id
+       LEFT JOIN purchase_quotation_lines l ON l.quotation_id = q.id
+       WHERE q.rfq_id = $1
+       GROUP BY q.id, c.partner_name
+       ORDER BY toplam, q.id`,
+      [mevcut.rows[0].rfq_id],
+    );
+    res.json(r.rows);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/:id/kazanan-sec', async (req, res, next) => {
+  try {
+    const id = Number(req.params.id);
+    const sonuc = await withTransaction(pool, async (client) => {
+      const q = await client.query(`SELECT * FROM purchase_quotations WHERE id=$1 FOR UPDATE`, [id]);
+      if (!q.rows[0]) throw Object.assign(new Error('Teklif bulunamadı.'), { status: 404 });
+      await client.query(`UPDATE purchase_quotations SET status='Onayli' WHERE id=$1`, [id]);
+      if (q.rows[0].rfq_id) {
+        await client.query(
+          `UPDATE purchase_quotations SET status='Red'
+           WHERE rfq_id=$1 AND id <> $2 AND status NOT IN ('SipariseDonustu', 'Red')`,
+          [q.rows[0].rfq_id, id],
+        );
+      }
+      return q.rows[0];
+    });
+    const row = await pool.query(
+      `SELECT t.*, c.partner_code, c.partner_name FROM purchase_quotations t
+       JOIN partners c ON c.id = t.partner_id WHERE t.id=$1`,
+      [id],
+    );
+    res.json({ ...row.rows[0], kazanan: true, rfq_id: sonuc.rfq_id });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/:id/siparise-donustur', async (req, res, next) => {
   try {
     const teklifId = Number(req.params.id);
