@@ -33,6 +33,17 @@ const SCREEN_FIELD_NOTES = {
     status: 'İrsaliye durumu. Onaylı belgede stok hareketi oluşur.',
     delivery_note_type: 'e-İrsaliye tipi: SEVK, MATBU veya IADE.',
   },
+  'cari-kartlari': {
+    status: 'Cari kartın aktiflik durumu.',
+    is_inactive: 'Sevk adresi veya dil kaydının pasif olup olmadığı.',
+    is_default: 'Sevk adresi veya dil kaydının varsayılan olup olmadığı.',
+  },
+  'satin-alma-talepleri': { status: 'Talebin açık, onaylı, siparişe dönüşmüş veya kapalı durumu.' },
+  'satin-alma-teklifleri': { status: 'Satınalma teklifinin taslak, onaylı, red veya siparişe dönüşmüş durumu.' },
+  'satin-alma-anlasmalari': { status: 'Çerçeve anlaşmanın taslak, onaylı, kapalı veya iptal durumu.' },
+  'satin-alma-siparisleri': { status: 'Satınalma siparişinin taslak, onaylı, kısmi teslim, kapalı veya iptal durumu.' },
+  'alis-faturalari': { status: 'Alış faturasının taslak, onaylı veya iptal durumu.' },
+  'tahsilat-odemeler': { status: 'Tahsilat veya ödeme belgesinin taslak, onaylı ya da iptal durumu.' },
   'cari-ekstre': {
     direction: 'Cari hareket yönü: Borc veya Alacak.',
     document_type: 'Hareketi oluşturan belge tipi: fatura, tahsilat, ödeme veya kur farkı.',

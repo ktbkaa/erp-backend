@@ -1,0 +1,10 @@
+DROP TRIGGER IF EXISTS trg_purchase_order_lines_belge_kilit ON purchase_order_lines;
+DROP TRIGGER IF EXISTS trg_goods_receipt_lines_belge_kilit ON goods_receipt_lines;
+DROP TRIGGER IF EXISTS trg_purchase_orders_belge_kilit ON purchase_orders;
+DROP TRIGGER IF EXISTS trg_goods_receipts_belge_kilit ON goods_receipts;
+DROP TABLE IF EXISTS invoice_match_lines;
+DROP TABLE IF EXISTS rfq_suppliers;
+ALTER TABLE invoice_matches DROP CONSTRAINT IF EXISTS invoice_matches_invoice_id_key;
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_status_check;
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_invoice_type_check;
+ALTER TABLE invoices DROP CONSTRAINT IF EXISTS invoices_invoice_category_check;

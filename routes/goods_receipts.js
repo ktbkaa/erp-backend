@@ -517,23 +517,106 @@ router.post('/:id/iade', async (req, res, next) => {
                 [kabulId]
             );
             if (!satirlar.rows.length) throw Object.assign(new Error('Satır yok.'), { status: 400 });
-            const depoId = Number(req.body.warehouse_id || k.rows[0].warehouse_id);
+            const { allocateConsumptionLots } = require('../src/services/partiService');
+            const kabul = k.rows[0];
+            let depoId = req.body.warehouse_id ? Number(req.body.warehouse_id) : null;
+            if (!depoId) {
+                const qc = await client.query(
+                    `SELECT status, warehouse_id, target_warehouse_id
+                     FROM qc_orders
+                     WHERE source_id = $1 AND (source_type ILIKE '%MAL%' OR source_type ILIKE '%KABUL%' OR source_type = 'MAL_KABUL' OR source_type = 'GKK')
+                     ORDER BY id DESC LIMIT 1`,
+                    [kabulId],
+                );
+                const kalite = qc.rows[0];
+                const tamam = kalite && ['Tamamlandi', 'Onayli', 'Kapali', 'Tamam', 'Kabul'].includes(String(kalite.status));
+                const devam = kalite && !tamam && !['Iptal', 'Red'].includes(String(kalite.status));
+                if (tamam) {
+                    const hmd = await client.query(
+                        `SELECT id FROM warehouses WHERE warehouse_code = 'MARVEL-HMD' LIMIT 1`,
+                    );
+                    depoId = kalite.target_warehouse_id || hmd.rows[0]?.id || null;
+                } else if (devam) {
+                    const gkk = await client.query(
+                        `SELECT id FROM warehouses WHERE warehouse_code = 'MARVEL-GKK' LIMIT 1`,
+                    );
+                    depoId = kalite.warehouse_id || gkk.rows[0]?.id || null;
+                }
+                if (!depoId) {
+                    const bakiye = await client.query(
+                        `SELECT warehouse_id
+                         FROM stock_balances
+                         WHERE item_id = $1 AND quantity > 0
+                         ORDER BY quantity DESC, warehouse_id
+                         LIMIT 1`,
+                        [satirlar.rows[0].item_id],
+                    );
+                    depoId = bakiye.rows[0]?.warehouse_id || kabul.warehouse_id;
+                }
+            }
+            const hareketSatirlari = [];
+            const ayrilan = new Map();
+            for (const s of satirlar.rows) {
+                const quantity = req.body.miktarlar?.[s.id] != null
+                    ? Number(req.body.miktarlar[s.id])
+                    : Number(s.quantity);
+                if (!(quantity > 0)) continue;
+                const dagitim = await allocateConsumptionLots(client, {
+                    depoId,
+                    itemId: s.item_id,
+                    quantity,
+                    lotId: s.lot_id || null,
+                    lotNo: s.lot_id ? null : (s.lot_no || null),
+                    reserved: ayrilan,
+                });
+                for (const p of dagitim.lines) {
+                    hareketSatirlari.push({
+                        item_id: s.item_id,
+                        quantity: p.quantity,
+                        direction: -1,
+                        lot_id: p.lot_id || null,
+                        lot_no: p.lot_no || null,
+                        serial_no: s.serial_no || null,
+                        uom_code: s.uom_code || null,
+                    });
+                }
+                if (s.order_line_id) {
+                    await client.query(
+                        `UPDATE purchase_order_lines
+                         SET received_quantity = GREATEST(0, COALESCE(received_quantity, 0) - $2)
+                         WHERE id = $1`,
+                        [s.order_line_id, quantity],
+                    );
+                }
+            }
             const hareket = await createStockMovement(client, {
                 hareketTipi: 'IADE_CIKIS',
                 depoId,
                 belgeTipi: 'ALIS_IADE',
                 belgeId: kabulId,
-                description: `Alış iade ← MK ${k.rows[0].receipt_no}`,
+                description: `Alış iade ← MK ${kabul.receipt_no}`,
                 depoZorunluAtla: true,
-                satirlar: satirlar.rows.map((s) => ({
-                    item_id: s.item_id,
-                    quantity: req.body.miktarlar?.[s.id] != null
-                        ? Number(req.body.miktarlar[s.id])
-                        : Number(s.quantity),
-                    direction: -1,
-                })).filter((s) => s.quantity > 0),
+                satirlar: hareketSatirlari,
             });
-            return { goods_receipt_id: kabulId, stock_movement_id: hareket.hareket.id, movement_no: hareket.hareket.movement_no };
+            if (kabul.purchase_order_id) {
+                const guncel = await client.query(
+                    `SELECT quantity, received_quantity FROM purchase_order_lines WHERE purchase_order_id = $1`,
+                    [kabul.purchase_order_id],
+                );
+                const hic = guncel.rows.every((r) => Number(r.received_quantity) <= 0);
+                const hepsi = guncel.rows.every((r) => Number(r.received_quantity) + 1e-9 >= Number(r.quantity));
+                const durum = hepsi ? 'Kapali' : (hic ? 'Onayli' : 'KismiTeslim');
+                await client.query(
+                    `UPDATE purchase_orders SET status = $2 WHERE id = $1 AND status IN ('Kapali', 'KismiTeslim', 'Onayli')`,
+                    [kabul.purchase_order_id, durum],
+                );
+            }
+            return {
+                goods_receipt_id: kabulId,
+                warehouse_id: depoId,
+                stock_movement_id: hareket.hareket.id,
+                movement_no: hareket.hareket.movement_no,
+            };
         });
         res.status(201).json(result);
     } catch (err) {

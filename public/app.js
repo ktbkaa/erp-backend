@@ -2292,7 +2292,7 @@ const MODULES = [
       {
         id: 'teklif',
         title: 'Teklif ve Anlaşmalar',
-        screenIds: ['satin-alma-teklifleri', 'satin-alma-anlasmalari'],
+        screenIds: ['satin-alma-teklif-istekleri', 'satin-alma-teklifleri', 'satin-alma-anlasmalari'],
       },
       {
         id: 'siparis',
@@ -2302,7 +2302,7 @@ const MODULES = [
       {
         id: 'mal-kabul',
         title: 'Mal Kabul',
-        screenIds: ['mal-kabuller', 'tedarikci-irsaliyeleri', 'giris-kontrolleri'],
+        screenIds: ['tedarikci-irsaliyeleri', 'mal-kabuller', 'giris-kontrolleri'],
       },
       {
         id: 'faturalandirma',
@@ -2331,8 +2331,10 @@ const MODULES = [
           { key: 'status', label: 'Durum' },
           { key: 'description', label: 'Açıklama' },
           { key: 'requisition_date', label: 'Talep Tarihi' },
+          { key: 'requested_by', label: 'Talep Eden' },
           { key: 'supplier_name', label: 'Tedarikçi' },
           { key: 'target_delivery_date', label: 'Hedef Teslim' },
+          { key: 'estimated_amount', label: 'Tahmini Tutar' },
           { key: 'source_mrp_no', label: 'Kaynak MRP No', mono: true },
         ],
         masterFields: [
@@ -2466,6 +2468,10 @@ const MODULES = [
         columns: [
           { key: 'agreement_no', label: 'Anlaşma', mono: true },
           { key: 'partner_name', label: 'Cari' },
+          { key: 'start_date', label: 'Başlangıç' },
+          { key: 'end_date', label: 'Bitiş' },
+          { key: 'currency_code', label: 'Para Birimi' },
+          { key: 'total_amount', label: 'Toplam Tutar' },
           { key: 'status', label: 'Durum' },
         ],
         masterFields: [
@@ -2735,8 +2741,6 @@ const MODULES = [
         businessNameEn: 'RequestForQuotationScreen',
         title: 'Satınalma Teklif İstekleri',
         endpoint: '/satin-alma-teklif-istekleri',
-        hidden: true,
-        deprecated: true,
         crud: true,
         numeratorSeri: 'SATINALMA_TEKLIF_ISTEK',
         codeField: 'rfq_no',
@@ -3442,7 +3446,7 @@ const MODULES = [
             lead: true,
           },
           { key: 'scenario', label: 'Senaryo', type: 'select', options: ['TICARIFATURA', 'TEMELFATURA'], required: true, lead: true },
-          { key: 'invoice_category', label: 'Fatura tipi', type: 'select', options: ['SATIS', 'IADE'], required: true },
+          { key: 'invoice_category', label: 'Fatura tipi', type: 'select', options: ['SATIS', 'ALIS', 'IADE', 'SATIS_IADE', 'ALIS_IADE'], required: true },
           { key: 'delivery_note_id', label: 'İrsaliye', type: 'lookup', lookup: 'delivery_notes', valueKey: 'id', labelKey: 'delivery_note_no', fillFrom: 'irsaliye-satirlar' },
           { key: 'goods_receipt_id', label: 'Mal kabul (alış)', type: 'lookup', lookup: 'mal-kabuller', valueKey: 'id', labelKey: 'receipt_no', fillFrom: 'mal-kabul-satirlar' },
           { key: 'sales_order_id', label: 'Sipariş', type: 'lookup', lookup: 'sales_orders', valueKey: 'id', labelKey: 'order_no', fillFrom: 'siparis-kalemler' },
@@ -10142,7 +10146,8 @@ const KTB_MENU_SCREEN_VARIANTS = [
     moduleId: 'satinalma',
     title: 'Alış Faturaları',
     presetFilters: { invoice_type: 'Alis' },
-    defaultsPatch: { invoice_type: 'Alis', invoice_category: 'ALIS', rate_type: 'TCMB-ALIS' },
+      defaultsPatch: { invoice_type: 'Alis', invoice_category: 'ALIS', rate_type: 'TCMB-ALIS' },
+      purchaseInvoice: true,
   },
 ];
 
@@ -10171,6 +10176,27 @@ const KTB_MENU_SCREEN_VARIANTS = [
   }
   const unified = findIn('fatura-yonetimi');
   if (unified) unified.hidden = true;
+  const alis = findIn('alis-faturalari');
+  if (alis) {
+    const gizle = new Set(['sales_rep', 'ship_to_partner_id', 'ecommerce_web', 'ecommerce_name', 'ecommerce_last_name', 'ecommerce_email']);
+    const siparisAlani = { key: 'purchase_order_id', label: 'Sipariş', type: 'lookup', lookup: 'satin-alma-siparisleri', valueKey: 'id', labelKey: 'order_no' };
+    alis.masterFields = (alis.masterFields || [])
+      .filter((f) => !gizle.has(f.key) && f.key !== 'sales_order_id')
+      .map((f) => (f.key === 'public_note' ? { ...f, label: 'Tedarikçi Notu' } : f));
+    if (!alis.masterFields.some((f) => f.key === 'purchase_order_id')) alis.masterFields.push(siparisAlani);
+    alis.formTabs = (alis.formTabs || []).map((tab) => ({
+      ...tab,
+      fields: Array.isArray(tab.fields) ? tab.fields.filter((f) => !gizle.has(f.key)) : tab.fields,
+      masterFields: Array.isArray(tab.masterFields)
+        ? tab.masterFields.filter((f) => !gizle.has(f.key) && f.key !== 'sales_order_id')
+        : tab.masterFields,
+    }));
+    alis.defaults = { ...(alis.defaults || {}), invoice_category: 'ALIS', invoice_type: 'Alis' };
+  }
+  const alisIade = findIn('alis-iade-faturalari');
+  if (alisIade) {
+    alisIade.defaults = { ...(alisIade.defaults || {}), invoice_category: 'IADE', invoice_type: 'AlisIade' };
+  }
 })();
 
 /** Modül menü bölümleri — sections yoksa düz liste. */
@@ -20950,9 +20976,40 @@ function clusterFieldsByGroup(fields) {
     .concat([...buckets.values()].filter((b) => !FIELD_GROUP_ORDER.includes(b.id)));
 }
 
+function cariAlanAktif(field, rec) {
+  const key = String(field?.key || '');
+  if (!/^category_\d+$/.test(key) && !/^ek_alan_\d+$/.test(key)) return true;
+  const param = key.startsWith('category_')
+    ? state.cariKategoriAktif
+    : state.cariEkAlanAktif;
+  if (Array.isArray(param) && param.length) return param.includes(key);
+  const slots = key.startsWith('category_') ? rec?.category_slots : rec?.extra_fields;
+  if (slots && typeof slots === 'object' && Object.keys(slots).length) {
+    return Object.prototype.hasOwnProperty.call(slots, key) || Boolean(rec?.[key]);
+  }
+  return Boolean(rec?.[key]);
+}
+
+async function loadCariAlanParametreleri() {
+  try {
+    const rows = await api('/sistem-parametreleri');
+    const list = Array.isArray(rows) ? rows : [];
+    const parse = (code) => {
+      const row = list.find((x) => x.parameter_code === code);
+      if (!row || row.value == null || row.value === '') return null;
+      return String(row.value).split(',').map((s) => s.trim()).filter(Boolean);
+    };
+    state.cariKategoriAktif = parse('CARI_KATEGORI_AKTIF');
+    state.cariEkAlanAktif = parse('CARI_EK_ALAN_AKTIF');
+  } catch (_) {
+    state.cariKategoriAktif = null;
+    state.cariEkAlanAktif = null;
+  }
+}
+
 function renderFieldGrid(fields, rec, attrName = 'data-master', opts = {}) {
   const ctx = rec || {};
-  const list = fields || [];
+  const list = (fields || []).filter((f) => cariAlanAktif(f, rec));
   const renderFlat = (arr, gridCls) => `
     <div class="form-tab-fields ${gridCls}">
       ${arr.map((f) => fieldShell(f, fieldControl(f, rec?.[f.key], attrName, '', ctx), rec?.[f.key])).join('')}
@@ -22637,6 +22694,12 @@ function renderZincirStrip(screen, rec) {
 }
 
 function renderForm(screen) {
+  if (screen?.id === 'cari-kartlari' && state.cariAlanParametreYuklendi !== true) {
+    state.cariAlanParametreYuklendi = true;
+    loadCariAlanParametreleri().then(() => {
+      if (state.screenId === 'cari-kartlari') renderForm(screen);
+    });
+  }
   try {
     renderFormUnsafe(screen);
   } catch (err) {
@@ -27131,6 +27194,22 @@ async function saveForm({ after = 'stay' } = {}) {
   if (!screen || state.formMode === 'incele' || state.formMode === 'workspace') return;
 
   const master = readTabbedPayload(screen);
+
+  if (screen.id === 'tahsilat-odemeler') {
+    const method = String(master.payment_method || '');
+    if (method === 'Nakit' && !String(master.cash_account_code || '').trim()) {
+      toast('Nakit tahsilat/ödeme için kasa zorunludur.');
+      return;
+    }
+    if (method === 'Havale' && !String(master.bank_account_code || '').trim()) {
+      toast('Havale için banka hesabı zorunludur.');
+      return;
+    }
+    if ((method === 'Cek' || method === 'Çek') && (!String(master.cheque_no || '').trim() || !master.due_date)) {
+      toast('Çek için çek numarası ve vade tarihi zorunludur.');
+      return;
+    }
+  }
 
   // MRP parametre seti: pane alanlarını parameters_json olarak yaz
   if (screen.mrpParametreScreen) {

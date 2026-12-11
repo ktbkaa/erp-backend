@@ -174,6 +174,11 @@ router.post('/', async (req, res, next) => {
       if (extras.company_id == null) {
         extras.company_id = resolveDocumentCompanyId(req, req.body);
       }
+      if (String(tur).includes('AlisIade') || (req.body.is_return && String(tur).toLowerCase().includes('alis'))) {
+        extras.invoice_category = 'IADE';
+      } else if (String(tur) === 'Alis' && (!extras.invoice_category || extras.invoice_category === 'SATIS')) {
+        extras.invoice_category = 'ALIS';
+      }
 
       if (extras.remaining_amount == null) extras.remaining_amount = total_amount + tax_amount;
       const baslik = appendInsert(
@@ -472,7 +477,7 @@ router.post('/:id/iade', async (req, res, next) => {
         || kaynakKategori === 'ALIS_IADE'
         || String(source.invoice_type || '').toLowerCase().includes('alis');
       const tur = alis ? 'AlisIade' : 'SatisIade';
-      const kategori = alis ? 'ALIS_IADE' : 'SATIS_IADE';
+      const kategori = alis ? 'IADE' : 'SATIS_IADE';
       const seri = alis ? 'ALIS_FATURA' : 'FATURA';
       const no = await nextDocumentNo(client, seri);
       const firmaId = source.company_id || companyIdFromReq(req) || null;

@@ -27,10 +27,14 @@ async function getRequisition(id) {
     `SELECT pr.*,
             c.partner_name AS supplier_name,
             c.partner_code AS supplier_code,
-            mr.run_no AS source_mrp_no
+            mr.run_no AS source_mrp_no,
+            COALESCE(u.user_code, u.username, pr.created_by_user_id::text) AS requested_by,
+            (SELECT COALESCE(SUM(COALESCE(ts.quantity, 0) * COALESCE(ts.estimated_unit_price, 0)), 0)
+               FROM purchase_requisition_lines ts WHERE ts.requisition_id = pr.id) AS estimated_amount
      FROM purchase_requisitions pr
      LEFT JOIN partners c ON c.id = pr.supplier_partner_id
      LEFT JOIN mrp_runs mr ON pr.source_document_type = 'MRP' AND mr.id = pr.source_document_id
+     LEFT JOIN users u ON u.id = pr.created_by_user_id
      WHERE pr.id = $1`,
     [id],
   );

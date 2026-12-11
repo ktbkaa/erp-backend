@@ -48,6 +48,67 @@ async function assertTedarikci(client, partner_id) {
   return cari.rows[0];
 }
 
+async function applyAgreement(client, { partnerId, companyId, orderDate, satirlar, agreementId }) {
+  const tarih = orderDate || new Date().toISOString().slice(0, 10);
+  let bagli = agreementId || null;
+  const sonuc = [];
+  for (const s of satirlar || []) {
+    const params = [partnerId, s.item_id, tarih];
+    let sql = `
+      SELECT a.id AS agreement_id, l.id AS line_id, l.unit_price, l.quantity, l.ordered_quantity
+      FROM purchase_agreements a
+      JOIN purchase_agreement_lines l ON l.agreement_id = a.id
+      WHERE a.partner_id = $1 AND l.item_id = $2 AND a.status = 'Onayli'
+        AND (a.start_date IS NULL OR a.start_date <= $3::date)
+        AND (a.end_date IS NULL OR a.end_date >= $3::date)`;
+    if (companyId) {
+      params.push(companyId);
+      sql += ` AND (a.company_id = $${params.length} OR a.company_id IS NULL)`;
+    }
+    if (agreementId) {
+      params.push(agreementId);
+      sql += ` AND a.id = $${params.length}`;
+    }
+    sql += ' ORDER BY a.id DESC LIMIT 1';
+    const hit = (await client.query(sql, params)).rows[0];
+    if (hit) {
+      bagli = bagli || hit.agreement_id;
+      const fiyat = Number(s.unit_price) > 0 ? Number(s.unit_price) : Number(hit.unit_price);
+      sonuc.push({ ...s, unit_price: fiyat, agreement_line_id: hit.line_id });
+    } else {
+      sonuc.push(s);
+    }
+  }
+  return { agreementId: bagli, satirlar: sonuc };
+}
+
+async function consumeAgreement(client, orderId) {
+  const order = (await client.query(`SELECT * FROM purchase_orders WHERE id=$1`, [orderId])).rows[0];
+  if (!order?.agreement_id) return;
+  const lines = await client.query(`SELECT item_id, quantity FROM purchase_order_lines WHERE purchase_order_id=$1`, [orderId]);
+  for (const line of lines.rows) {
+    const agr = (await client.query(
+      `SELECT id, quantity, ordered_quantity FROM purchase_agreement_lines
+       WHERE agreement_id=$1 AND item_id=$2 FOR UPDATE`,
+      [order.agreement_id, line.item_id],
+    )).rows[0];
+    if (!agr) continue;
+    const sonraki = Number(agr.ordered_quantity || 0) + Number(line.quantity || 0);
+    if (sonraki > Number(agr.quantity || 0) + 1e-9) {
+      const err = new Error('Çerçeve anlaşma miktarı aşılıyor.');
+      err.status = 409;
+      err.code = 'ANLASMA_MIKTAR_ASILDI';
+      throw err;
+    }
+    await client.query(
+      `UPDATE purchase_agreement_lines
+       SET ordered_quantity = $2, remaining_quantity = COALESCE(quantity, 0) - $2
+       WHERE id = $1`,
+      [agr.id, sonraki],
+    );
+  }
+}
+
 async function insertOrderLine(client, siparisId, s, sira, baslikKur) {
   const stok = await client.query(
     `SELECT id, uom_code, purchase_uom, item_code, item_name, default_vat_rate
@@ -213,7 +274,17 @@ router.post('/', async (req, res) => {
         ]
       );
       const siparisId = siparis.rows[0].id;
-      await replaceOrderLines(client, siparisId, satirlar, b.exchange_rate ?? 1, {
+      const anlasma = await applyAgreement(client, {
+        partnerId: partner_id,
+        companyId: firmaId,
+        orderDate: b.order_date || null,
+        satirlar,
+        agreementId: b.agreement_id || null,
+      });
+      if (anlasma.agreementId) {
+        await client.query(`UPDATE purchase_orders SET agreement_id=$2 WHERE id=$1`, [siparisId, anlasma.agreementId]);
+      }
+      await replaceOrderLines(client, siparisId, anlasma.satirlar, b.exchange_rate ?? 1, {
         currency_code: b.currency_code || 'TRY',
         rate_type: b.rate_type || null,
         warehouse_id: b.warehouse_id || null,
@@ -412,6 +483,7 @@ router.post('/:id/onayla', async (req, res) => {
         throw err;
       }
       const po = upd.rows[0];
+      await consumeAgreement(client, po.id);
       let onayKayit = null;
       try {
         onayKayit = await startApproval(client, {

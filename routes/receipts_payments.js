@@ -71,6 +71,16 @@ router.post('/', async (req, res, next) => {
     if (!partner_id || amount == null) {
       return res.status(400).json({ hata: 'partner_id ve tutar zorunlu.' });
     }
+    const method = String(payment_method || '');
+    if (method === 'Nakit' && req.body.cash_account_code === '') {
+      return res.status(400).json({ hata: 'Nakit işlemde cash_account_code zorunludur.', kod: 'KASA_ZORUNLU' });
+    }
+    if (method === 'Havale' && req.body.bank_account_code === '') {
+      return res.status(400).json({ hata: 'Havale işleminde bank_account_code zorunludur.', kod: 'BANKA_ZORUNLU' });
+    }
+    if ((method === 'Cek' || method === 'Çek') && (req.body.cheque_no === '' || req.body.due_date === '')) {
+      return res.status(400).json({ hata: 'Çek işleminde cheque_no ve due_date zorunludur.', kod: 'CEK_ZORUNLU' });
+    }
     const id = await withTransaction(pool, async (client) => {
       const seri = type === 'Tahsilat' ? 'TAHSILAT' : 'ODEME';
       const no = await nextDocumentNo(client, seri);
@@ -82,12 +92,13 @@ router.post('/', async (req, res, next) => {
         `
         INSERT INTO receipts_payments
           (document_no, type, partner_id, amount, currency_code, payment_method, invoice_id, status, description, document_date, exchange_rate,
-           cash_account_code, bank_account_code, company_id)
-        VALUES ($1,$2,$3,$4,COALESCE($5,'TRY'),COALESCE($6,'Nakit'),$7,$8,$9,COALESCE($10,CURRENT_DATE),$11,$12,$13,$14)
+           cash_account_code, bank_account_code, company_id, cheque_no, due_date)
+        VALUES ($1,$2,$3,$4,COALESCE($5,'TRY'),COALESCE($6,'Nakit'),$7,$8,$9,COALESCE($10,CURRENT_DATE),$11,$12,$13,$14,$15,$16)
         RETURNING id
         `,
         [no, type, partner_id, Number(amount), currency_code, payment_method, invoice_id || null, status, description || null, document_date || null, kur.rate,
-          req.body.cash_account_code || null, req.body.bank_account_code || null, companyIdFromReq(req) || req.body.company_id || null]
+          req.body.cash_account_code || null, req.body.bank_account_code || null, companyIdFromReq(req) || req.body.company_id || null,
+          req.body.cheque_no || null, req.body.due_date || null]
       );
       const newId = r.rows[0].id;
       const allocs = Array.isArray(req.body.allocations) ? req.body.allocations : [];

@@ -181,6 +181,9 @@ function invoiceDirection(inv) {
   const t = String(inv.invoice_type || '').toLowerCase();
   if (t.includes('alis') && t.includes('iade')) return { outgoing: true, isReturn: true };
   if (t.includes('satis') && t.includes('iade')) return { outgoing: false, isReturn: true };
+  if (Boolean(inv.is_return) || t === 'alisiade' || t === 'satisiade') {
+    return { outgoing: !t.includes('satis'), isReturn: true };
+  }
   if (t.includes('alis')) return { outgoing: false, isReturn: false };
   return { outgoing: true, isReturn: Boolean(inv.is_return) || /iade/i.test(String(inv.invoice_type || '')) };
 }

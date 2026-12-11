@@ -32,7 +32,7 @@ const FATURA_BASLIK = [
   'public_note', 'internal_note', 'created_by', 'approved_by',
   'currency_code', 'exchange_rate', 'rate_type', 'rate_option', 'region', 'sales_rep',
   'ship_to_address', 'description', 'description_2', 'description_3', 'scenario', 'invoice_category', 'invoice_date',
-  'payment_due_days', 'goods_receipt_id', 'sales_order_id', 'delivery_note_id',
+  'payment_due_days', 'goods_receipt_id', 'sales_order_id', 'purchase_order_id', 'agreement_id', 'delivery_note_id',
   'e_document_status', 'document_series', 'document_sequence', 'gib_number', 'uuid_ettn', 'customization_no',
   'mailbox_alias', 'portal_sent_date',
   'ecommerce_web', 'ecommerce_name', 'ecommerce_last_name', 'ecommerce_email',

@@ -315,7 +315,7 @@ describe('dövizli fatura kur dönüşümü', () => {
       const res = await request(app, 'POST', '/tahsilat-odemeler', {
         body: {
           type: 'Tahsilat', partner_id: p3, amount: 100, currency_code: PB, exchange_rate: 32,
-          invoice_id: id, document_date: BUGUN,
+          invoice_id: id, document_date: BUGUN, payment_method: 'Nakit', cash_account_code: 'KASA',
         },
         headers: { 'X-Firma-Id': String(ctx.companyId) },
       });
