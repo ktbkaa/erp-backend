@@ -9742,6 +9742,24 @@ const MODULES = [
     ],
   },
   {
+    id: 'dokuman',
+    title: 'Doküman',
+    sections: [
+      { id: 'doc-tanim', title: 'Tanımlar', screenIds: ['doc-tipleri', 'doc-etiketler', 'doc-tip-etiketleri', 'doc-tip-yetkileri', 'doc-klasorler', 'doc-kurallar'] },
+      { id: 'doc-islem', title: 'Dokümanlar', screenIds: ['doc-dokumanlar', 'doc-bildirimler'] },
+    ],
+    screens: [
+      { id: 'doc-tipleri', title: 'Doküman Tipleri', endpoint: '/api/dokuman-tipleri', crud: true, codeField: 'tip_kodu', nameField: 'aciklama', filters: [{ key: 'tip_kodu', label: 'Tip' }], columns: [{ key: 'tip_kodu', label: 'Tip', mono: true }, { key: 'aciklama', label: 'Açıklama' }, { key: 'numara_oneki', label: 'Önek' }, { key: 'varsayilan_onay_tipi', label: 'Onay' }, { key: 'sifreleme_modu', label: 'Şifreleme' }], masterFields: [{ key: 'tip_kodu', label: 'Tip kodu', required: true }, { key: 'aciklama', label: 'Açıklama' }, { key: 'numara_oneki', label: 'Numara öneki' }, { key: 'revizyon_aktif_mi', label: 'Revizyon aktif', type: 'checkbox' }, { key: 'revizyon_hane_sayisi', label: 'Revizyon hane', type: 'number' }, { key: 'varsayilan_onay_tipi', label: 'Onay tipi', type: 'select', options: ['ONAYSIZ', 'HERHANGI_BIRI', 'YARIDAN_FAZLASI', 'HEPSI'] }, { key: 'sifreleme_modu', label: 'Şifreleme modu', type: 'select', options: ['SIFRELENEMEZ', 'SIFRELENMELI', 'TERCIHE_GORE'] }, { key: 'filigran_aktif_mi', label: 'Filigran', type: 'checkbox' }, { key: 'filigran_sablonu', label: 'Filigran şablonu' }], defaults: { revizyon_aktif_mi: true, varsayilan_onay_tipi: 'ONAYSIZ', sifreleme_modu: 'TERCIHE_GORE' }, detailFields: [], detailKey: null },
+      { id: 'doc-etiketler', title: 'Doküman Etiket Tanımları', endpoint: '/api/dokuman-etiketleri', crud: true, codeField: 'etiket_kodu', nameField: 'etiket_adi', filters: [{ key: 'etiket_kodu', label: 'Kod' }], columns: [{ key: 'etiket_kodu', label: 'Kod', mono: true }, { key: 'etiket_adi', label: 'Ad' }, { key: 'veri_tipi', label: 'Veri tipi' }], masterFields: [{ key: 'etiket_kodu', label: 'Etiket kodu', required: true }, { key: 'etiket_adi', label: 'Etiket adı', required: true }, { key: 'veri_tipi', label: 'Veri tipi', type: 'select', options: ['YAZI', 'SAYI', 'TARIH', 'REFERANS'] }, { key: 'referans_tablo', label: 'Referans tablo' }, { key: 'referans_alan', label: 'Referans alan' }], defaults: { veri_tipi: 'YAZI' }, detailFields: [], detailKey: null },
+      { id: 'doc-tip-etiketleri', title: 'Doküman Tipi Etiketleri', endpoint: '/api/dokuman-tipi-etiketleri', crud: true, codeField: 'etiket_kodu', nameField: 'etiket_adi', filters: [{ key: 'dokuman_tipi_id', label: 'Tip' }], columns: [{ key: 'dokuman_tipi_id', label: 'Tip' }, { key: 'etiket_kodu', label: 'Etiket' }, { key: 'sira_no', label: 'Sıra' }, { key: 'zorunlu_mu', label: 'Zorunlu', type: 'checkbox' }], masterFields: [{ key: 'dokuman_tipi_id', label: 'Doküman tipi', type: 'number', required: true }, { key: 'etiket_id', label: 'Etiket', type: 'number', required: true }, { key: 'sira_no', label: 'Sıra', type: 'number' }, { key: 'zorunlu_mu', label: 'Zorunlu', type: 'checkbox' }], defaults: { zorunlu_mu: false, sira_no: 1 }, detailFields: [], detailKey: null },
+      { id: 'doc-tip-yetkileri', title: 'Doküman Tipi Yetkileri', endpoint: '/api/dokuman-tipi-yetkileri', crud: true, codeField: 'rol_kodu', nameField: 'rol_kodu', filters: [{ key: 'rol_kodu', label: 'Rol' }], columns: [{ key: 'dokuman_tipi_id', label: 'Tip' }, { key: 'kullanici_id', label: 'Kullanıcı' }, { key: 'rol_kodu', label: 'Rol' }, { key: 'gorebilir', label: 'Görebilir', type: 'checkbox' }, { key: 'indirebilir', label: 'İndirebilir', type: 'checkbox' }], masterFields: [{ key: 'dokuman_tipi_id', label: 'Doküman tipi', type: 'number', required: true }, { key: 'kullanici_id', label: 'Kullanıcı', type: 'number' }, { key: 'rol_kodu', label: 'Rol kodu' }, { key: 'gorebilir', label: 'Görebilir', type: 'checkbox' }, { key: 'olusturabilir', label: 'Oluşturabilir', type: 'checkbox' }, { key: 'degistirebilir', label: 'Değiştirebilir', type: 'checkbox' }, { key: 'silebilir', label: 'Silebilir', type: 'checkbox' }, { key: 'kalici_silebilir', label: 'Kalıcı silebilir', type: 'checkbox' }, { key: 'indirebilir', label: 'İndirebilir', type: 'checkbox' }, { key: 'yayinlayabilir', label: 'Yayınlayabilir', type: 'checkbox' }, { key: 'dis_paylasabilir', label: 'Dış paylaşabilir', type: 'checkbox' }], defaults: { gorebilir: true }, detailFields: [], detailKey: null },
+      { id: 'doc-klasorler', title: 'Klasör Tanımları', endpoint: '/api/dokuman-klasorleri', crud: true, codeField: 'id', nameField: 'klasor_adi', filters: [{ key: 'klasor_adi', label: 'Klasör' }], columns: [{ key: 'klasor_adi', label: 'Klasör' }, { key: 'klasor_tipi', label: 'Tip' }, { key: 'ust_klasor_id', label: 'Üst klasör' }], masterFields: [{ key: 'klasor_adi', label: 'Klasör adı', required: true }, { key: 'ust_klasor_id', label: 'Üst klasör', type: 'number' }, { key: 'klasor_tipi', label: 'Klasör tipi', type: 'select', options: ['GENEL', 'OZEL_KULLANICI'] }], defaults: { klasor_tipi: 'GENEL' }, detailFields: [], detailKey: null },
+      { id: 'doc-kurallar', title: 'Uygulama Doküman Kuralları', endpoint: '/api/uygulama-dokuman-kurallari', crud: true, codeField: 'modul_kodu', nameField: 'modul_kodu', filters: [{ key: 'modul_kodu', label: 'Modül' }], columns: [{ key: 'modul_kodu', label: 'Modül' }, { key: 'ust_modul_kodu', label: 'Üst modül' }, { key: 'ust_baglanti_alani', label: 'Üst alan' }], masterFields: [{ key: 'modul_kodu', label: 'Modül kodu', required: true }, { key: 'izinli_dokuman_tipleri', label: 'İzinli tipler' }, { key: 'ust_modul_kodu', label: 'Üst modül' }, { key: 'ust_baglanti_alani', label: 'Üst bağlantı alanı' }], defaults: {}, detailFields: [], detailKey: null },
+      { id: 'doc-dokumanlar', title: 'Doküman Yönetimi', endpoint: '/api/dokumanlar', crud: true, codeField: 'dokuman_no', nameField: 'dosya_adi', filters: [{ key: 'dokuman_no', label: 'Doküman no' }, { key: 'dosya_adi', label: 'Dosya adı' }, { key: 'dokuman_tipi', label: 'Tip' }, { key: 'durum', label: 'Durum', type: 'select', options: ['', 'AKTIF', 'ARSIV', 'COP_KUTUSU', 'SURESI_YAKLASAN'], queryParam: true }, { key: 'q', label: 'Arama', queryParam: true }], columns: [{ key: 'dokuman_no', label: 'Doküman no', mono: true }, { key: 'dosya_adi', label: 'Doküman adı' }, { key: 'dokuman_tipi', label: 'Tip' }, { key: 'firma_kodu', label: 'Firma' }, { key: 'kaynak_modul', label: 'İlgili modül' }, { key: 'kaynak_kodu', label: 'İlgili kayıt' }, { key: 'aktif_revizyon_no', label: 'Revizyon' }, { key: 'olusturan', label: 'Oluşturan' }, { key: 'olusturma_tarihi', label: 'Oluşturma tarihi' }, { key: 'gecerlilik_bitis_tarihi', label: 'Geçerlilik' }, { key: 'ocr_durumu', label: 'OCR' }], masterFields: [{ key: 'dokuman_tipi', label: 'Doküman tipi', required: true }, { key: 'dosya_adi', label: 'Dosya adı' }, { key: 'icerik_base64', label: 'Dosya', type: 'file', required: true }, { key: 'aciklama', label: 'Açıklama' }, { key: 'hashtags', label: 'Hashtag' }, { key: 'etiket_json', label: 'Etiket değerleri' }, { key: 'klasor_id', label: 'Klasör', type: 'number' }, { key: 'kaynak_modul', label: 'ERP modül' }, { key: 'kaynak_id', label: 'ERP kayıt', type: 'number' }, { key: 'kaynak_kodu', label: 'ERP kayıt kodu' }, { key: 'gecerlilik_bitis_tarihi', label: 'Geçerlilik bitiş', type: 'date' }, { key: 'saklama_bitis_tarihi', label: 'Saklama bitiş', type: 'date' }, { key: 'sifre', label: 'Şifre', type: 'password' }, { key: 'zorla_yukle', label: 'Zorla yükle', type: 'checkbox' }, { key: 'dokuman_no', label: 'Doküman no', code: true }, { key: 'aktif_revizyon_no', label: 'Revizyon', readOnly: true }, { key: 'ocr_durumu', label: 'OCR durumu', readOnly: true }], defaults: { dokuman_tipi: 'GEN' }, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel Bilgiler', kind: 'fields', fields: null }, { id: 'etiketler', label: 'Etiketler', kind: 'grid', key: 'etiket_satirlari', slots: 4, fields: [{ key: 'etiket_kodu', label: 'Etiket' }, { key: 'deger', label: 'Değer' }] }, { id: 'revizyonlar', label: 'Revizyonlar', kind: 'grid', key: 'revizyonlar', slots: 4, fields: [{ key: 'revizyon_no', label: 'Revizyon', readOnly: true }, { key: 'dosya_adi', label: 'Dosya', readOnly: true }, { key: 'onay_durumu', label: 'Onay', readOnly: true }, { key: 'gecerli_mi', label: 'Geçerli', type: 'checkbox', readOnly: true }] }, { id: 'onaylar', label: 'Onay Süreci', kind: 'grid', key: 'onaylar', slots: 4, fields: [{ key: 'kullanici_id', label: 'Kullanıcı', readOnly: true }, { key: 'durum', label: 'Durum', readOnly: true }, { key: 'yorum', label: 'Yorum', readOnly: true }] }, { id: 'gorevler', label: 'Görevler', kind: 'grid', key: 'gorevler', slots: 4, fields: [{ key: 'gorev_no', label: 'Görev no', readOnly: true }, { key: 'gorev_adi', label: 'Görev', readOnly: true }, { key: 'gorev_turu', label: 'Tür', readOnly: true }] }, { id: 'iliskili', label: 'İlişkili Dokümanlar', kind: 'grid', key: 'iliskili', slots: 4, fields: [{ key: 'dokuman_no', label: 'Doküman', readOnly: true }, { key: 'dosya_adi', label: 'Ad', readOnly: true }] }, { id: 'baglantilar', label: 'ERP Bağlantıları', kind: 'grid', key: 'baglantilar', slots: 4, fields: [{ key: 'kaynak_modul', label: 'Modül', readOnly: true }, { key: 'kaynak_kodu', label: 'Kayıt', readOnly: true }] }, { id: 'notlar', label: 'Notlar', kind: 'grid', key: 'notlar', slots: 4, fields: [{ key: 'not_metni', label: 'Not', readOnly: true }, { key: 'olusturan', label: 'Kullanıcı', readOnly: true }] }, { id: 'tarihce', label: 'Tarihçe', kind: 'grid', key: 'tarihce', slots: 4, fields: [{ key: 'islem_tipi', label: 'İşlem', readOnly: true }, { key: 'detay', label: 'Detay', readOnly: true }, { key: 'islem_tarihi', label: 'Tarih', readOnly: true }] }] },
+      { id: 'doc-bildirimler', title: 'Doküman Bildirimleri', endpoint: '/api/dokuman-bildirimleri', crud: false, readOnly: true, codeField: 'dokuman_no', nameField: 'revizyon_no', filters: [], columns: [{ key: 'dokuman_no', label: 'Doküman' }, { key: 'revizyon_no', label: 'Revizyon' }, { key: 'durum', label: 'Durum' }], masterFields: [], detailFields: [], detailKey: null },
+    ],
+  },
+  {
     id: 'sistem',
     title: 'Sistem',
     sections: [
@@ -18507,6 +18525,10 @@ function fieldControl(field, value, attrName = 'data-master', extraAttrs = '', c
     }
     return `<input type="checkbox" ${name} ${checked ? 'checked' : ''} ${dis} ${req} />`;
   }
+  if (field.type === 'file') {
+    return `<input type="file" data-doc-file="${escAttr(field.key)}" multiple ${dis} />
+      <input type="hidden" ${name} value="${escAttr(v)}" />`;
+  }
   if (field.type === 'password') {
     const needNew = field.requiredOnNew && state.formMode === 'yeni';
     const ph = state.formMode === 'duzelt' || state.formMode === 'incele'
@@ -23291,6 +23313,69 @@ function renderZincirStrip(screen, rec) {
   });
 }
 
+document.addEventListener('change', (ev) => {
+  const input = ev.target;
+  if (!input || !input.matches || !input.matches('[data-doc-file]')) return;
+  const files = [...(input.files || [])];
+  Promise.all(files.map((file) => new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve({
+      dosya_adi: file.name,
+      mime_tipi: file.type,
+      icerik_base64: String(reader.result || '').split(',')[1] || '',
+    });
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  }))).then((items) => {
+    const hidden = input.parentElement?.querySelector(`[data-master="${input.getAttribute('data-doc-file')}"]`);
+    if (!hidden) return;
+    if (items.length === 1) {
+      hidden.value = items[0].icerik_base64;
+      const nameEl = document.querySelector('[data-master="dosya_adi"]');
+      if (nameEl && !nameEl.value) nameEl.value = items[0].dosya_adi;
+    } else {
+      hidden.value = JSON.stringify(items);
+    }
+  }).catch(() => {});
+});
+
+const DOC_ATTACH_SCREENS = {
+  'cari-kartlari': { modul: 'CARI', code: 'partner_code' },
+  'stok-karti': { modul: 'STOK', code: 'item_code' },
+  'fatura-yonetimi': { modul: 'FATURA', code: 'invoice_no' },
+  'satis-siparisleri': { modul: 'SIPARIS', code: 'order_no' },
+  'satin-alma-siparisleri': { modul: 'SATINALMA', code: 'order_no' },
+  'uretim-emirleri': { modul: 'URETIM_EMRI', code: 'order_no' },
+  'mnt-is-emirleri': { modul: 'BAKIM_EMRI', code: 'order_no' },
+  'bakim-emirleri': { modul: 'BAKIM_EMRI', code: 'order_no' },
+  'hr-personel': { modul: 'PERSONEL', code: 'employee_no' },
+  'kk-emirleri-gkk': { modul: 'KALITE', code: 'order_no' },
+  'is-yerleri': { modul: 'IS_YERI', code: 'plant_code' },
+  companies: { modul: 'FIRMA', code: 'company_code' },
+};
+
+async function renderEkBelgeler(screen) {
+  const map = DOC_ATTACH_SCREENS[screen?.id];
+  const rec = state.formRecord || {};
+  if (!map || !rec.id) return;
+  const host = document.querySelector('.form-page, .form-shell, main') || document.body;
+  document.getElementById('ek-belgeler')?.remove();
+  const box = document.createElement('section');
+  box.id = 'ek-belgeler';
+  box.innerHTML = '<h3>Ek Belgeler</h3><div class="ek-belge-list">Yükleniyor…</div>';
+  host.appendChild(box);
+  const code = rec[map.code] || rec.id;
+  try {
+    const rows = await api(`/api/dokuman-baglantilari/${map.modul}/${encodeURIComponent(code)}?ust_baglilari_getir=true`);
+    const list = Array.isArray(rows) ? rows : [];
+    box.querySelector('.ek-belge-list').innerHTML = list.length
+      ? `<table><thead><tr><th>No</th><th>Ad</th><th></th></tr></thead><tbody>${list.map((d) => `<tr><td>${escAttr(d.dokuman_no)}</td><td>${escAttr(d.dosya_adi)}</td><td><a href="/api/dokumanlar/${d.id}/indir" target="_blank">İndir</a> <a href="/api/dokumanlar/${d.id}/indir?onizleme=1" target="_blank">Görüntüle</a> <button type="button" data-doc-unlink="${d.baglanti_id || ''}" data-doc-id="${d.id}">İlişkiyi kaldır</button></td></tr>`).join('')}</tbody></table>`
+      : '<p>Bağlı belge yok.</p>';
+  } catch (err) {
+    box.querySelector('.ek-belge-list').textContent = err.message || 'Belgeler alınamadı.';
+  }
+}
+
 function renderForm(screen) {
   if (screen?.id === 'cari-kartlari' && state.cariAlanParametreYuklendi !== true) {
     state.cariAlanParametreYuklendi = true;
@@ -23300,6 +23385,7 @@ function renderForm(screen) {
   }
   try {
     renderFormUnsafe(screen);
+    renderEkBelgeler(screen);
   } catch (err) {
     console.error('renderForm', err);
     toast(err?.message ? `Form çizilemedi: ${err.message}` : 'Form çizilemedi.');
