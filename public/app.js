@@ -1357,10 +1357,18 @@ const MODULES = [
           { key: 'amount', label: 'Tutar', type: 'number', required: true },
           { key: 'currency_code', label: 'PB' },
           { key: 'payment_method', label: 'Ödeme şekli', type: 'select', options: ['Nakit', 'Havale', 'Cek', 'KrediKarti'] },
+          { key: 'invoice_id', label: 'Fatura', type: 'lookup', lookup: 'faturalar', valueKey: 'id', labelKey: 'invoice_no', codeKey: 'invoice_no' },
+          { key: 'cash_account_code', label: 'Kasa', type: 'lookup', lookup: 'kasalar', valueKey: 'cash_code', labelKey: 'cash_name', codeKey: 'cash_code' },
+          { key: 'bank_account_code', label: 'Banka', type: 'lookup', lookup: 'banka-hesaplari', valueKey: 'account_code', labelKey: 'account_name', codeKey: 'account_code' },
           { key: 'document_date', label: 'Tarih', type: 'date' },
           { key: 'description', label: 'Açıklama', name: true },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal'] },
         ],
+        approveAction: { label: 'Onayla', path: '/tahsilat-odemeler/{id}/onayla' },
+        extraActions: [
+          { label: 'İptal Et', path: '/tahsilat-odemeler/{id}/iptal', when: ['Taslak', 'Onayli'] },
+        ],
+        defaults: { status: 'Taslak', currency_code: 'TRY', type: 'Tahsilat' },
         detailFields: [],
         detailKey: null,
         detailAsFields: true,
@@ -2846,6 +2854,11 @@ const MODULES = [
           path: '/satis-teklifleri/{id}/siparise-donustur',
           nested: { screenId: 'satis-siparisleri', link: 'teklif-siparis' },
         },
+        approveAction: { label: 'Onayla', path: '/satis-teklifleri/{id}/onayla' },
+        extraActions: [
+          { label: 'Reddet', path: '/satis-teklifleri/{id}/reddet', when: ['Taslak', 'Onayli'] },
+          { label: 'İptal Et', path: '/satis-teklifleri/{id}/iptal', when: ['Taslak', 'Onayli', 'Red'] },
+        ],
         filters: [
           { key: 'quotation_no', label: 'Teklif no' },
           { key: 'partner_name', label: 'Cari' },
@@ -2935,14 +2948,13 @@ const MODULES = [
           nested: { screenId: 'sevk-emirleri', link: 'siparis-sevk' },
         },
         approveAction: {
-          label: 'Stok Rezerve Et',
-          path: '/sales_orders/{id}/rezerve',
-          dialog: 'depo',
+          label: 'Onayla',
+          path: '/sales_orders/{id}/onayla',
         },
-        secondaryAction: {
-          label: 'İş Emri Ekranı',
-          openScreen: 'siparis-is-emri',
-        },
+        extraActions: [
+          { label: 'İptal Et', path: '/sales_orders/{id}/iptal', when: ['Taslak', 'OnayBekliyor', 'Onayli', 'Kismi'] },
+          { label: 'Stok Rezerve Et', path: '/sales_orders/{id}/rezerve', dialog: 'depo', when: ['Onayli', 'Kismi'] },
+        ],
         filters: [
           { key: 'order_no', label: 'Sipariş no' },
           { key: 'partner_name', label: 'Cari' },
@@ -3136,13 +3148,16 @@ const MODULES = [
         masterPrimaryMax: 18,
         helpText: 'Satış irsaliyelerinin oluşturulması, onayı, e-İrsaliye durumu ve faturalandırması bu ekrandan yönetilir.',
         convertAction: {
-          label: 'Fatura Oluştur',
+          label: 'Faturaya Dönüştür',
           path: '/delivery_notes/{id}/fatura-olustur',
           dialog: 'fatura-olustur',
           openTarget: { screenId: 'fatura-yonetimi', mode: 'duzelt' },
         },
         approveAction: { label: 'Onayla (Stok Çıkış)', path: '/delivery_notes/{id}/onayla', dialog: 'onay-depo' },
-        secondaryAction: { label: 'İade İrsaliyesi', path: '/delivery_notes/{id}/iade', method: 'POST' },
+        secondaryAction: { label: 'İade Oluştur', path: '/delivery_notes/{id}/iade', method: 'POST' },
+        extraActions: [
+          { label: 'İade Oluştur', path: '/delivery_notes/{id}/iade', when: ['Onayli', 'FaturayaDonustu'] },
+        ],
         filters: [
           { key: 'delivery_note_no', label: 'İrsaliye no' },
           { key: 'partner_name', label: 'Cari' },
@@ -3589,7 +3604,7 @@ const MODULES = [
         techId: 'SAL-RET-SCR-001',
         businessNameEn: 'SalesReturnInvoiceScreen',
         title: 'Satış İade Faturaları',
-        endpoint: '/invoices?invoice_type=Iade',
+        endpoint: '/invoices?invoice_type=SatisIade,Iade',
         crud: true,
         numeratorSeri: 'FATURA',
         codeField: 'invoice_no',
@@ -10109,8 +10124,17 @@ const KTB_MENU_SCREEN_VARIANTS = [
     baseId: 'fatura-yonetimi',
     moduleId: 'satis',
     title: 'Satış Faturaları',
-    presetFilters: { invoice_type: 'Satis' },
-    defaultsPatch: { invoice_type: 'Satis', invoice_category: 'SATIS', scenario: 'TICARIFATURA' },
+      presetFilters: { invoice_type: 'Satis' },
+      defaultsPatch: { invoice_type: 'Satis', invoice_category: 'SATIS', scenario: 'TICARIFATURA' },
+      actionPatch: {
+        approveAction: { label: 'Muhasebeleştir', path: '/invoices/{id}/muhasebelestir' },
+        convertAction: { label: 'İade Oluştur', path: '/invoices/{id}/iade', method: 'POST' },
+        secondaryAction: { label: 'İptal Et', path: '/invoices/{id}/iptal', method: 'POST' },
+        extraActions: [
+          { label: 'İade Oluştur', path: '/invoices/{id}/iade', when: ['Taslak', 'Onayli'] },
+          { label: 'İptal Et', path: '/invoices/{id}/iptal', when: ['Taslak', 'Onayli'] },
+        ],
+      },
   },
   {
     id: 'alis-faturalari',
@@ -10142,6 +10166,7 @@ const KTB_MENU_SCREEN_VARIANTS = [
       menuVariant: true,
       presetFilters: { ...v.presetFilters },
       defaults: { ...(base.defaults || {}), ...(v.defaultsPatch || {}) },
+      ...(v.actionPatch || {}),
     });
   }
   const unified = findIn('fatura-yonetimi');
@@ -17382,6 +17407,9 @@ const LOOKUP_ENDPOINTS = {
   'alis-faturalari': '/invoices?invoice_type=Alis',
   'satis-teklifleri': '/satis-teklifleri',
   'satis-faturalari': '/invoices?invoice_type=Satis',
+  faturalar: '/invoices',
+  kasalar: '/finans-nakit/kasa-hesaplari',
+  'banka-hesaplari': '/finans-nakit/banka-hesaplari',
   'fatura-yonetimi': '/invoices',
   'irsaliye-yonetimi': '/delivery_notes',
   'is-merkezleri': '/is-merkezleri',
@@ -22740,11 +22768,6 @@ function renderFormUnsafe(screen) {
         secShow = true;
         secLabel = screen.approveAction.label;
         secBtn.dataset.secKind = 'approve';
-      } else if (screen.id === 'satis-siparisleri' && rec.id && screen.secondaryAction
-        && ['Taslak', 'Onayli', 'Kismi'].includes(rec.status)) {
-        secShow = true;
-        secLabel = screen.secondaryAction.label;
-        secBtn.dataset.secKind = 'secondary';
       } else if (screen.id === 'uretim-emirleri' && rec.id && screen.secondaryAction
         && ['Acik', 'Uretimde'].includes(rec.status) && !rec.is_started) {
         secShow = true;
@@ -22761,6 +22784,10 @@ function renderFormUnsafe(screen) {
         secShow = true;
         secLabel = 'Reddet';
         secBtn.dataset.secKind = 'onay-red';
+      } else if (screen.id === 'satis-faturalari' && rec.id && screen.secondaryAction && state.formMode !== 'yeni') {
+        secShow = true;
+        secLabel = screen.secondaryAction.label;
+        secBtn.dataset.secKind = 'sales-iptal';
       } else if (isInvoiceManagementScreen(screen) && rec.id && screen.approveAction
         && String(rec.invoice_type || '').toLowerCase().includes('alis')) {
         secShow = true;
@@ -22785,6 +22812,34 @@ function renderFormUnsafe(screen) {
         && !['Taslak', 'Iptal'].includes(String(rec.status || '')) && !gonderildi);
       ebBtn.hidden = !ebShow;
       ebBtn.dataset.ebType = ebType || '';
+      if (ebShow && ebType === 'Irsaliye') ebBtn.textContent = 'e-İrsaliye Gönder';
+      if (ebShow && ebType === 'Fatura') ebBtn.textContent = 'e-Fatura / e-Arşiv Gönder';
+    }
+    const extraHost = $('#formExtraActions');
+    if (extraHost) {
+      extraHost.innerHTML = '';
+      const extras = Array.isArray(screen.extraActions) ? screen.extraActions : [];
+      if (rec.id && state.formMode !== 'yeni') {
+        extras.forEach((act) => {
+          if (Array.isArray(act.when) && !act.when.includes(String(rec.status || ''))) return;
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'btn action ghost form-act-btn';
+          btn.textContent = act.label;
+          btn.addEventListener('click', async () => {
+            try {
+              const path = String(act.path || '').replace('{id}', rec.id);
+              const result = await api(path, { method: act.method || 'POST', body: JSON.stringify({}) });
+              toast(act.label + ' tamam.');
+              state.formRecord = result.fatura || result;
+              renderForm(screen);
+            } catch (err) {
+              toast(err.message || 'İşlem başarısız');
+            }
+          });
+          extraHost.appendChild(btn);
+        });
+      }
     }
     if (screen.id === 'crm-gorevler') {
       show = Boolean(screen.approveAction && ['Acik', 'Devam'].includes(rec.status));
@@ -22797,6 +22852,22 @@ function renderFormUnsafe(screen) {
     }
     if (screen.id === 'satin-alma-talepleri') {
       show = Boolean(screen.approveAction && rec.status === 'Acik');
+    }
+    if (screen.id === 'satis-teklifleri') {
+      if (rec.status === 'Taslak') show = Boolean(screen.approveAction && rec.id && state.formMode !== 'yeni');
+      else if (rec.status === 'Onayli') show = Boolean(screen.convertAction);
+      else show = false;
+    }
+    if (screen.id === 'satis-siparisleri') {
+      if (['Taslak', 'OnayBekliyor'].includes(rec.status)) show = Boolean(screen.approveAction && rec.id && state.formMode !== 'yeni');
+      else if (['Onayli', 'Kismi', 'Taslak'].includes(rec.status)) show = Boolean(screen.convertAction && rec.id);
+      else show = false;
+    }
+    if (screen.id === 'tahsilat-odemeler') {
+      show = Boolean(screen.approveAction && rec.id && rec.status === 'Taslak' && state.formMode !== 'yeni');
+    }
+    if (screen.id === 'satis-faturalari') {
+      show = Boolean(rec.id && state.formMode !== 'yeni' && screen.approveAction);
     }
     if (screen.id === 'satin-alma-teklifleri') {
       if (rec.status === 'Taslak') {
@@ -22861,6 +22932,10 @@ function renderFormUnsafe(screen) {
           || (screen.id === 'stok-rezervasyonlari' && rec.status === 'Aktif')
           || (screen.id === 'satin-alma-talepleri' && rec.status === 'Acik')
           || (screen.id === 'satin-alma-teklifleri' && rec.status === 'Taslak')
+          || (screen.id === 'satis-teklifleri' && rec.status === 'Taslak')
+          || (screen.id === 'satis-siparisleri' && ['Taslak', 'OnayBekliyor'].includes(rec.status))
+          || (screen.id === 'tahsilat-odemeler' && rec.status === 'Taslak')
+          || (screen.id === 'satis-faturalari' && !rec.is_posted)
           || ((screen.id === 'kk-emirleri-gkk' || screen.id === 'kk-emirleri-ckk')
               && ['Acik', 'Kaydedildi', 'Kismi'].includes(rec.status))
           || (screen.approvalInbox && rec.status_code === 'BEKLIYOR')
@@ -28693,6 +28768,12 @@ function bindEvents() {
           const result = await api(path, { method: 'POST', body: JSON.stringify({ notes: gerekce }) });
           toast('Onay reddedildi.');
           state.formRecord = result;
+          renderForm(screen);
+        } else if (kind === 'sales-iptal' && screen.secondaryAction?.path) {
+          const path = screen.secondaryAction.path.replace('{id}', rec.id);
+          const result = await api(path, { method: 'POST', body: JSON.stringify({}) });
+          toast(screen.secondaryAction.label + ' tamam.');
+          state.formRecord = result.fatura || result;
           renderForm(screen);
         } else if (kind === 'secondary' && screen.secondaryAction?.openScreen) {
           openScreen(screen.secondaryAction.openScreen);

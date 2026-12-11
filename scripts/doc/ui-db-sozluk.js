@@ -19,6 +19,39 @@ const FIELD_NOTES = {
   reservation_link_no: 'Rezervasyon bağlantısı',
 };
 
+const SCREEN_FIELD_NOTES = {
+  'fiyat-listeleri': {
+    start_date: 'Fiyat listesi geçerlilik başlangıç tarihi',
+    end_date: 'Fiyat listesi geçerlilik bitiş tarihi',
+  },
+  'crm-firsatlar': { status: 'Fırsatın satış sürecindeki durumu' },
+  'satis-teklifleri': { status: 'Teklif durumu. Onay, red veya siparişe dönüşüm bu alandan izlenir.' },
+  'satis-siparisleri': { status: 'Sipariş durumu. Onay, kısmi sevk, kapanış ve iptal bu alandan izlenir.' },
+  'satis-iade-faturalari': { status: 'İade faturası durumu. Stok hareketi irsaliye onayında oluşur.' },
+  'tahsilat-odemeler': { status: 'Tahsilat veya ödeme belgesinin taslak, onaylı ya da iptal durumu.' },
+  'irsaliye-yonetimi': {
+    status: 'İrsaliye durumu. Onaylı belgede stok hareketi oluşur.',
+    delivery_note_type: 'e-İrsaliye tipi: SEVK, MATBU veya IADE.',
+  },
+  'cari-ekstre': {
+    direction: 'Cari hareket yönü: Borc veya Alacak.',
+    document_type: 'Hareketi oluşturan belge tipi: fatura, tahsilat, ödeme veya kur farkı.',
+    amount: 'Cari hareket tutarı.',
+  },
+  'odeme-kosulu-tanimi': {
+    company_id: 'Ödeme koşulları global tanımdır; firma kolonu yoktur.',
+    plant_id: 'Ödeme koşulları global tanımdır; iş yeri kolonu yoktur.',
+  },
+  'teslimat-kosulu-tanimi': {
+    company_id: 'Teslimat koşulları global tanımdır; firma kolonu yoktur.',
+    plant_id: 'Teslimat koşulları global tanımdır; iş yeri kolonu yoktur.',
+  },
+};
+
+function fieldNote(screenId, key) {
+  return SCREEN_FIELD_NOTES[screenId]?.[key] || FIELD_NOTES[key] || null;
+}
+
 const CALCULATED_FIELDS = {
   net_requirement: {
     formula: 'brüt + emniyet - eldeki - açık SA - açık UE',
@@ -140,7 +173,7 @@ function extractScreens(source) {
         tableHint: detail ? detail[1] : null,
         pk: 'id',
         parentPk: false,
-        purpose: FIELD_NOTES[f[1]] || null,
+        purpose: fieldNote(m[1], f[1]),
         formula: calc ? preserveFormula(calc.formula) : null,
         sourceTable: calc ? calc.source : null,
       });
@@ -185,4 +218,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { slugTr, extractScreens, preserveFormula };
+module.exports = { slugTr, extractScreens, preserveFormula, fieldNote, SCREEN_FIELD_NOTES };

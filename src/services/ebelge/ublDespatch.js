@@ -32,6 +32,14 @@ function buildDespatchDocument(model) {
     model.orderReference && model.orderReference.id
       ? el('cac:OrderReference', [el('cbc:ID', model.orderReference.id), el('cbc:IssueDate', model.orderReference.issueDate)])
       : null,
+    model.sourceDespatch && (model.sourceDespatch.uuid || model.sourceDespatch.id)
+      ? el('cac:AdditionalDocumentReference', [
+        el('cbc:ID', model.sourceDespatch.uuid || model.sourceDespatch.id),
+        el('cbc:IssueDate', model.sourceDespatch.issueDate || model.issueDate),
+        el('cbc:DocumentTypeCode', 'IADE'),
+        el('cbc:DocumentType', 'Kaynak irsaliye'),
+      ])
+      : null,
     ...(model.additionalReferences || []).map((d) => el('cac:AdditionalDocumentReference', [
       el('cbc:ID', d.id),
       el('cbc:IssueDate', d.issueDate),

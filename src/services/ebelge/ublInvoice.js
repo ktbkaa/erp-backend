@@ -272,6 +272,7 @@ function buildInvoiceDocument(model) {
       el('cac:InvoiceDocumentReference', [
         el('cbc:ID', b.id),
         el('cbc:IssueDate', b.issueDate),
+        b.uuid ? el('cbc:UUID', String(b.uuid)) : null,
         el('cbc:DocumentTypeCode', 'IADE'),
       ]),
     ])),

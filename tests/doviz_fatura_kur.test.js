@@ -99,6 +99,7 @@ describe('dövizli fatura kur dönüşümü', () => {
         await tmz.query(`DELETE FROM journal_entry_lines WHERE document_id = ANY($1)`, [ids]);
         await tmz.query(`DELETE FROM journal_entries WHERE id = ANY($1)`, [ids]);
       }
+      await tmz.query(`DELETE FROM payment_allocations WHERE receipt_payment_id IN (SELECT id FROM receipts_payments WHERE partner_id IN (SELECT id FROM partners WHERE company_id=$1))`, [ctx.companyId]);
       await tmz.query(`DELETE FROM receipts_payments WHERE partner_id IN (SELECT id FROM partners WHERE company_id=$1)`, [ctx.companyId]);
       await tmz.query(`DELETE FROM invoice_lines WHERE invoice_id IN (SELECT id FROM invoices WHERE company_id=$1)`, [ctx.companyId]);
       await tmz.query(`DELETE FROM invoices WHERE company_id=$1`, [ctx.companyId]);
@@ -320,6 +321,11 @@ describe('dövizli fatura kur dönüşümü', () => {
       });
       assert.equal(res.status, 201, JSON.stringify(res.json));
       assert.equal(n(res.json.exchange_rate), 32);
+      const onay = await request(app, 'POST', `/tahsilat-odemeler/${res.json.id}/onayla`, {
+        body: {},
+        headers: { 'X-Firma-Id': String(ctx.companyId) },
+      });
+      assert.equal(onay.status, 200, JSON.stringify(onay.json));
       const fark = await pool.query(`SELECT * FROM exchange_difference_entries WHERE partner_id=$1`, [p3]);
       assert.equal(fark.rows.length, 1);
       assert.equal(fark.rows[0].kind, 'Gerceklesen');

@@ -38,6 +38,7 @@
     "demo:marvel-onarim": "node scripts/marvel-depo-onarim.js",
     "doc:depo": "node scripts/doc/build-depo-islemleri-dokuman.js",
     "doc:stok": "node scripts/doc/build-stok-modul-dokuman.js",
+    "doc:satis": "node scripts/doc/build-satis-modul-dokuman.js",
     "qa:inventory": "node scripts/qa/extract-screen-inventory.mjs",
     "qa:smoke": "node scripts/qa/api-smoke.mjs",
     "qa:db": "node scripts/qa/db-integrity-audit.mjs",

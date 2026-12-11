@@ -30,7 +30,7 @@ router.get('/', async (req, res, next) => {
       const firmaId = companyIdFromReq(req);
       if (firmaId) {
         params.push(firmaId);
-        where.push(`c.company_id = $${params.length}`);
+        where.push(`h.company_id = $${params.length}`);
       }
       const r = await pool.query(
         `SELECT h.*, c.partner_code, c.partner_name
@@ -49,7 +49,7 @@ router.get('/', async (req, res, next) => {
       }
       return res.json(r.rows);
     }
-    const data = await partnerStatement(pool, cariId, { baslangic, bitis });
+    const data = await partnerStatement(pool, cariId, { baslangic, bitis, companyId: companyIdFromReq(req) });
     if (format === 'html' || format === 'pdf') {
       const cari = (await pool.query(
         `SELECT id, partner_code, partner_name FROM partners WHERE id=$1`,
@@ -77,7 +77,7 @@ router.get('/:id', async (req, res, next) => {
     const firmaId = companyIdFromReq(req);
     if (firmaId) {
       params.push(firmaId);
-      firmaSql = 'AND c.company_id = $2';
+      firmaSql = 'AND h.company_id = $2';
     }
     const r = await pool.query(
       `SELECT h.*, c.partner_code, c.partner_name

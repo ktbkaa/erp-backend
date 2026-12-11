@@ -800,6 +800,24 @@ router.post('/:id/onayla', async (req, res) => {
         const ir = await getDeliveryNote(req.params.id);
         if (!ir) return res.status(404).json({ hata: 'İrsaliye bulunamadı.' });
         if (ir.status !== 'Taslak') return res.status(400).json({ hata: 'Sadece Taslak onaylanır.' });
+        const { krediLimitiKontrol } = require('../src/services/krediLimitiService');
+        const kredi = await krediLimitiKontrol(pool, {
+            partnerId: ir.partner_id,
+            companyId: ir.company_id || companyIdFromReq(req),
+            belgeTutari: ir.grand_total || ir.subtotal || 0,
+            belgeTipi: 'IRSALIYE',
+            belgeId: ir.id,
+            mevcutSiparisId: ir.sales_order_id || null,
+        });
+        if (kredi.onayBekliyor) {
+            await pool.query(`UPDATE delivery_notes SET status='Taslak', description=COALESCE(description,'') WHERE id=$1`, [ir.id]);
+            return res.status(409).json({
+                hata: 'Kredi limiti aşıldı; belge onay bekliyor.',
+                kod: 'KREDI_LIMITI_ASILDI',
+                status: 'OnayBekliyor',
+                detay: kredi.detay,
+            });
+        }
 
         const eksik = validateShipmentFields(ir);
         if (eksik.length) {
@@ -979,30 +997,69 @@ router.post('/sevk-emrinden', async (req, res) => {
                 let price = {};
                 if (s.sales_order_line_id) {
                     const so = await client.query(
-                        `SELECT unit_price, vat_rate, discount_rate, discount_amount
+                        `SELECT unit_price, vat_rate, discount_rate, discount_amount,
+                                discount_rate_2, discount_rate_3, discount_amount_2, discount_amount_3,
+                                vat_mode, uom_code, region
                          FROM sales_order_lines WHERE id=$1`,
                         [s.sales_order_line_id],
                     );
                     price = so.rows[0] || {};
                 }
+                const siparis = sevk.sales_order_id
+                    ? (await client.query(`SELECT price_list_id, project_code, exchange_rate FROM sales_orders WHERE id=$1`, [sevk.sales_order_id])).rows[0] || {}
+                    : {};
+                const { calculateLine } = require('../src/utils/kalemHesap');
+                const hesap = calculateLine({
+                    quantity: s.quantity,
+                    unit_price: price.unit_price ?? 0,
+                    discount_rate: price.discount_rate,
+                    discount_rate_2: price.discount_rate_2,
+                    discount_rate_3: price.discount_rate_3,
+                    vat_rate: price.vat_rate ?? 20,
+                    vat_mode: price.vat_mode || 'Haric',
+                    exchange_rate: siparis.exchange_rate || 1,
+                });
                 await client.query(
                     `INSERT INTO delivery_note_lines
                         (delivery_note_id, line_no, item_id, quantity, uom_code,
                          shipment_order_line_id, sales_order_line_id,
                          source_document_type, source_document_id, source_document_line_id,
                          unit_price, vat_rate, discount_rate, discount_amount,
+                         discount_rate_2, discount_rate_3, vat_mode, price_list_id,
+                         amount_ex_tax, vat_amount, local_unit_price,
                          lot_id, lot_no, serial_no, bin_code)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25)`,
                     [
-                        iid, s.line_no, s.item_id, s.quantity, s.uom_code,
+                        iid, s.line_no, s.item_id, s.quantity, price.uom_code || s.uom_code,
                         s.id, s.sales_order_line_id || null,
                         BELGE_TIPI.SEVK_EMRI, sevk.id, s.id,
                         price.unit_price ?? null, price.vat_rate ?? null,
-                        price.discount_rate ?? null, price.discount_amount ?? null,
+                        price.discount_rate ?? null, hesap.discount_amount,
+                        price.discount_rate_2 ?? 0, price.discount_rate_3 ?? 0,
+                        price.vat_mode || 'Haric', siparis.price_list_id || null,
+                        hesap.amount_ex_tax, hesap.vat_amount, hesap.yp_unit_price,
                         s.lot_id || null, s.lot_no || null, s.serial_no || null, s.bin_code || null,
                     ]
                 );
             }
+            const toplamlar = await client.query(
+                `SELECT COALESCE(SUM(amount_ex_tax),0) AS ara, COALESCE(SUM(vat_amount),0) AS kdv
+                 FROM delivery_note_lines WHERE delivery_note_id=$1`,
+                [iid],
+            );
+            await client.query(
+                `UPDATE delivery_notes
+                 SET subtotal=$2, tax_amount=$3, grand_total=$4,
+                     project_code=COALESCE(project_code, $5)
+                 WHERE id=$1`,
+                [
+                    iid,
+                    Number(toplamlar.rows[0].ara),
+                    Number(toplamlar.rows[0].kdv),
+                    Number(toplamlar.rows[0].ara) + Number(toplamlar.rows[0].kdv),
+                    sevk.project_code || null,
+                ],
+            );
             await client.query(
                 `UPDATE shipment_orders SET status='IrsaliyeDonustu' WHERE id=$1`,
                 [sevk.id]
@@ -1335,12 +1392,28 @@ router.post('/:id/iade', async (req, res) => {
             const no = await nextDocumentNo(client, 'IRSALIYE').catch(() => `SIA-${Date.now()}`);
             const firmaId = source.company_id || companyIdFromReq(req) || null;
             const plantId = source.plant_id || null;
+            const onceki = await client.query(
+                `SELECT l.item_id, l.sales_order_line_id, COALESCE(SUM(l.quantity),0) AS miktar
+                 FROM delivery_note_lines l
+                 JOIN delivery_notes d ON d.id = l.delivery_note_id
+                 WHERE (d.return_source_id = $1 OR (d.source_document_id = $1 AND d.source_document_type = 'SATIS_IADE'))
+                   AND COALESCE(d.status, '') <> 'Iptal'
+                 GROUP BY l.item_id, l.sales_order_line_id`,
+                [source.id],
+            );
+            const iadeEdilen = new Map();
+            for (const r of onceki.rows) {
+                iadeEdilen.set(`${r.item_id}:${r.sales_order_line_id || ''}`, Number(r.miktar) || 0);
+                const keyItem = `item:${r.item_id}`;
+                iadeEdilen.set(keyItem, (iadeEdilen.get(keyItem) || 0) + (Number(r.miktar) || 0));
+            }
             const baslik = await client.query(
                 `
                 INSERT INTO delivery_notes
                   (delivery_note_no, partner_id, warehouse_id, sales_order_id, status, description,
-                   source_document_type, source_document_id, delivery_date, company_id, plant_id)
-                VALUES ($1,$2,$3,$4,'Taslak',$5,'SATIS_IADE',$6,CURRENT_DATE,$7,$8)
+                   source_document_type, source_document_id, delivery_date, company_id, plant_id,
+                   is_return, return_source_id, delivery_note_type)
+                VALUES ($1,$2,$3,$4,'Taslak',$5,'SATIS_IADE',$6,CURRENT_DATE,$7,$8,TRUE,$6,'IADE')
                 RETURNING id
                 `,
                 [
@@ -1348,24 +1421,23 @@ router.post('/:id/iade', async (req, res) => {
                     `İade ← ${source.delivery_note_no}`, source.id,
                     firmaId, plantId,
                 ]
-            ).catch(async (err) => {
-                // minimal kolon seti
-                if (String(err.message).includes('column')) {
-                    return client.query(
-                        `INSERT INTO delivery_notes (delivery_note_no, partner_id, warehouse_id, status, description, company_id)
-                         VALUES ($1,$2,$3,'Taslak',$4,$5) RETURNING id`,
-                        [no, source.partner_id, depoId, `İade ← ${source.delivery_note_no}`, firmaId]
-                    );
-                }
-                throw err;
-            });
+            );
             const iadeId = baslik.rows[0].id;
             let sira = 1;
             for (const s of source.satirlar || []) {
+                const anahtar = `${s.item_id}:${s.sales_order_line_id || ''}`;
+                const dahaOnce = iadeEdilen.get(anahtar) ?? iadeEdilen.get(`item:${s.item_id}`) ?? 0;
+                const kalan = Number(s.quantity) - dahaOnce;
                 const quantity = req.body.miktarlar?.[s.id] != null
                     ? Number(req.body.miktarlar[s.id])
-                    : Number(s.quantity);
+                    : kalan;
                 if (quantity <= 0) continue;
+                if (quantity > kalan + 1e-9) {
+                    const err = new Error(`İade miktarı kalan iade edilebilir miktarı aşıyor (kalan=${kalan}).`);
+                    err.status = 409;
+                    err.code = 'IADE_MIKTAR_ASILDI';
+                    throw err;
+                }
                 await client.query(
                     `
                     INSERT INTO delivery_note_lines

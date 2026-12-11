@@ -81,8 +81,14 @@ router.get('/', async (req, res, next) => {
     const where = [];
     const params = [];
     if (invoice_type) {
-      params.push(invoice_type);
-      where.push(`f.invoice_type = $${params.length}`);
+      const types = String(invoice_type).split(',').map((s) => s.trim()).filter(Boolean);
+      if (types.length > 1) {
+        params.push(types);
+        where.push(`f.invoice_type = ANY($${params.length}::text[])`);
+      } else {
+        params.push(types[0] || invoice_type);
+        where.push(`f.invoice_type = $${params.length}`);
+      }
     }
     if (partner_id) {
       params.push(Number(partner_id));
@@ -461,8 +467,12 @@ router.post('/:id/iade', async (req, res, next) => {
       return res.status(409).json({ hata: `Fatura ${source.invoice_no} iptal edilmiş; iade faturası düzenlenemez.`, kod: 'BELGE_IPTAL_EDILMIS' });
     }
     const id = await withTransaction(pool, async (client) => {
-      const alis = String(source.invoice_type || '').toLowerCase().includes('alis');
+      const kaynakKategori = String(source.invoice_category || '').toUpperCase();
+      const alis = kaynakKategori === 'ALIS'
+        || kaynakKategori === 'ALIS_IADE'
+        || String(source.invoice_type || '').toLowerCase().includes('alis');
       const tur = alis ? 'AlisIade' : 'SatisIade';
+      const kategori = alis ? 'ALIS_IADE' : 'SATIS_IADE';
       const seri = alis ? 'ALIS_FATURA' : 'FATURA';
       const no = await nextDocumentNo(client, seri);
       const firmaId = source.company_id || companyIdFromReq(req) || null;
@@ -472,8 +482,9 @@ router.post('/:id/iade', async (req, res, next) => {
         INSERT INTO invoices
           (invoice_no, partner_id, invoice_type, total_amount, net_amount, tax_amount, payable_amount,
            status, source_document_type, source_document_id, description, company_id, plant_id,
-           currency_code, exchange_rate, rate_type, rate_option, is_return, vat_rate_default)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,'Taslak',$8,$9,$10,$11,$12,$13,$14,$15,$16,TRUE,$17)
+           currency_code, exchange_rate, rate_type, rate_option, is_return, vat_rate_default,
+           invoice_category, invoice_source_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,'Taslak',$8,$9,$10,$11,$12,$13,$14,$15,$16,TRUE,$17,$18,$9)
         RETURNING id
         `,
         [
@@ -489,6 +500,7 @@ router.post('/:id/iade', async (req, res, next) => {
           source.currency_code || 'TRY', source.exchange_rate || 1,
           source.rate_type || 'TCMB-SATIS', source.rate_option || 'BelgeTarihi',
           source.vat_rate_default ?? 20,
+          kategori,
         ]
       );
       const iadeId = r.rows[0].id;
