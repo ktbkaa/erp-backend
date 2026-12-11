@@ -1,0 +1,741 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>KTB ERP Depo İşlemleri</title>
+<style>body{font-family:sans-serif;margin:24px}table{border-collapse:collapse;width:100%;margin:8px 0 18px}th,td{border:1px solid #d0d7de;padding:4px 6px;font-size:12px;text-align:left}img{max-width:100%;border:1px solid #d0d7de}</style>
+</head><body>
+<h1>KTB ERP Depo İşlemleri</h1>
+<p>Bakiye = önceki bakiye + (miktar &times; yön). Toplam SUM satır miktarıdır. Akış: Mal kabul -&gt; GKK -&gt; Hammadde.</p>
+<h2>6. Depo işlemleri ekranları</h2>
+<h3>Depolar</h3>
+<p>Ekran kimliği: warehouses. Tablo: warehouses.</p>
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+<tr><td>Firma</td><td>Firma</td><td>Hayır</td></tr>
+<tr><td>İş yeri</td><td>İş yeri</td><td>Hayır</td></tr>
+<tr><td>Depo kodu</td><td>Depo kodu</td><td>Hayır</td></tr>
+<tr><td>Depo adı</td><td>Depo adı</td><td>Hayır</td></tr>
+<tr><td>Varsayılan</td><td>Varsayılan</td><td>Hayır</td></tr>
+<tr><td>İş yeri</td><td>İş yeri</td><td>Evet</td></tr>
+<tr><td>Depo rolü</td><td>Depo rolü</td><td>Hayır</td></tr>
+<tr><td>Fasoncu cari</td><td>Fasoncu cari</td><td>Hayır</td></tr>
+<tr><td>Raf kodu</td><td>Raf kodu</td><td>Hayır</td></tr>
+<tr><td>Konum kodu</td><td>Konum kodu</td><td>Hayır</td></tr>
+<tr><td>Aktif</td><td>Aktif</td><td>Hayır</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>plant_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>warehouse_code</td><td>character varying</td><td>NO</td></tr>
+<tr><td>warehouse_name</td><td>character varying</td><td>NO</td></tr>
+<tr><td>is_active</td><td>boolean</td><td>NO</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+<tr><td>is_default</td><td>boolean</td><td>NO</td></tr>
+<tr><td>bin_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>location_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>warehouse_role</td><td>character varying</td><td>NO</td></tr>
+<tr><td>partner_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>allow_negative_stock</td><td>boolean</td><td>NO</td></tr>
+<tr><td>company_id</td><td>integer</td><td>NO</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>warehouses_company_id_fkey</td><td>FOREIGN KEY (company_id) REFERENCES companies(id)</td></tr>
+<tr><td>warehouses_partner_id_fkey</td><td>FOREIGN KEY (partner_id) REFERENCES partners(id)</td></tr>
+<tr><td>warehouses_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>warehouses_plant_id_fkey</td><td>FOREIGN KEY (plant_id) REFERENCES plants(id)</td></tr>
+<tr><td>warehouses_plant_id_warehouse_code_key</td><td>UNIQUE (plant_id, warehouse_code)</td></tr>
+<tr><td>warehouses_warehouse_role_check</td><td>CHECK (((warehouse_role)::text = ANY (ARRAY['Normal'::text, 'Giris'::text, 'GKK'::text, 'CKK'::text, 'Hammadde'::text, 'Mamul'::text, 'YariMamul'::text, 'Bloke'::text, 'FasonEmanet'::text])))</td></tr>
+</tbody></table>
+<h3>Transfer Emirleri</h3>
+<p>Ekran kimliği: transfer-emirleri. Tablo: transfer_orders.</p>
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+<tr><td>Emir no</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Durum</td><td>Durum</td><td>Hayır</td></tr>
+<tr><td>Kaynak</td><td>Kaynak</td><td>Hayır</td></tr>
+<tr><td>Hedef</td><td>Hedef</td><td>Hayır</td></tr>
+<tr><td>Talep</td><td>Talep</td><td>Hayır</td></tr>
+<tr><td>Kaynak depo</td><td>Kaynak depo</td><td>Evet</td></tr>
+<tr><td>Hedef depo</td><td>Hedef depo</td><td>Evet</td></tr>
+<tr><td>İş yeri</td><td>İş yeri</td><td>Hayır</td></tr>
+<tr><td>Planlanan</td><td>Planlanan</td><td>Hayır</td></tr>
+<tr><td>Stok</td><td>Stok</td><td>Evet</td></tr>
+<tr><td>Miktar</td><td>Miktar</td><td>Evet</td></tr>
+<tr><td>Birim</td><td>Birim</td><td>Hayır</td></tr>
+<tr><td>Parti (Lot)</td><td>Parti (Lot)</td><td>Hayır</td></tr>
+<tr><td>Kaynak raf/göz</td><td>Kaynak raf/göz</td><td>Hayır</td></tr>
+<tr><td>Hedef raf/göz</td><td>Hedef raf/göz</td><td>Hayır</td></tr>
+<tr><td>Açıklama</td><td>Açıklama</td><td>Hayır</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>order_no</td><td>character varying</td><td>NO</td></tr>
+<tr><td>company_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>plant_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>source_warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>target_warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>status</td><td>character varying</td><td>NO</td></tr>
+<tr><td>requisition_date</td><td>date</td><td>NO</td></tr>
+<tr><td>planned_date</td><td>date</td><td>YES</td></tr>
+<tr><td>approved_at</td><td>timestamp without time zone</td><td>YES</td></tr>
+<tr><td>approved_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>source_movement_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>target_movement_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>description</td><td>text</td><td>YES</td></tr>
+<tr><td>created_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>transfer_orders_company_id_fkey</td><td>FOREIGN KEY (company_id) REFERENCES companies(id)</td></tr>
+<tr><td>transfer_orders_order_no_key</td><td>UNIQUE (order_no)</td></tr>
+<tr><td>transfer_orders_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>transfer_orders_plant_id_fkey</td><td>FOREIGN KEY (plant_id) REFERENCES plants(id)</td></tr>
+<tr><td>transfer_orders_source_warehouse_id_fkey</td><td>FOREIGN KEY (source_warehouse_id) REFERENCES warehouses(id)</td></tr>
+<tr><td>transfer_orders_source_warehouse_id_target_warehouse_id_check</td><td>CHECK ((source_warehouse_id &lt;&gt; target_warehouse_id))</td></tr>
+<tr><td>transfer_orders_status_check</td><td>CHECK (((status)::text = ANY (ARRAY['Taslak'::text, 'OnayBekliyor'::text, 'Onayli'::text, 'Tamamlandi'::text, 'Iptal'::text])))</td></tr>
+<tr><td>transfer_orders_target_warehouse_id_fkey</td><td>FOREIGN KEY (target_warehouse_id) REFERENCES warehouses(id)</td></tr>
+</tbody></table>
+<h3>Sayım Belgeleri</h3>
+<p>Ekran kimliği: sayim-belgeleri. Tablo: inventory_counts.</p>
+<img alt="Sayım Belgeleri ekran görüntüsü" src="sayim-belgeleri.png">
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+<tr><td>Belge no</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Durum</td><td>Durum</td><td>Hayır</td></tr>
+<tr><td>Depo</td><td>Depo</td><td>Hayır</td></tr>
+<tr><td>Tarih</td><td>Tarih</td><td>Hayır</td></tr>
+<tr><td>Depo</td><td>Depo</td><td>Evet</td></tr>
+<tr><td>İş yeri</td><td>İş yeri</td><td>Hayır</td></tr>
+<tr><td>Açıklama</td><td>Açıklama</td><td>Hayır</td></tr>
+<tr><td>Stok</td><td>Stok</td><td>Hayır</td></tr>
+<tr><td>Sistem</td><td>Sistem</td><td>Hayır</td></tr>
+<tr><td>Sayılan</td><td>Sayılan</td><td>Hayır</td></tr>
+<tr><td>Fark</td><td>Fark</td><td>Hayır</td></tr>
+<tr><td>Yön</td><td>Yön</td><td>Hayır</td></tr>
+<tr><td>Parti (Lot)</td><td>Parti (Lot)</td><td>Hayır</td></tr>
+<tr><td>Raf/Göz</td><td>Raf/Göz</td><td>Hayır</td></tr>
+<tr><td>Birim</td><td>Birim</td><td>Hayır</td></tr>
+<tr><td>Raf kodu</td><td>Raf kodu</td><td>Hayır</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>document_no</td><td>character varying</td><td>NO</td></tr>
+<tr><td>company_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>plant_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>status</td><td>character varying</td><td>NO</td></tr>
+<tr><td>count_date</td><td>date</td><td>NO</td></tr>
+<tr><td>approved_at</td><td>timestamp without time zone</td><td>YES</td></tr>
+<tr><td>approved_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>movement_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>description</td><td>text</td><td>YES</td></tr>
+<tr><td>created_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>inventory_counts_company_id_fkey</td><td>FOREIGN KEY (company_id) REFERENCES companies(id)</td></tr>
+<tr><td>inventory_counts_document_no_key</td><td>UNIQUE (document_no)</td></tr>
+<tr><td>inventory_counts_movement_id_fkey</td><td>FOREIGN KEY (movement_id) REFERENCES stock_movements(id)</td></tr>
+<tr><td>inventory_counts_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>inventory_counts_plant_id_fkey</td><td>FOREIGN KEY (plant_id) REFERENCES plants(id)</td></tr>
+<tr><td>inventory_counts_status_check</td><td>CHECK (((status)::text = ANY ((ARRAY['Taslak'::character varying, 'Onayli'::character varying, 'Iptal'::character varying])::text[])))</td></tr>
+<tr><td>inventory_counts_warehouse_id_fkey</td><td>FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)</td></tr>
+</tbody></table>
+<h3>Depo Stok Bağları</h3>
+<p>Ekran kimliği: stok-depo. Tablo: item_warehouses.</p>
+<img alt="Depo Stok Bağları ekran görüntüsü" src="stok-depo.png">
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+<tr><td>Stok</td><td>Stok kartı kodu</td><td>Hayır</td></tr>
+<tr><td>Depo</td><td>Depo</td><td>Hayır</td></tr>
+<tr><td>İş yeri</td><td>İş yeri</td><td>Hayır</td></tr>
+<tr><td>Stok adı</td><td>Stok adı</td><td>Hayır</td></tr>
+<tr><td>Depo adı</td><td>Depo adı</td><td>Hayır</td></tr>
+<tr><td>Aktif</td><td>Aktif</td><td>Hayır</td></tr>
+<tr><td>Stok</td><td>Stok</td><td>Evet</td></tr>
+<tr><td>Depo</td><td>Depo</td><td>Evet</td></tr>
+<tr><td>İş yeri</td><td>İş yeri</td><td>Hayır</td></tr>
+<tr><td>Varsayılan giriş</td><td>Varsayılan giriş</td><td>Hayır</td></tr>
+<tr><td>Varsayılan çıkış</td><td>Varsayılan çıkış</td><td>Hayır</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>item_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>plant_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>is_active</td><td>boolean</td><td>NO</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+<tr><td>is_default_receipt</td><td>boolean</td><td>NO</td></tr>
+<tr><td>is_default_issue</td><td>boolean</td><td>NO</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>item_warehouses_item_id_fkey</td><td>FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE</td></tr>
+<tr><td>item_warehouses_item_id_warehouse_id_key</td><td>UNIQUE (item_id, warehouse_id)</td></tr>
+<tr><td>item_warehouses_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>item_warehouses_plant_id_fkey</td><td>FOREIGN KEY (plant_id) REFERENCES plants(id)</td></tr>
+<tr><td>item_warehouses_warehouse_id_fkey</td><td>FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)</td></tr>
+</tbody></table>
+<h3>Mal Kabuller</h3>
+<p>Ekran kimliği: mal-kabuller. Tablo: goods_receipts.</p>
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+<tr><td>Kabul no</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Sipariş no</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Depo</td><td>Depo</td><td>Hayır</td></tr>
+<tr><td>Ted. irsaliye</td><td>Ted. irsaliye</td><td>Hayır</td></tr>
+<tr><td>Tarih</td><td>Tarih</td><td>Hayır</td></tr>
+<tr><td>Durum</td><td>Durum</td><td>Hayır</td></tr>
+<tr><td>Kabul eden</td><td>Kabul eden</td><td>Hayır</td></tr>
+<tr><td>GKK</td><td>GKK</td><td>Hayır</td></tr>
+<tr><td>Satınalma siparişi</td><td>Satınalma siparişi</td><td>Evet</td></tr>
+<tr><td>Tedarikçi irsaliyesi</td><td>Tedarikçi irsaliyesi</td><td>Hayır</td></tr>
+<tr><td>Giriş depo</td><td>Giriş depo</td><td>Evet</td></tr>
+<tr><td>İrsaliye tarihi</td><td>İrsaliye tarihi</td><td>Hayır</td></tr>
+<tr><td>Tedarikçi fatura no (opsiyonel)</td><td>Tedarikçi fatura no (opsiyonel)</td><td>Hayır</td></tr>
+<tr><td>Açıklama</td><td>Açıklama</td><td>Hayır</td></tr>
+<tr><td>Dahili not</td><td>Dahili not</td><td>Hayır</td></tr>
+<tr><td>Stok</td><td>Stok</td><td>Evet</td></tr>
+<tr><td>Miktar</td><td>Miktar</td><td>Evet</td></tr>
+<tr><td>Kabul edilen</td><td>Kabul edilen</td><td>Hayır</td></tr>
+<tr><td>Reddedilen</td><td>Reddedilen</td><td>Hayır</td></tr>
+<tr><td>Birim</td><td>Birim</td><td>Hayır</td></tr>
+<tr><td>Birim fiyat</td><td>Birim fiyat</td><td>Hayır</td></tr>
+<tr><td>Parti no</td><td>Parti no</td><td>Hayır</td></tr>
+<tr><td>Seri no</td><td>Seri no</td><td>Hayır</td></tr>
+<tr><td>Statü</td><td>Statü</td><td>Hayır</td></tr>
+<tr><td>Raf</td><td>Raf</td><td>Hayır</td></tr>
+<tr><td>SKT</td><td>SKT</td><td>Hayır</td></tr>
+<tr><td>Açıklama</td><td>Açıklama</td><td>Hayır</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>receipt_no</td><td>character varying</td><td>NO</td></tr>
+<tr><td>purchase_order_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>receipt_date</td><td>date</td><td>NO</td></tr>
+<tr><td>item_movement_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+<tr><td>status</td><td>character varying</td><td>NO</td></tr>
+<tr><td>vendor_delivery_note_no</td><td>character varying</td><td>YES</td></tr>
+<tr><td>delivery_date</td><td>date</td><td>YES</td></tr>
+<tr><td>vendor_invoice_no</td><td>character varying</td><td>YES</td></tr>
+<tr><td>company_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>plant_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>movement_code_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>received_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>description</td><td>text</td><td>YES</td></tr>
+<tr><td>internal_note</td><td>text</td><td>YES</td></tr>
+<tr><td>incoming_qc_required</td><td>boolean</td><td>NO</td></tr>
+<tr><td>updated_at</td><td>timestamp with time zone</td><td>YES</td></tr>
+<tr><td>source_document_type</td><td>character varying</td><td>YES</td></tr>
+<tr><td>source_document_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>vendor_delivery_note_id</td><td>integer</td><td>YES</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>goods_receipts_company_id_fkey</td><td>FOREIGN KEY (company_id) REFERENCES companies(id)</td></tr>
+<tr><td>goods_receipts_item_movement_id_fkey</td><td>FOREIGN KEY (item_movement_id) REFERENCES stock_movements(id)</td></tr>
+<tr><td>goods_receipts_movement_code_id_fkey</td><td>FOREIGN KEY (movement_code_id) REFERENCES movement_codes(id)</td></tr>
+<tr><td>goods_receipts_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>goods_receipts_plant_id_fkey</td><td>FOREIGN KEY (plant_id) REFERENCES plants(id)</td></tr>
+<tr><td>goods_receipts_purchase_order_id_fkey</td><td>FOREIGN KEY (purchase_order_id) REFERENCES purchase_orders(id)</td></tr>
+<tr><td>goods_receipts_receipt_no_key</td><td>UNIQUE (receipt_no)</td></tr>
+<tr><td>goods_receipts_status_check</td><td>CHECK (((status)::text = ANY ((ARRAY['Taslak'::character varying, 'Onayli'::character varying, 'Kismi'::character varying, 'Iptal'::character varying, 'Kapali'::character varying])::text[])))</td></tr>
+<tr><td>goods_receipts_vendor_delivery_note_id_fkey</td><td>FOREIGN KEY (vendor_delivery_note_id) REFERENCES vendor_delivery_notes(id)</td></tr>
+<tr><td>goods_receipts_warehouse_id_fkey</td><td>FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)</td></tr>
+</tbody></table>
+<h3>GKK Emirleri</h3>
+<p>Ekran kimliği: kk-emirleri-gkk. Tablo: qc_orders.</p>
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>order_no</td><td>character varying</td><td>NO</td></tr>
+<tr><td>direction</td><td>character varying</td><td>NO</td></tr>
+<tr><td>item_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>lot_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>target_warehouse_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>plan_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>quantity</td><td>numeric</td><td>NO</td></tr>
+<tr><td>accepted_quantity</td><td>numeric</td><td>NO</td></tr>
+<tr><td>rejected_quantity</td><td>numeric</td><td>NO</td></tr>
+<tr><td>sample_quantity</td><td>numeric</td><td>YES</td></tr>
+<tr><td>status</td><td>character varying</td><td>NO</td></tr>
+<tr><td>source_type</td><td>character varying</td><td>YES</td></tr>
+<tr><td>source_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>item_movement_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>transfer_movement_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>approved_by_user_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>approved_at</td><td>timestamp without time zone</td><td>YES</td></tr>
+<tr><td>description</td><td>text</td><td>YES</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+<tr><td>company_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>project_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>plant_id</td><td>integer</td><td>YES</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>qc_orders_approved_by_user_id_fkey</td><td>FOREIGN KEY (approved_by_user_id) REFERENCES users(id)</td></tr>
+<tr><td>qc_orders_company_id_fkey</td><td>FOREIGN KEY (company_id) REFERENCES companies(id)</td></tr>
+<tr><td>qc_orders_direction_check</td><td>CHECK (((direction)::text = ANY ((ARRAY['GKK'::character varying, 'CKK'::character varying])::text[])))</td></tr>
+<tr><td>qc_orders_item_id_fkey</td><td>FOREIGN KEY (item_id) REFERENCES items(id)</td></tr>
+<tr><td>qc_orders_item_movement_id_fkey</td><td>FOREIGN KEY (item_movement_id) REFERENCES stock_movements(id)</td></tr>
+<tr><td>qc_orders_lot_id_fkey</td><td>FOREIGN KEY (lot_id) REFERENCES item_lots(id)</td></tr>
+<tr><td>qc_orders_order_no_key</td><td>UNIQUE (order_no)</td></tr>
+<tr><td>qc_orders_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>qc_orders_plan_id_fkey</td><td>FOREIGN KEY (plan_id) REFERENCES qc_control_plans(id)</td></tr>
+<tr><td>qc_orders_plant_id_fkey</td><td>FOREIGN KEY (plant_id) REFERENCES plants(id)</td></tr>
+<tr><td>qc_orders_status_check</td><td>CHECK (((status)::text = ANY ((ARRAY['Acik'::character varying, 'Kaydedildi'::character varying, 'Onayli'::character varying, 'Red'::character varying, 'Kismi'::character varying, 'Iptal'::character varying])::text[])))</td></tr>
+<tr><td>qc_orders_target_warehouse_id_fkey</td><td>FOREIGN KEY (target_warehouse_id) REFERENCES warehouses(id)</td></tr>
+<tr><td>qc_orders_transfer_movement_id_fkey</td><td>FOREIGN KEY (transfer_movement_id) REFERENCES stock_movements(id)</td></tr>
+<tr><td>qc_orders_warehouse_id_fkey</td><td>FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)</td></tr>
+</tbody></table>
+<h3>Sevk Emirleri</h3>
+<p>Ekran kimliği: sevk-emirleri. Tablo: shipment_orders.</p>
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+<tr><td>Sevk no</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Sipariş</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Durum</td><td>Durum</td><td>Hayır</td></tr>
+<tr><td>Cari</td><td>Cari</td><td>Hayır</td></tr>
+<tr><td>Depo</td><td>Depo</td><td>Hayır</td></tr>
+<tr><td>Sevk tar.</td><td>Sevk tar.</td><td>Hayır</td></tr>
+<tr><td>Plan</td><td>Plan</td><td>Hayır</td></tr>
+<tr><td>Öncelik</td><td>Öncelik</td><td>Hayır</td></tr>
+<tr><td>Taşıyıcı</td><td>Taşıyıcı</td><td>Hayır</td></tr>
+<tr><td>Plaka</td><td>Plaka</td><td>Hayır</td></tr>
+<tr><td>Satış siparişi</td><td>Satış siparişi</td><td>Evet</td></tr>
+<tr><td>Depo</td><td>Depo</td><td>Evet</td></tr>
+<tr><td>Firma</td><td>Firma</td><td>Hayır</td></tr>
+<tr><td>İş yeri</td><td>İş yeri</td><td>Hayır</td></tr>
+<tr><td>Proje</td><td>Proje</td><td>Hayır</td></tr>
+<tr><td>Bölge</td><td>Bölge</td><td>Hayır</td></tr>
+<tr><td>Sevk adresi</td><td>Sevk adresi</td><td>Hayır</td></tr>
+<tr><td>İl</td><td>İl</td><td>Hayır</td></tr>
+<tr><td>İlçe</td><td>İlçe</td><td>Hayır</td></tr>
+<tr><td>Ülke</td><td>Ülke</td><td>Hayır</td></tr>
+<tr><td>Posta kodu</td><td>Sevk adresinin posta kodu</td><td>Hayır</td></tr>
+<tr><td>Taşıyıcı VKN</td><td>Taşıyıcı VKN</td><td>Hayır</td></tr>
+<tr><td>Şoför</td><td>Şoför</td><td>Hayır</td></tr>
+<tr><td>Şoför tel</td><td>Şoför tel</td><td>Hayır</td></tr>
+<tr><td>Paket adet</td><td>Paket adet</td><td>Hayır</td></tr>
+<tr><td>Brüt kg</td><td>Brüt kg</td><td>Hayır</td></tr>
+<tr><td>Net kg</td><td>Net kg</td><td>Hayır</td></tr>
+<tr><td>Hacim</td><td>Hacim</td><td>Hayır</td></tr>
+<tr><td>Müşteri notu</td><td>Müşteri notu</td><td>Hayır</td></tr>
+<tr><td>Dahili not</td><td>Dahili not</td><td>Hayır</td></tr>
+<tr><td>Hareket kodu</td><td>Hareket kodu</td><td>Hayır</td></tr>
+<tr><td>Stok</td><td>Stok</td><td>Evet</td></tr>
+<tr><td>Açıklama</td><td>Açıklama</td><td>Hayır</td></tr>
+<tr><td>Miktar</td><td>Miktar</td><td>Evet</td></tr>
+<tr><td>Birim</td><td>Birim</td><td>Hayır</td></tr>
+<tr><td>Parti</td><td>Parti</td><td>Hayır</td></tr>
+<tr><td>Seri no</td><td>Seri no</td><td>Hayır</td></tr>
+<tr><td>Raf</td><td>Raf</td><td>Hayır</td></tr>
+<tr><td>Sevk edilen</td><td>Sevk edilen</td><td>Hayır</td></tr>
+<tr><td>Bekleyen</td><td>Bekleyen</td><td>Hayır</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>shipment_no</td><td>character varying</td><td>NO</td></tr>
+<tr><td>sales_order_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>partner_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>ship_date</td><td>date</td><td>NO</td></tr>
+<tr><td>ship_to_address</td><td>text</td><td>YES</td></tr>
+<tr><td>ship_city</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_district</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_country</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_postal_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>status</td><td>character varying</td><td>NO</td></tr>
+<tr><td>movement_code_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>description</td><td>text</td><td>YES</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+<tr><td>source_document_type</td><td>character varying</td><td>YES</td></tr>
+<tr><td>source_document_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>planned_ship_date</td><td>date</td><td>YES</td></tr>
+<tr><td>priority</td><td>character varying</td><td>YES</td></tr>
+<tr><td>carrier_title</td><td>character varying</td><td>YES</td></tr>
+<tr><td>carrier_tax_id</td><td>character varying</td><td>YES</td></tr>
+<tr><td>vehicle_plate</td><td>character varying</td><td>YES</td></tr>
+<tr><td>driver_name</td><td>character varying</td><td>YES</td></tr>
+<tr><td>driver_phone</td><td>character varying</td><td>YES</td></tr>
+<tr><td>package_count</td><td>integer</td><td>YES</td></tr>
+<tr><td>gross_weight</td><td>numeric</td><td>YES</td></tr>
+<tr><td>net_weight</td><td>numeric</td><td>YES</td></tr>
+<tr><td>volume</td><td>numeric</td><td>YES</td></tr>
+<tr><td>created_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>approved_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>approved_at</td><td>timestamp without time zone</td><td>YES</td></tr>
+<tr><td>internal_note</td><td>text</td><td>YES</td></tr>
+<tr><td>updated_at</td><td>timestamp with time zone</td><td>YES</td></tr>
+<tr><td>company_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>plant_id</td><td>integer</td><td>YES</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>shipment_orders_company_id_fkey</td><td>FOREIGN KEY (company_id) REFERENCES companies(id)</td></tr>
+<tr><td>shipment_orders_movement_code_id_fkey</td><td>FOREIGN KEY (movement_code_id) REFERENCES movement_codes(id)</td></tr>
+<tr><td>shipment_orders_partner_id_fkey</td><td>FOREIGN KEY (partner_id) REFERENCES partners(id)</td></tr>
+<tr><td>shipment_orders_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>shipment_orders_plant_id_fkey</td><td>FOREIGN KEY (plant_id) REFERENCES plants(id)</td></tr>
+<tr><td>shipment_orders_sales_order_id_fkey</td><td>FOREIGN KEY (sales_order_id) REFERENCES sales_orders(id)</td></tr>
+<tr><td>shipment_orders_shipment_no_key</td><td>UNIQUE (shipment_no)</td></tr>
+<tr><td>shipment_orders_status_check</td><td>CHECK (((status)::text = ANY ((ARRAY['Taslak'::character varying, 'Onayli'::character varying, 'IrsaliyeDonustu'::character varying, 'Iptal'::character varying, 'Kapali'::character varying])::text[])))</td></tr>
+<tr><td>shipment_orders_warehouse_id_fkey</td><td>FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)</td></tr>
+</tbody></table>
+<h3>Satış İrsaliyeleri</h3>
+<p>Ekran kimliği: irsaliye-yonetimi. Tablo: delivery_notes.</p>
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+<tr><td>İrsaliye no</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Cari</td><td>Cari</td><td>Hayır</td></tr>
+<tr><td>Durum</td><td>Durum</td><td>Hayır</td></tr>
+<tr><td>e-Belge</td><td>e-Belge</td><td>Hayır</td></tr>
+<tr><td>Depo</td><td>Depo</td><td>Hayır</td></tr>
+<tr><td>İrs. tar.</td><td>İrs. tar.</td><td>Hayır</td></tr>
+<tr><td>Fiili sevk</td><td>Fiili sevk</td><td>Hayır</td></tr>
+<tr><td>Plaka</td><td>Plaka</td><td>Hayır</td></tr>
+<tr><td>Mal</td><td>Mal</td><td>Hayır</td></tr>
+<tr><td>Genel</td><td>Genel</td><td>Hayır</td></tr>
+<tr><td>Fatura</td><td>Fatura</td><td>Hayır</td></tr>
+<tr><td>İş yeri</td><td>İş yeri</td><td>Hayır</td></tr>
+<tr><td>Hareket kodu</td><td>Hareket kodu</td><td>Hayır</td></tr>
+<tr><td>Belge saati</td><td>Belge saati</td><td>Hayır</td></tr>
+<tr><td>Seri</td><td>Seri</td><td>Hayır</td></tr>
+<tr><td>Sıra</td><td>Sıra</td><td>Hayır</td></tr>
+<tr><td>GİB no</td><td>GİB no</td><td>Hayır</td></tr>
+<tr><td>Cari</td><td>Cari</td><td>Evet</td></tr>
+<tr><td>Depo</td><td>Depo</td><td>Evet</td></tr>
+<tr><td>Sipariş</td><td>Sipariş</td><td>Hayır</td></tr>
+<tr><td>Sevk emri</td><td>Sevk emri</td><td>Hayır</td></tr>
+<tr><td>Para birimi</td><td>Para birimi</td><td>Hayır</td></tr>
+<tr><td>Kur</td><td>Kur</td><td>Hayır</td></tr>
+<tr><td>Kur tipi</td><td>Kur tipi</td><td>Hayır</td></tr>
+<tr><td>Kur seçeneği</td><td>Kur seçeneği</td><td>Hayır</td></tr>
+<tr><td>Fiili sevk saati</td><td>Fiili sevk saati</td><td>Hayır</td></tr>
+<tr><td>Vade tarihi</td><td>Vade tarihi</td><td>Hayır</td></tr>
+<tr><td>Vade gün</td><td>Vade gün</td><td>Hayır</td></tr>
+<tr><td>Ödeme planı</td><td>Ödeme planı</td><td>Hayır</td></tr>
+<tr><td>Ödeme şekli</td><td>Ödeme şekli</td><td>Hayır</td></tr>
+<tr><td>Teslim şekli</td><td>Teslim şekli kodu</td><td>Hayır</td></tr>
+<tr><td>Nakliye şirketi</td><td>Nakliye şirketi</td><td>Hayır</td></tr>
+<tr><td>Nakliyeci</td><td>Nakliyeci</td><td>Hayır</td></tr>
+<tr><td>Satış temsilcisi</td><td>Satış temsilcisi</td><td>Hayır</td></tr>
+<tr><td>Proje</td><td>Proje</td><td>Hayır</td></tr>
+<tr><td>Bölge</td><td>Bölge</td><td>Hayır</td></tr>
+<tr><td>Yazdırıldı</td><td>Yazdırıldı</td><td>Hayır</td></tr>
+<tr><td>Çıktı yerel PB</td><td>Çıktı yerel PB</td><td>Hayır</td></tr>
+<tr><td>Açıklama 1</td><td>Açıklama 1</td><td>Hayır</td></tr>
+<tr><td>Açıklama 2</td><td>Açıklama 2</td><td>Hayır</td></tr>
+<tr><td>Açıklama 3</td><td>Açıklama 3</td><td>Hayır</td></tr>
+<tr><td>İrs. altı iskonto</td><td>İrs. altı iskonto</td><td>Hayır</td></tr>
+<tr><td>Müşteri notu</td><td>Müşteri notu</td><td>Hayır</td></tr>
+<tr><td>Dahili not</td><td>Dahili not</td><td>Hayır</td></tr>
+<tr><td>Tip</td><td>Tip</td><td>Hayır</td></tr>
+<tr><td>Stok</td><td>Stok</td><td>Evet</td></tr>
+<tr><td>Birim</td><td>Birim</td><td>Hayır</td></tr>
+<tr><td>Miktar</td><td>Miktar</td><td>Evet</td></tr>
+<tr><td>Açıklama</td><td>Açıklama</td><td>Hayır</td></tr>
+<tr><td>Açıklama 2</td><td>Açıklama 2</td><td>Hayır</td></tr>
+<tr><td>Açıklama 3</td><td>Açıklama 3</td><td>Hayır</td></tr>
+<tr><td>Fiyat listesi</td><td>Fiyat listesi</td><td>Hayır</td></tr>
+<tr><td>Birim fiyat</td><td>Birim fiyat</td><td>Hayır</td></tr>
+<tr><td>Yerel br.fiyat</td><td>Yerel br.fiyat</td><td>Hayır</td></tr>
+<tr><td>İsk1 %</td><td>İsk1 %</td><td>Hayır</td></tr>
+<tr><td>İsk2 %</td><td>İsk2 %</td><td>Hayır</td></tr>
+<tr><td>İsk3 %</td><td>İsk3 %</td><td>Hayır</td></tr>
+<tr><td>KDV durumu</td><td>KDV hesaplama biçimi: Haric veya Dahil</td><td>Hayır</td></tr>
+<tr><td>KDV kodu</td><td>KDV kodu</td><td>Hayır</td></tr>
+<tr><td>KDV %</td><td>KDV %</td><td>Hayır</td></tr>
+<tr><td>Tevkifat kodu</td><td>Tevkifat kodu</td><td>Hayır</td></tr>
+<tr><td>Tevkifat %</td><td>Tevkifat %</td><td>Hayır</td></tr>
+<tr><td>ÖTV kodu</td><td>ÖTV kodu</td><td>Hayır</td></tr>
+<tr><td>ÖTV %</td><td>ÖTV %</td><td>Hayır</td></tr>
+<tr><td>Bandrol %</td><td>Bandrol %</td><td>Hayır</td></tr>
+<tr><td>Vergi şeması</td><td>Vergi şeması</td><td>Hayır</td></tr>
+<tr><td>Müş. ref</td><td>Müş. ref</td><td>Hayır</td></tr>
+<tr><td>Parti (lot_no)</td><td>Parti (lot_no)</td><td>Hayır</td></tr>
+<tr><td>Seri (serial_no)</td><td>Seri (serial_no)</td><td>Hayır</td></tr>
+<tr><td>Raf (bin_code)</td><td>Raf (bin_code)</td><td>Hayır</td></tr>
+<tr><td>Sip. satır id</td><td>Sip. satır id</td><td>Hayır</td></tr>
+<tr><td>Sipariş no</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Fatura edilen</td><td>Fatura edilen</td><td>Hayır</td></tr>
+<tr><td>Tutar</td><td>Tutar</td><td>Hayır</td></tr>
+<tr><td>Statü</td><td>Statü</td><td>Hayır</td></tr>
+<tr><td>Sevk cari</td><td>Sevk cari</td><td>Hayır</td></tr>
+<tr><td>Sevk adres tipi</td><td>Sevk adres tipi</td><td>Hayır</td></tr>
+<tr><td>Sevk ad</td><td>Sevk ad</td><td>Hayır</td></tr>
+<tr><td>Sevk soyad</td><td>Sevk soyad</td><td>Hayır</td></tr>
+<tr><td>Sevk adres 1</td><td>Sevk adres 1</td><td>Hayır</td></tr>
+<tr><td>Sevk adres 2</td><td>Sevk adres 2</td><td>Hayır</td></tr>
+<tr><td>Sevk adres 3</td><td>Sevk adres 3</td><td>Hayır</td></tr>
+<tr><td>Sevk ülke</td><td>Sevk ülke</td><td>Hayır</td></tr>
+<tr><td>Sevk il</td><td>Sevk il</td><td>Hayır</td></tr>
+<tr><td>Sevk ilçe</td><td>Sevk ilçe</td><td>Hayır</td></tr>
+<tr><td>Sevk posta kodu</td><td>Sevk adresinin posta kodu</td><td>Hayır</td></tr>
+<tr><td>Sevk tel 1</td><td>Sevk tel 1</td><td>Hayır</td></tr>
+<tr><td>Sevk tel 2</td><td>Sevk tel 2</td><td>Hayır</td></tr>
+<tr><td>Gümrük</td><td>Gümrük</td><td>Hayır</td></tr>
+<tr><td>Sevk adresi (özet)</td><td>Sevk adresi (özet)</td><td>Hayır</td></tr>
+<tr><td>Tevkifat tutarı</td><td>Tevkifat tutarı</td><td>Hayır</td></tr>
+<tr><td>Özel hareket tipi</td><td>Özel hareket tipi</td><td>Hayır</td></tr>
+<tr><td>Fin. vade tarih</td><td>Fin. vade tarih</td><td>Hayır</td></tr>
+<tr><td>Fin. vade gün</td><td>Fin. vade gün</td><td>Hayır</td></tr>
+<tr><td>Stok tarihi</td><td>Stok tarihi</td><td>Hayır</td></tr>
+<tr><td>Fatura adres 1</td><td>Fatura adres 1</td><td>Hayır</td></tr>
+<tr><td>Fatura adres 2</td><td>Fatura adres 2</td><td>Hayır</td></tr>
+<tr><td>Fatura adres 3</td><td>Fatura adres 3</td><td>Hayır</td></tr>
+<tr><td>Fatura posta kodu</td><td>Fatura posta kodu</td><td>Hayır</td></tr>
+<tr><td>Fatura ülke</td><td>Fatura ülke</td><td>Hayır</td></tr>
+<tr><td>Fatura il</td><td>Fatura il</td><td>Hayır</td></tr>
+<tr><td>Fatura ilçe</td><td>Fatura ilçe</td><td>Hayır</td></tr>
+<tr><td>Sözleşme kodu</td><td>Sözleşme kodu</td><td>Hayır</td></tr>
+<tr><td>Cari unvan</td><td>Cari unvan</td><td>Hayır</td></tr>
+<tr><td>Cari unvan 2</td><td>Cari unvan 2</td><td>Hayır</td></tr>
+<tr><td>Vergi dairesi</td><td>Vergi dairesi</td><td>Hayır</td></tr>
+<tr><td>Vergi no</td><td>Vergi no</td><td>Hayır</td></tr>
+<tr><td>e-İrsaliye tipi</td><td>e-İrsaliye tipi</td><td>Hayır</td></tr>
+<tr><td>İrsaliye senaryosu</td><td>e-İrsaliye senaryosu: TEMELIRSALIYE veya TICARIIRSALIYE</td><td>Hayır</td></tr>
+<tr><td>ETTN</td><td>ETTN</td><td>Hayır</td></tr>
+<tr><td>Posta kutusu (alias)</td><td>Posta kutusu (alias)</td><td>Hayır</td></tr>
+<tr><td>Matbu seri</td><td>Matbu seri</td><td>Hayır</td></tr>
+<tr><td>Matbu sıra</td><td>Matbu sıra</td><td>Hayır</td></tr>
+<tr><td>Matbu belge tarih</td><td>Matbu belge tarih</td><td>Hayır</td></tr>
+<tr><td>Portala iletilen tarih</td><td>Portala iletilen tarih</td><td>Hayır</td></tr>
+<tr><td>e-Ticaret web adresi</td><td>e-Ticaret web adresi</td><td>Hayır</td></tr>
+<tr><td>e-Ticaret ad</td><td>e-Ticaret ad</td><td>Hayır</td></tr>
+<tr><td>e-Ticaret soyad</td><td>e-Ticaret soyad</td><td>Hayır</td></tr>
+<tr><td>e-Ticaret email</td><td>e-Ticaret email</td><td>Hayır</td></tr>
+<tr><td>Teslim eden</td><td>Teslim eden</td><td>Hayır</td></tr>
+<tr><td>Araç kodu</td><td>Araç kodu</td><td>Hayır</td></tr>
+<tr><td>TCKN</td><td>TCKN</td><td>Hayır</td></tr>
+<tr><td>Şoför adı</td><td>Şoför adı</td><td>Hayır</td></tr>
+<tr><td>Şoför soyadı</td><td>Şoför soyadı</td><td>Hayır</td></tr>
+<tr><td>Cep no</td><td>Cep no</td><td>Hayır</td></tr>
+<tr><td>Açıklama</td><td>Açıklama</td><td>Hayır</td></tr>
+<tr><td>Dorse plaka no</td><td>Dorse plaka no</td><td>Hayır</td></tr>
+<tr><td>Kargo numarası</td><td>Kargo numarası</td><td>Hayır</td></tr>
+<tr><td>Taşıyıcı ünvan</td><td>Taşıyıcı ünvan</td><td>Hayır</td></tr>
+<tr><td>Taşıyıcı VKN</td><td>Taşıyıcı VKN</td><td>Hayır</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>delivery_note_no</td><td>character varying</td><td>NO</td></tr>
+<tr><td>uuid_ettn</td><td>uuid</td><td>NO</td></tr>
+<tr><td>customization_no</td><td>character varying</td><td>NO</td></tr>
+<tr><td>scenario</td><td>character varying</td><td>NO</td></tr>
+<tr><td>delivery_note_type</td><td>character varying</td><td>NO</td></tr>
+<tr><td>delivery_date</td><td>date</td><td>NO</td></tr>
+<tr><td>delivery_time</td><td>time without time zone</td><td>NO</td></tr>
+<tr><td>ship_date</td><td>date</td><td>NO</td></tr>
+<tr><td>ship_time</td><td>time without time zone</td><td>NO</td></tr>
+<tr><td>partner_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>sales_order_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>shipment_order_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>movement_code_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>ship_to_address</td><td>text</td><td>YES</td></tr>
+<tr><td>ship_city</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_district</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_country</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_postal_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>vehicle_plate</td><td>character varying</td><td>YES</td></tr>
+<tr><td>trailer_plate</td><td>character varying</td><td>YES</td></tr>
+<tr><td>driver_name</td><td>character varying</td><td>YES</td></tr>
+<tr><td>driver_last_name</td><td>character varying</td><td>YES</td></tr>
+<tr><td>driver_national_id</td><td>character varying</td><td>YES</td></tr>
+<tr><td>carrier_title</td><td>character varying</td><td>YES</td></tr>
+<tr><td>carrier_tax_id</td><td>character varying</td><td>YES</td></tr>
+<tr><td>description</td><td>text</td><td>YES</td></tr>
+<tr><td>status</td><td>character varying</td><td>NO</td></tr>
+<tr><td>item_movement_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+<tr><td>source_document_type</td><td>character varying</td><td>YES</td></tr>
+<tr><td>source_document_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>project_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>company_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>plant_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>currency_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>exchange_rate</td><td>numeric</td><td>YES</td></tr>
+<tr><td>subtotal</td><td>numeric</td><td>YES</td></tr>
+<tr><td>tax_amount</td><td>numeric</td><td>YES</td></tr>
+<tr><td>grand_total</td><td>numeric</td><td>YES</td></tr>
+<tr><td>created_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>approved_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>approved_at</td><td>timestamp without time zone</td><td>YES</td></tr>
+<tr><td>is_return</td><td>boolean</td><td>NO</td></tr>
+<tr><td>return_source_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>public_note</td><td>text</td><td>YES</td></tr>
+<tr><td>updated_at</td><td>timestamp with time zone</td><td>YES</td></tr>
+<tr><td>delivery_term_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>is_deleted</td><td>boolean</td><td>NO</td></tr>
+<tr><td>region</td><td>character varying</td><td>YES</td></tr>
+<tr><td>rate_type</td><td>character varying</td><td>YES</td></tr>
+<tr><td>rate_option</td><td>character varying</td><td>YES</td></tr>
+<tr><td>e_document_status</td><td>character varying</td><td>YES</td></tr>
+<tr><td>actual_ship_date</td><td>date</td><td>YES</td></tr>
+<tr><td>actual_ship_time</td><td>time without time zone</td><td>YES</td></tr>
+<tr><td>due_date</td><td>date</td><td>YES</td></tr>
+<tr><td>due_days</td><td>integer</td><td>YES</td></tr>
+<tr><td>payment_plan</td><td>character varying</td><td>YES</td></tr>
+<tr><td>payment_method</td><td>character varying</td><td>YES</td></tr>
+<tr><td>carrier_company</td><td>character varying</td><td>YES</td></tr>
+<tr><td>carrier</td><td>character varying</td><td>YES</td></tr>
+<tr><td>sales_rep</td><td>character varying</td><td>YES</td></tr>
+<tr><td>invoice_status</td><td>character varying</td><td>YES</td></tr>
+<tr><td>is_printed</td><td>boolean</td><td>NO</td></tr>
+<tr><td>print_local_currency</td><td>boolean</td><td>NO</td></tr>
+<tr><td>document_series</td><td>character varying</td><td>YES</td></tr>
+<tr><td>document_sequence</td><td>character varying</td><td>YES</td></tr>
+<tr><td>gib_number</td><td>character varying</td><td>YES</td></tr>
+<tr><td>mailbox_alias</td><td>character varying</td><td>YES</td></tr>
+<tr><td>purchase_pre_delivery</td><td>character varying</td><td>YES</td></tr>
+<tr><td>paper_series</td><td>character varying</td><td>YES</td></tr>
+<tr><td>paper_sequence</td><td>character varying</td><td>YES</td></tr>
+<tr><td>paper_document_date</td><td>date</td><td>YES</td></tr>
+<tr><td>portal_sent_date</td><td>timestamp without time zone</td><td>YES</td></tr>
+<tr><td>ecommerce_web</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ecommerce_name</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ecommerce_last_name</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ecommerce_email</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_to_partner_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>ship_address_type</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_name</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_last_name</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_address_1</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_address_2</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_address_3</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_phone_1</td><td>character varying</td><td>YES</td></tr>
+<tr><td>ship_phone_2</td><td>character varying</td><td>YES</td></tr>
+<tr><td>customs</td><td>character varying</td><td>YES</td></tr>
+<tr><td>bill_address_1</td><td>character varying</td><td>YES</td></tr>
+<tr><td>bill_address_2</td><td>character varying</td><td>YES</td></tr>
+<tr><td>bill_address_3</td><td>character varying</td><td>YES</td></tr>
+<tr><td>bill_postal_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>bill_country</td><td>character varying</td><td>YES</td></tr>
+<tr><td>bill_city</td><td>character varying</td><td>YES</td></tr>
+<tr><td>bill_district</td><td>character varying</td><td>YES</td></tr>
+<tr><td>contract_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>partner_title</td><td>character varying</td><td>YES</td></tr>
+<tr><td>partner_title_2</td><td>character varying</td><td>YES</td></tr>
+<tr><td>tax_office</td><td>character varying</td><td>YES</td></tr>
+<tr><td>tax_id</td><td>character varying</td><td>YES</td></tr>
+<tr><td>withholding_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>withholding_rate</td><td>numeric</td><td>YES</td></tr>
+<tr><td>withholding_amount</td><td>numeric</td><td>YES</td></tr>
+<tr><td>tax_schema</td><td>character varying</td><td>YES</td></tr>
+<tr><td>special_movement_type</td><td>character varying</td><td>YES</td></tr>
+<tr><td>fin_due_date</td><td>date</td><td>YES</td></tr>
+<tr><td>fin_due_days</td><td>integer</td><td>YES</td></tr>
+<tr><td>stock_date</td><td>date</td><td>YES</td></tr>
+<tr><td>vehicle_code</td><td>character varying</td><td>YES</td></tr>
+<tr><td>delivered_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>driver_mobile</td><td>character varying</td><td>YES</td></tr>
+<tr><td>cargo_no</td><td>character varying</td><td>YES</td></tr>
+<tr><td>vehicle_description</td><td>text</td><td>YES</td></tr>
+<tr><td>description_2</td><td>text</td><td>YES</td></tr>
+<tr><td>description_3</td><td>text</td><td>YES</td></tr>
+<tr><td>delivery_footer_discount</td><td>numeric</td><td>YES</td></tr>
+<tr><td>total_discount</td><td>numeric</td><td>YES</td></tr>
+<tr><td>total_excise</td><td>numeric</td><td>YES</td></tr>
+<tr><td>total_withholding</td><td>numeric</td><td>YES</td></tr>
+<tr><td>total_stamp_tax</td><td>numeric</td><td>YES</td></tr>
+<tr><td>internal_note</td><td>text</td><td>YES</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>delivery_notes_company_id_fkey</td><td>FOREIGN KEY (company_id) REFERENCES companies(id)</td></tr>
+<tr><td>delivery_notes_delivery_note_no_key</td><td>UNIQUE (delivery_note_no)</td></tr>
+<tr><td>delivery_notes_item_movement_id_fkey</td><td>FOREIGN KEY (item_movement_id) REFERENCES stock_movements(id)</td></tr>
+<tr><td>delivery_notes_movement_code_id_fkey</td><td>FOREIGN KEY (movement_code_id) REFERENCES movement_codes(id)</td></tr>
+<tr><td>delivery_notes_partner_id_fkey</td><td>FOREIGN KEY (partner_id) REFERENCES partners(id)</td></tr>
+<tr><td>delivery_notes_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>delivery_notes_plant_id_fkey</td><td>FOREIGN KEY (plant_id) REFERENCES plants(id)</td></tr>
+<tr><td>delivery_notes_sales_order_id_fkey</td><td>FOREIGN KEY (sales_order_id) REFERENCES sales_orders(id)</td></tr>
+<tr><td>delivery_notes_ship_to_partner_id_fkey</td><td>FOREIGN KEY (ship_to_partner_id) REFERENCES partners(id)</td></tr>
+<tr><td>delivery_notes_shipment_order_id_fkey</td><td>FOREIGN KEY (shipment_order_id) REFERENCES shipment_orders(id)</td></tr>
+<tr><td>delivery_notes_status_check</td><td>CHECK (((status)::text = ANY ((ARRAY['Taslak'::character varying, 'Onayli'::character varying, 'FaturayaDonustu'::character varying, 'Iptal'::character varying, 'Kapali'::character varying])::text[])))</td></tr>
+<tr><td>delivery_notes_warehouse_id_fkey</td><td>FOREIGN KEY (warehouse_id) REFERENCES warehouses(id)</td></tr>
+</tbody></table>
+<h3>Fasona Malzeme Sevki</h3>
+<p>Ekran kimliği: fason-sevkiyatlar. Tablo: subcontract_shipments.</p>
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+<tr><td>Sevk no</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Tarih</td><td>Tarih</td><td>Hayır</td></tr>
+<tr><td>Fasoncu</td><td>Fasoncu</td><td>Hayır</td></tr>
+<tr><td>Sipariş</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Durum</td><td>Durum</td><td>Hayır</td></tr>
+<tr><td>Fasoncu</td><td>Fasoncu</td><td>Evet</td></tr>
+<tr><td>Fason sipariş</td><td>Fason sipariş</td><td>Evet</td></tr>
+<tr><td>Açıklama</td><td>Açıklama</td><td>Hayır</td></tr>
+<tr><td>Stok</td><td>Stok</td><td>Evet</td></tr>
+<tr><td>Miktar</td><td>Miktar</td><td>Evet</td></tr>
+<tr><td>Kabul miktarı</td><td>Kabul miktarı</td><td>Hayır</td></tr>
+<tr><td>Red miktarı</td><td>Red miktarı</td><td>Hayır</td></tr>
+<tr><td>Birim</td><td>Birim</td><td>Hayır</td></tr>
+<tr><td>Parti</td><td>Parti</td><td>Hayır</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>company_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>shipment_no</td><td>character varying</td><td>NO</td></tr>
+<tr><td>shipment_date</td><td>date</td><td>NO</td></tr>
+<tr><td>partner_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>order_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>production_order_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>from_warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>to_warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>stock_movement_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>status</td><td>character varying</td><td>NO</td></tr>
+<tr><td>description</td><td>text</td><td>YES</td></tr>
+<tr><td>created_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>subcontract_shipments_company_id_fkey</td><td>FOREIGN KEY (company_id) REFERENCES companies(id)</td></tr>
+<tr><td>subcontract_shipments_from_warehouse_id_fkey</td><td>FOREIGN KEY (from_warehouse_id) REFERENCES warehouses(id)</td></tr>
+<tr><td>subcontract_shipments_order_id_fkey</td><td>FOREIGN KEY (order_id) REFERENCES subcontract_orders(id)</td></tr>
+<tr><td>subcontract_shipments_partner_id_fkey</td><td>FOREIGN KEY (partner_id) REFERENCES partners(id)</td></tr>
+<tr><td>subcontract_shipments_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>subcontract_shipments_production_order_id_fkey</td><td>FOREIGN KEY (production_order_id) REFERENCES production_orders(id)</td></tr>
+<tr><td>subcontract_shipments_shipment_no_key</td><td>UNIQUE (shipment_no)</td></tr>
+<tr><td>subcontract_shipments_stock_movement_id_fkey</td><td>FOREIGN KEY (stock_movement_id) REFERENCES stock_movements(id)</td></tr>
+<tr><td>subcontract_shipments_to_warehouse_id_fkey</td><td>FOREIGN KEY (to_warehouse_id) REFERENCES warehouses(id)</td></tr>
+</tbody></table>
+<h3>Fason Ürün Teslim Alma</h3>
+<p>Ekran kimliği: fason-teslimatlar. Tablo: subcontract_receipts.</p>
+<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>
+<tr><td>Teslim no</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Tarih</td><td>Tarih</td><td>Hayır</td></tr>
+<tr><td>Fasoncu</td><td>Fasoncu</td><td>Hayır</td></tr>
+<tr><td>Sipariş</td><td>Belge numarası; numaratör serisinden üretilir</td><td>Hayır</td></tr>
+<tr><td>Durum</td><td>Durum</td><td>Hayır</td></tr>
+<tr><td>GKK emri</td><td>GKK emri</td><td>Hayır</td></tr>
+<tr><td>GKK durum</td><td>GKK durum</td><td>Hayır</td></tr>
+<tr><td>Fason sipariş</td><td>Fason sipariş</td><td>Evet</td></tr>
+<tr><td>Fasoncu</td><td>Fasoncu</td><td>Evet</td></tr>
+<tr><td>Hedef depo</td><td>Hedef depo</td><td>Evet</td></tr>
+<tr><td>Açıklama</td><td>Açıklama</td><td>Hayır</td></tr>
+<tr><td>Stok</td><td>Stok</td><td>Evet</td></tr>
+<tr><td>Miktar</td><td>Miktar</td><td>Evet</td></tr>
+<tr><td>Kabul miktarı</td><td>Kabul miktarı</td><td>Hayır</td></tr>
+<tr><td>Red miktarı</td><td>Red miktarı</td><td>Hayır</td></tr>
+<tr><td>Birim</td><td>Birim</td><td>Hayır</td></tr>
+<tr><td>Parti</td><td>Parti</td><td>Hayır</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kolon</th><th>Tip</th><th>NULL</th></tr></thead><tbody>
+<tr><td>id</td><td>integer</td><td>NO</td></tr>
+<tr><td>company_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>receipt_no</td><td>character varying</td><td>NO</td></tr>
+<tr><td>receipt_date</td><td>date</td><td>NO</td></tr>
+<tr><td>partner_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>order_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>production_order_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>to_warehouse_id</td><td>integer</td><td>NO</td></tr>
+<tr><td>stock_movement_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>qc_order_id</td><td>integer</td><td>YES</td></tr>
+<tr><td>status</td><td>character varying</td><td>NO</td></tr>
+<tr><td>description</td><td>text</td><td>YES</td></tr>
+<tr><td>created_by</td><td>character varying</td><td>YES</td></tr>
+<tr><td>created_at</td><td>timestamp with time zone</td><td>NO</td></tr>
+</tbody></table>
+<table><thead><tr><th>Kısıt</th><th>Tanım</th></tr></thead><tbody>
+<tr><td>subcontract_receipts_company_id_fkey</td><td>FOREIGN KEY (company_id) REFERENCES companies(id)</td></tr>
+<tr><td>subcontract_receipts_order_id_fkey</td><td>FOREIGN KEY (order_id) REFERENCES subcontract_orders(id)</td></tr>
+<tr><td>subcontract_receipts_partner_id_fkey</td><td>FOREIGN KEY (partner_id) REFERENCES partners(id)</td></tr>
+<tr><td>subcontract_receipts_pkey</td><td>PRIMARY KEY (id)</td></tr>
+<tr><td>subcontract_receipts_production_order_id_fkey</td><td>FOREIGN KEY (production_order_id) REFERENCES production_orders(id)</td></tr>
+<tr><td>subcontract_receipts_qc_order_id_fkey</td><td>FOREIGN KEY (qc_order_id) REFERENCES qc_orders(id)</td></tr>
+<tr><td>subcontract_receipts_receipt_no_key</td><td>UNIQUE (receipt_no)</td></tr>
+<tr><td>subcontract_receipts_stock_movement_id_fkey</td><td>FOREIGN KEY (stock_movement_id) REFERENCES stock_movements(id)</td></tr>
+<tr><td>subcontract_receipts_to_warehouse_id_fkey</td><td>FOREIGN KEY (to_warehouse_id) REFERENCES warehouses(id)</td></tr>
+</tbody></table>
+</body></html>

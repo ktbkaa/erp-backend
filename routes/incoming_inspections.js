@@ -258,6 +258,7 @@ router.post('/:id/onayla', async (req, res) => {
                     quantity: accepted,
                     uom_code: s.uom_code,
                     stokStatu: 'Kullanilabilir',
+                    partiId: s.lot_id || null,
                     belgeTipi: 'GIRIS_KONTROL',
                     belgeId: Number(req.params.id),
                     description: `Giriş kontrol ${belge.inspection_no} → GKK`,
@@ -273,6 +274,7 @@ router.post('/:id/onayla', async (req, res) => {
                 await createQcOrder(client, {
                     direction: 'GKK',
                     stokId: s.item_id,
+                    partiId: s.lot_id || tr.giris.satirlar?.[0]?.lot_id || null,
                     depoId: gkk.id,
                     hedefDepoId: hammadde?.id || null,
                     quantity: accepted,

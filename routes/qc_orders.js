@@ -34,6 +34,10 @@ router.get('/', async (req, res) => {
             params.push(Number(req.query.item_id));
             where.push(`e.item_id = $${params.length}`);
         }
+        if (req.query.plant_id) {
+            params.push(Number(req.query.plant_id));
+            where.push(`COALESCE(e.plant_id, (SELECT w.plant_id FROM warehouses w WHERE w.id = e.warehouse_id)) = $${params.length}`);
+        }
         const firmaId = companyIdFromReq(req);
         if (firmaId) {
             params.push(firmaId);

@@ -106,8 +106,9 @@ async function createQcOrder(client, {
         INSERT INTO qc_orders
             (order_no, direction, item_id, lot_id, warehouse_id, target_warehouse_id, plan_id,
              quantity, status, source_type, source_id, item_movement_id, description, project_code,
-             company_id)
-        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'Acik',$9,$10,$11,$12,$13,$14)
+             company_id, plant_id)
+        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'Acik',$9,$10,$11,$12,$13,$14,
+                (SELECT plant_id FROM warehouses WHERE id=$5))
         RETURNING *
         `,
         [
@@ -184,14 +185,24 @@ async function saveQcOrder(client, emirId, { olcumler = [], uygunMiktar, uygunsu
         if (!o.criterion_id) continue;
         await client.query(
             `
-            INSERT INTO qc_measurements (order_id, criterion_id, measured_value, accepted, description)
-            VALUES ($1,$2,$3,$4,$5)
+            INSERT INTO qc_measurements (order_id, criterion_id, measured_value, numeric_value, accepted, description)
+            VALUES ($1,$2,$3,$4,$5,$6)
             ON CONFLICT (order_id, criterion_id) DO UPDATE SET
                 measured_value = EXCLUDED.measured_value,
+                numeric_value = EXCLUDED.numeric_value,
                 accepted = EXCLUDED.accepted,
                 description = EXCLUDED.description
             `,
-            [emirId, o.criterion_id, o.measured_value ?? null, o.accepted ?? null, o.description ?? null]
+            [
+                emirId,
+                o.criterion_id,
+                o.measured_value ?? null,
+                o.measured_value != null && o.measured_value !== '' && Number.isFinite(Number(o.measured_value))
+                    ? Number(o.measured_value)
+                    : null,
+                o.accepted ?? null,
+                o.description ?? null,
+            ]
         );
     }
 

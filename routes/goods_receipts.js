@@ -92,7 +92,7 @@ router.post('/', async (req, res) => {
                         .map((s) => ({
                             order_line_id: s.order_line_id,
                             item_id: s.item_id,
-                            quantity: Number(s.quantity) - Number(s.accepted_flag || 0),
+                            quantity: Number(s.quantity) - Number(s.accepted_quantity ?? s.accepted_flag ?? 0),
                             uom_code: s.uom_code,
                             unit_price: s.unit_price,
                             _irsaliye_satir_id: s.id,
@@ -173,14 +173,21 @@ router.post('/', async (req, res) => {
                     [quantity, satir.id]
                 );
 
+                const uiLot = Array.isArray(kabulSatirlari)
+                    ? kabulSatirlari.find((x) => Number(x.order_line_id) === Number(satir.id)
+                        || Number(x.item_id) === Number(satir.item_id))
+                    : null;
                 hareketSatirlari.push({
                     item_id: satir.item_id,
                     quantity,
                     direction: 1,
                     uom_code: satir.uom_code || stok.rows[0].uom_code,
-                    stock_status: (req.body.incoming_qc_required || stok.rows[0].quality_control_required)
+                    stock_status: (req.body.incoming_qc_required === true
+                        || (req.body.incoming_qc_required !== false && stok.rows[0].quality_control_required))
                         ? 'Kalitede'
                         : 'Kullanilabilir',
+                    lot_id: uiLot?.lot_id || null,
+                    lot_no: uiLot?.lot_no || null,
                     warehouse_id: hedefDepoId,
                     order_line_id: satir.id,
                     ordered_quantity: Number(satir.quantity),
@@ -231,7 +238,7 @@ router.post('/', async (req, res) => {
                     kabulNo, purchase_order_id, hedefDepoId, anaHareketId, firmaId, plantId,
                     vendor_delivery_note_no || null, delivery_date || null, vendor_invoice_no || null,
                     receipt_date || null, description || null, internal_note || null,
-                    true,
+                    req.body.incoming_qc_required !== false,
                     received_by || null, kabulDurum || 'Onayli',
                     vendor_delivery_note_id || null,
                 ]
@@ -247,16 +254,17 @@ router.post('/', async (req, res) => {
                 const lineIns = await client.query(
                     `INSERT INTO goods_receipt_lines (
                         receipt_id, order_line_id, item_id, quantity,
-                        accepted_flag, rejected_qty, uom_code, unit_price, lot_no, serial_no,
+                        accepted_quantity, rejected_qty, uom_code, unit_price, lot_id, lot_no, serial_no,
                         stock_status, bin_code, expiry_date, line_description
-                     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+                     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
                      RETURNING id`,
                     [
                         kabulId, s.order_line_id, s.item_id, s.quantity,
-                        uiSat?.accepted_flag ?? s.quantity, uiSat?.rejected_qty ?? 0,
+                        uiSat?.accepted_quantity ?? uiSat?.accepted_flag ?? s.quantity, uiSat?.rejected_qty ?? 0,
                         uiSat?.uom_code || s.uom_code || null, uiSat?.unit_price ?? null,
+                        hareket.satirlar?.[receiptLineIds.length]?.lot_id || uiSat?.lot_id || null,
                         uiSat?.lot_no || null, uiSat?.serial_no || null,
-                        'Kullanilabilir',
+                        hareketSatirlari[receiptLineIds.length]?.stock_status || 'Kullanilabilir',
                         uiSat?.bin_code || null, uiSat?.expiry_date || null,
                         uiSat?.line_description || null,
                     ]
@@ -271,13 +279,13 @@ router.post('/', async (req, res) => {
                     if (irsSatId) {
                         await client.query(
                             `UPDATE vendor_delivery_note_lines
-                             SET accepted_flag = COALESCE(accepted_flag,0) + $1 WHERE id=$2`,
+                             SET accepted_quantity = COALESCE(accepted_quantity,0) + $1 WHERE id=$2`,
                             [s.quantity, irsSatId]
                         );
                     } else {
                         await client.query(
                             `UPDATE vendor_delivery_note_lines
-                             SET accepted_flag = COALESCE(accepted_flag,0) + $1
+                             SET accepted_quantity = COALESCE(accepted_quantity,0) + $1
                              WHERE delivery_note_id=$2 AND (
                                order_line_id=$3 OR (order_line_id IS NULL AND item_id=$4)
                              )`,
@@ -290,7 +298,7 @@ router.post('/', async (req, res) => {
             if (vendor_delivery_note_id) {
                 const kalan = await client.query(
                     `SELECT COUNT(*)::int AS n FROM vendor_delivery_note_lines
-                     WHERE delivery_note_id=$1 AND COALESCE(accepted_flag,0) + 1e-9 < quantity`,
+                     WHERE delivery_note_id=$1 AND COALESCE(accepted_quantity,0) + 1e-9 < quantity`,
                     [vendor_delivery_note_id]
                 );
                 const yeniDurum = kalan.rows[0].n === 0 ? 'Kapali' : 'Kismi';
@@ -320,12 +328,13 @@ router.post('/', async (req, res) => {
                     `INSERT INTO incoming_inspection_lines (
                         inspection_id, line_no, order_line_id, receipt_line_id, item_id,
                         ordered_quantity, received_quantity, accepted_quantity, rejected_quantity,
-                        uom_code, match_ok, item_code, item_name
-                     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,$10,$11,$12)`,
+                        uom_code, match_ok, item_code, item_name, lot_id
+                     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,$10,$11,$12,$13)`,
                     [
                         insp.rows[0].id, lineNo++, s.order_line_id, s.receipt_line_id, s.item_id,
                         s.ordered_quantity, s.quantity, s.quantity,
                         s.uom_code || null, matchOk, s.item_code || null, s.item_name || null,
+                        (await client.query(`SELECT lot_id FROM goods_receipt_lines WHERE id=$1`, [s.receipt_line_id])).rows[0]?.lot_id || null,
                     ]
                 );
             }

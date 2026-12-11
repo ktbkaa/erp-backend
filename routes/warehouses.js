@@ -124,13 +124,14 @@ router.post('/', async (req, res) => {
 
             const result = await client.query(
                 `
-                INSERT INTO warehouses (plant_id, warehouse_code, warehouse_name, is_active, is_default, bin_code, location_code, warehouse_role)
-                VALUES ($1, $2, $3, COALESCE($4, TRUE), $5, $6, $7, COALESCE($8, 'Normal'))
+                INSERT INTO warehouses (plant_id, warehouse_code, warehouse_name, is_active, is_default, bin_code, location_code, warehouse_role, partner_id)
+                VALUES ($1, $2, $3, COALESCE($4, TRUE), $5, $6, $7, COALESCE($8, 'Normal'), $9)
                 RETURNING *;
                 `,
                 [
                     plant_id, kod, warehouse_name, is_active, varsayilanOlacak,
                     bin_code || null, location_code || null, warehouse_role || 'Normal',
+                    warehouse_role === 'FasonEmanet' ? (req.body.partner_id || null) : (req.body.partner_id || null),
                 ]
             );
             return result.rows[0];
@@ -171,7 +172,8 @@ router.put('/:id', async (req, res) => {
                     is_default = COALESCE($5, is_default),
                     bin_code = COALESCE($6, bin_code),
                     location_code = COALESCE($7, location_code),
-                    warehouse_role = COALESCE($8, warehouse_role)
+                    warehouse_role = COALESCE($8, warehouse_role),
+                    partner_id = COALESCE($9, partner_id)
                 WHERE id = $1
                 RETURNING *
                 `,
@@ -184,6 +186,7 @@ router.put('/:id', async (req, res) => {
                     bin_code !== undefined ? (bin_code || null) : null,
                     location_code !== undefined ? (location_code || null) : null,
                     warehouse_role || null,
+                    req.body.partner_id || null,
                 ]
             );
             return result.rows[0];

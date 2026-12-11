@@ -114,4 +114,61 @@ router.get('/', async (req, res) => {
     }
 });
 
+router.post('/statu-degistir', async (req, res) => {
+    try {
+        const body = req.body || {};
+        const itemId = Number(body.item_id);
+        const warehouseId = Number(body.warehouse_id);
+        const quantity = Number(body.quantity);
+        const fromStatus = body.from_status || body.stock_status || 'Kullanilabilir';
+        const toStatus = body.to_status;
+        const reason = String(body.reason_code || body.reason || '').trim();
+        if (!itemId || !warehouseId || !(quantity > 0) || !toStatus) {
+            return res.status(400).json({ hata: 'item_id, warehouse_id, quantity ve to_status zorunlu.' });
+        }
+        if (!reason) return res.status(400).json({ hata: 'Neden kodu zorunlu.' });
+        const allowed = new Set(['Kullanilabilir', 'Bloke']);
+        if (!allowed.has(fromStatus) || !allowed.has(toStatus) || fromStatus === toStatus) {
+            return res.status(400).json({ hata: 'Yalnız Kullanilabilir ve Bloke arasında geçiş yapılabilir.' });
+        }
+        const { withTransaction } = require('../src/utils/withTransaction');
+        const { createStockMovement } = require('../src/services/stokHareketService');
+        const result = await withTransaction(pool, async (client) => {
+            const kod = await client.query(
+                `SELECT id FROM movement_codes WHERE movement_code='DUZ-01' AND is_active IS DISTINCT FROM FALSE ORDER BY id LIMIT 1`,
+            );
+            return createStockMovement(client, {
+                hareketTipi: 'DUZELTME',
+                depoId: warehouseId,
+                belgeTipi: 'DUZELTME',
+                description: `Statü değişimi ${fromStatus} → ${toStatus} (${reason})`,
+                hareketKoduId: kod.rows[0]?.id || null,
+                firmaId: companyIdFromReq(req),
+                satirlar: [
+                    {
+                        item_id: itemId,
+                        quantity,
+                        direction: -1,
+                        lot_id: body.lot_id || null,
+                        bin_id: body.bin_id || null,
+                        stock_status: fromStatus,
+                        statu_cikis_izin: true,
+                    },
+                    {
+                        item_id: itemId,
+                        quantity,
+                        direction: 1,
+                        lot_id: body.lot_id || null,
+                        bin_id: body.bin_id || null,
+                        stock_status: toStatus,
+                    },
+                ],
+            });
+        });
+        res.json({ ok: true, hareket: result.hareket, satirlar: result.satirlar, reason_code: reason });
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+});
+
 module.exports = router;

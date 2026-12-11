@@ -671,6 +671,107 @@ async function receiveProduct(client, {
     ],
   );
 
+  const emanetBackflush = await ensureEmanetWarehouse(client, {
+    companyId: order.company_id || companyId,
+    plantId: order.plant_id,
+    partnerId: order.partner_id,
+  });
+  const { allocateConsumptionLots } = require('./partiService');
+  const backflushLines = [];
+  const ayrilanBackflush = new Map();
+  for (const l of lines) {
+    const receivedQty = Number(l.received_qty || 0);
+    if (!(receivedQty > 0)) continue;
+    const bom = await client.query(
+      `SELECT bl.component_item_id, bl.quantity, bl.scrap_pct, bl.uom_code
+       FROM boms b
+       JOIN bom_lines bl ON bl.product_bom_id = b.id
+       WHERE b.finished_good_item_id=$1 AND COALESCE(b.is_active, TRUE) = TRUE
+         AND COALESCE(b.is_deleted, FALSE) = FALSE
+         AND COALESCE(bl.no_subcontract, FALSE) = FALSE
+       ORDER BY b.id DESC, bl.line_no`,
+      [l.item_id],
+    );
+    if (bom.rows.length) {
+      for (const c of bom.rows) {
+        const linked = await client.query(
+          `SELECT 1 FROM item_warehouses WHERE item_id=$1 AND warehouse_id=$2 AND is_active=TRUE`,
+          [c.component_item_id, emanetBackflush.id],
+        );
+        if (!linked.rows[0]) continue;
+        const qty = receivedQty * Number(c.quantity || 0) * (1 + Number(c.scrap_pct || 0) / 100);
+        if (!(qty > 0)) continue;
+        const alloc = await allocateConsumptionLots(client, {
+          depoId: emanetBackflush.id,
+          itemId: c.component_item_id,
+          quantity: qty,
+          reserved: ayrilanBackflush,
+        });
+        for (const part of alloc.lines) {
+          backflushLines.push({
+            item_id: c.component_item_id,
+            quantity: part.quantity,
+            direction: -1,
+            lot_id: part.lot_id,
+            uom_code: c.uom_code || null,
+            stock_status: 'Kullanilabilir',
+          });
+        }
+      }
+    } else if (l.order_line_id) {
+      const shipped = await client.query(
+        `SELECT sl.item_id, sl.quantity, sl.uom_code, ol.ordered_qty
+         FROM subcontract_shipment_lines sl
+         JOIN subcontract_shipments sh ON sh.id = sl.shipment_id
+         JOIN subcontract_order_lines ol ON ol.id = $1
+         WHERE sh.order_id=$2 AND sl.item_id <> $3`,
+        [l.order_line_id, order.id, l.item_id],
+      );
+      const ordered = Number(shipped.rows[0]?.ordered_qty || receivedQty) || receivedQty;
+      for (const sh of shipped.rows) {
+        const linked = await client.query(
+          `SELECT 1 FROM item_warehouses WHERE item_id=$1 AND warehouse_id=$2 AND is_active=TRUE`,
+          [sh.item_id, emanetBackflush.id],
+        );
+        if (!linked.rows[0]) continue;
+        const qty = Number(sh.quantity || 0) * (receivedQty / ordered);
+        if (!(qty > 0)) continue;
+        const alloc = await allocateConsumptionLots(client, {
+          depoId: emanetBackflush.id,
+          itemId: sh.item_id,
+          quantity: qty,
+          reserved: ayrilanBackflush,
+        });
+        for (const part of alloc.lines) {
+          backflushLines.push({
+            item_id: sh.item_id,
+            quantity: part.quantity,
+            direction: -1,
+            lot_id: part.lot_id,
+            uom_code: sh.uom_code || null,
+            stock_status: 'Kullanilabilir',
+          });
+        }
+      }
+    }
+  }
+  if (backflushLines.length) {
+    const hkSarf = await movementCodeId(client, 'FAS-TUKET');
+    await createStockMovement(client, {
+      hareketTipi: 'URETIM_TUKETIM',
+      isYeriId: order.plant_id,
+      depoId: emanetBackflush.id,
+      belgeTipi: 'FasonTuketim',
+      belgeId: rec.rows[0].id,
+      description: `Fason sarfiyat ${no}`,
+      hareketKoduId: hkSarf,
+      firmaId: order.company_id,
+      cariId: order.partner_id,
+      kullaniciKodu: userCode,
+      satirlar: backflushLines,
+    });
+  }
+
   let firstQcOrderId = null;
   const qcOrders = [];
 
@@ -1054,14 +1155,18 @@ async function emanetBalances(pool, { partnerId, companyId } = {}) {
       s.item_id,
       st.item_code,
       st.item_name,
+      s.lot_id,
+      lot.lot_no,
+      COALESCE(s.stock_status, 'Kullanilabilir') AS stock_status,
       COALESCE(SUM(s.quantity * s.direction),0)::numeric AS bakiye
     FROM stock_movement_lines s
     JOIN stock_movements h ON h.id = s.movement_id
     JOIN warehouses d ON d.id = h.warehouse_id
     JOIN items st ON st.id = s.item_id
     LEFT JOIN partners p ON p.id = d.partner_id
+    LEFT JOIN item_lots lot ON lot.id = s.lot_id
     WHERE ${where.join(' AND ')}
-    GROUP BY d.partner_id, p.partner_code, p.partner_name, h.warehouse_id, d.warehouse_code, d.warehouse_name, s.item_id, st.item_code, st.item_name
+    GROUP BY d.partner_id, p.partner_code, p.partner_name, h.warehouse_id, d.warehouse_code, d.warehouse_name, s.item_id, st.item_code, st.item_name, s.lot_id, lot.lot_no, COALESCE(s.stock_status, 'Kullanilabilir')
     HAVING COALESCE(SUM(s.quantity * s.direction),0) <> 0
     ORDER BY p.partner_code, st.item_code
     `,

@@ -938,6 +938,11 @@ router.post('/sevk-emrinden', async (req, res) => {
             ship_postal_code: req.body.ship_postal_code || sevk.ship_postal_code,
             description: req.body.description || `Sipariş No: ${sevk.order_no} — Sevk ${sevk.shipment_no}`,
             status: 'Taslak',
+            carrier_title: req.body.carrier_title || sevk.carrier_title || null,
+            carrier_tax_id: req.body.carrier_tax_id || sevk.carrier_tax_id || null,
+            vehicle_plate: req.body.vehicle_plate || sevk.vehicle_plate || null,
+            driver_name: req.body.driver_name || sevk.driver_name || null,
+            driver_phone: req.body.driver_phone || sevk.driver_phone || null,
         };
 
         const id = await withTransaction(pool, async (client) => {
@@ -951,35 +956,50 @@ router.post('/sevk-emrinden', async (req, res) => {
                 INSERT INTO delivery_notes
                     (delivery_note_no, partner_id, sales_order_id, shipment_order_id, warehouse_id, movement_code_id,
                      ship_to_address, ship_city, ship_district, ship_country, ship_postal_code,
-                     vehicle_plate, trailer_plate, driver_name, driver_last_name, driver_national_id,
+                     vehicle_plate, trailer_plate, driver_name, driver_last_name, driver_national_id, driver_mobile,
                      carrier_title, carrier_tax_id, description, status,
                      source_document_type, source_document_id, company_id, plant_id, project_code)
-                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($10,'TR'),$11,$12,$13,$14,$15,$16,$17,$18,$19,'Taslak',
-                        $20,$21,$22,$23,$24)
+                VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,COALESCE($10,'TR'),$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,'Taslak',
+                        $21,$22,$23,$24,$25)
                 RETURNING id
                 `,
                 [
                     no, body.partner_id, body.sales_order_id, body.shipment_order_id, body.warehouse_id, hk.id,
                     body.ship_to_address, body.ship_city, body.ship_district, body.ship_country, body.ship_postal_code,
-                    body.vehicle_plate || null, body.trailer_plate || null,
-                    body.driver_name || null, body.driver_last_name || null, body.driver_national_id || null,
-                    body.carrier_title || null, body.carrier_tax_id || null, body.description,
+                    body.vehicle_plate || sevk.vehicle_plate || null, body.trailer_plate || null,
+                    body.driver_name || sevk.driver_name || null, body.driver_last_name || null, body.driver_national_id || null,
+                    body.driver_phone || sevk.driver_phone || null,
+                    body.carrier_title || sevk.carrier_title || null, body.carrier_tax_id || sevk.carrier_tax_id || null, body.description,
                     BELGE_TIPI.SEVK_EMRI, sevk.id,
                     firmaId, body.plant_id || sevk.plant_id || null, body.project_code || sevk.project_code || null,
                 ]
             );
             const iid = baslik.rows[0].id;
             for (const s of sevk.satirlar) {
+                let price = {};
+                if (s.sales_order_line_id) {
+                    const so = await client.query(
+                        `SELECT unit_price, vat_rate, discount_rate, discount_amount
+                         FROM sales_order_lines WHERE id=$1`,
+                        [s.sales_order_line_id],
+                    );
+                    price = so.rows[0] || {};
+                }
                 await client.query(
                     `INSERT INTO delivery_note_lines
                         (delivery_note_id, line_no, item_id, quantity, uom_code,
                          shipment_order_line_id, sales_order_line_id,
-                         source_document_type, source_document_id, source_document_line_id)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+                         source_document_type, source_document_id, source_document_line_id,
+                         unit_price, vat_rate, discount_rate, discount_amount,
+                         lot_id, lot_no, serial_no, bin_code)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)`,
                     [
                         iid, s.line_no, s.item_id, s.quantity, s.uom_code,
                         s.id, s.sales_order_line_id || null,
                         BELGE_TIPI.SEVK_EMRI, sevk.id, s.id,
+                        price.unit_price ?? null, price.vat_rate ?? null,
+                        price.discount_rate ?? null, price.discount_amount ?? null,
+                        s.lot_id || null, s.lot_no || null, s.serial_no || null, s.bin_code || null,
                     ]
                 );
             }

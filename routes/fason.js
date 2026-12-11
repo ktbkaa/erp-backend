@@ -574,6 +574,47 @@ router.post('/siparisler/:id/iptal', async (req, res) => {
 });
 
 // ─── Listeler: sevk / tüketim / teslimat / emanet ────────────────────────────
+router.post('/sevkiyatlar', async (req, res) => {
+  try {
+    const result = await withTransaction(pool, (client) => fason.shipMaterials(client, {
+      orderId: Number(req.body.order_id),
+      fromWarehouseId: req.body.from_warehouse_id || req.body.warehouse_id,
+      lines: req.body.satirlar || req.body.lines || [],
+      companyId: companyId(req),
+      userCode: userCode(req),
+      description: req.body.description,
+    }));
+    res.status(201).json(result.shipment || result);
+  } catch (err) {
+    res.status(err.status || 500).json({ hata: err.message, kod: err.code, detay: err.detay });
+  }
+});
+
+router.get('/sevkiyatlar/:id', async (req, res) => {
+  try {
+    const r = await pool.query(
+      `SELECT s.*, c.partner_code, c.partner_name, o.order_no
+       FROM subcontract_shipments s
+       JOIN partners c ON c.id=s.partner_id
+       JOIN subcontract_orders o ON o.id=s.order_id
+       WHERE s.id=$1`,
+      [req.params.id],
+    );
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Sevkiyat bulunamadı.' });
+    const lines = await pool.query(
+      `SELECT l.*, i.item_code, i.item_name, p.lot_no
+       FROM subcontract_shipment_lines l
+       JOIN items i ON i.id=l.item_id
+       LEFT JOIN item_lots p ON p.id=l.lot_id
+       WHERE l.shipment_id=$1 ORDER BY l.id`,
+      [req.params.id],
+    );
+    res.json({ ...r.rows[0], satirlar: lines.rows });
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
 router.get('/sevkiyatlar', async (req, res) => {
   try {
     const r = await pool.query(
@@ -607,6 +648,54 @@ router.get('/tuketimler', async (req, res) => {
       [companyId(req) || null],
     );
     res.json(r.rows);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+router.post('/teslimatlar', async (req, res) => {
+  try {
+    const lines = (req.body.satirlar || req.body.lines || []).map((l) => ({
+      ...l,
+      received_qty: l.received_qty ?? l.quantity,
+    }));
+    const result = await withTransaction(pool, (client) => fason.receiveProduct(client, {
+      orderId: Number(req.body.order_id),
+      toWarehouseId: req.body.to_warehouse_id || req.body.warehouse_id,
+      lines,
+      companyId: companyId(req),
+      userCode: userCode(req),
+      description: req.body.description,
+      createQc: req.body.create_qc,
+    }));
+    res.status(201).json({ ...(result.receipt || result), satirlar: lines });
+  } catch (err) {
+    res.status(err.status || 500).json({ hata: err.message, kod: err.code });
+  }
+});
+
+router.get('/teslimatlar/:id', async (req, res) => {
+  try {
+    const r = await pool.query(
+      `SELECT t.*, c.partner_code, c.partner_name, o.order_no,
+              q.order_no AS qc_order_no, q.status AS qc_status
+       FROM subcontract_receipts t
+       JOIN partners c ON c.id=t.partner_id
+       JOIN subcontract_orders o ON o.id=t.order_id
+       LEFT JOIN qc_orders q ON q.id=t.qc_order_id
+       WHERE t.id=$1`,
+      [req.params.id],
+    );
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Teslimat bulunamadı.' });
+    const lines = await pool.query(
+      `SELECT l.*, i.item_code, i.item_name, p.lot_no
+       FROM subcontract_receipt_lines l
+       JOIN items i ON i.id=l.item_id
+       LEFT JOIN item_lots p ON p.id=l.lot_id
+       WHERE l.receipt_id=$1 ORDER BY l.id`,
+      [req.params.id],
+    );
+    res.json({ ...r.rows[0], satirlar: lines.rows });
   } catch (err) {
     sendRouteError(res, err);
   }

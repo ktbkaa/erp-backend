@@ -234,6 +234,12 @@ router.put('/:id', async (req, res) => {
     }
 });
 
+router.post('/:id/irsaliye-olustur', (req, res, next) => {
+    req.body = { ...(req.body || {}), shipment_order_id: Number(req.params.id) };
+    req.url = '/sevk-emrinden';
+    require('./delivery_notes')(req, res, next);
+});
+
 router.delete('/:id', async (req, res) => {
     try {
         const r = await pool.query('DELETE FROM shipment_orders WHERE id=$1 RETURNING id', [req.params.id]);
