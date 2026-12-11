@@ -74,6 +74,7 @@ app.use(authRequired);
 app.use(companyContext);
 app.use(authorizeRequest);
 app.use(firmaKayitKapsami());
+app.use(require('./src/middleware/oturumTakip').oturumTakip);
 
 app.use('/companies', require('./routes/companies'));
 app.use('/is-yerleri', require('./routes/plants'));
@@ -89,6 +90,7 @@ app.use('/partners', require('./routes/partners'));
 app.use('/invoices', require('./routes/invoices'));
 app.use('/users', require('./routes/users'));
 app.use('/kullanicilar', require('./routes/users'));
+app.use('/kullanici-takip', require('./routes/kullanici_takip'));
 app.use('/kullanici-gruplari', require('./routes/user_groups'));
 app.use('/sistem-parametreleri', require('./routes/system_parameters'));
 app.use('/sales_orders', require('./routes/sales_orders'));

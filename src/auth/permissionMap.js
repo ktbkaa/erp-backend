@@ -91,7 +91,7 @@ const MODULE_SCREENS = {
     'onay-rota-tanim', 'onay-message-template', 'onay-status-tanim', 'onay-modul-kullanimlari',
   ],
   sistem: [
-    'sistem-lisanslar', 'firma-lisanslar', 'kullanicilar', 'kullanici-gruplari',
+    'sistem-lisanslar', 'firma-lisanslar', 'kullanicilar', 'kullanici-gruplari', 'kullanici-takip',
     'sistem-parametreleri', 'zorunlu-alan-tanimlari', 'mesaj-tanimlari', 'eposta-gonderimleri',
     'sistem-guncelleme', 'audit-log', 'tablo-bilgileri', 'sql-sorgu', 'sayfa-sorgulari',
   ],
@@ -381,6 +381,7 @@ const ROUTE_POLICIES = [
   // Liste lookup (CRM/proje/onay sorumlu alanları); detay (/:id) route içinde öz/ekran kontrollü
   { prefix: '/users', screens: ['kullanicilar'], read: 'auth', write: 'admin' },
   { prefix: '/kullanicilar', screens: ['kullanicilar'], read: 'auth', write: 'admin' },
+  { prefix: '/kullanici-takip', screens: ['kullanici-takip'], read: 'auth', write: 'auth' },
   { prefix: '/kullanici-gruplari', screens: ['kullanici-gruplari'], read: 'auth', write: 'admin' },
   { prefix: '/sistem-parametreleri', screens: ['sistem-parametreleri'], read: 'screen', write: 'admin' },
   { prefix: '/zorunlu-alan-tanimlari', screens: ['zorunlu-alan-tanimlari'], read: 'auth' },

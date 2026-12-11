@@ -8,6 +8,7 @@ const { parseJsonArr, isAuthRequired } = require('../src/middleware/authJwt');
 const { hashParola, dogrulaParola } = require('../src/utils/parola');
 const { authenticateLdap, ldapStatus } = require('../src/utils/ldapAuth');
 const { authRateLimiters } = require('../src/middleware/security');
+const { openSession, closeByToken } = require('../src/services/oturumService');
 const { validateBody, schemas } = require('../src/utils/validate');
 
 const limiters = authRateLimiters();
@@ -140,6 +141,13 @@ router.post('/login', limiters.login, validateBody(schemas.login), async (req, r
     const ttl = Number(await parametreAl(pool, 'JWT_TTL_DK', '480')) || 480;
     const access_token = signAccess({ user_code: u.user_code, id: u.id }, ttl);
     const refresh_token = signRefresh({ user_code: u.user_code, id: u.id });
+    let session = null;
+    try {
+      session = await openSession(u, req, { access_token, refresh_token });
+    } catch (err) {
+      if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.code || null });
+      throw err;
+    }
     await pool.query(
       `UPDATE users SET last_login_at = NOW(), refresh_token_hash = $2 WHERE id = $1`,
       [u.id, hashToken(refresh_token)]
@@ -151,6 +159,8 @@ router.post('/login', limiters.login, validateBody(schemas.login), async (req, r
       refresh_token,
       token_tipi: 'Bearer',
       expires_in_dk: ttl,
+      session_id: session?.session_uid || null,
+      session_db_id: session?.id || null,
       auth_method: useLdap ? 'ldap' : 'local',
       not: 'Authorization: Bearer <access_token> veya X-Kullanici-Kodu',
     });
@@ -206,6 +216,7 @@ function bearerToken(req) {
 router.post('/logout', async (req, res, next) => {
   try {
     const { refresh_token } = req.body || {};
+    await closeByToken(bearerToken(req), refresh_token).catch(() => {});
     let kod = null;
     if (refresh_token) {
       kod = verifiedUserCode(refresh_token, { refresh: true });

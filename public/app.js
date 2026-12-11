@@ -9703,7 +9703,7 @@ const MODULES = [
       {
         id: 'kullanicilar',
         title: 'Kullanıcılar ve Yetkiler',
-        screenIds: ['kullanicilar', 'kullanici-gruplari'],
+        screenIds: ['kullanicilar', 'kullanici-gruplari', 'kullanici-takip'],
       },
       {
         id: 'parametreler',
@@ -9790,6 +9790,43 @@ const MODULES = [
           { key: 'seat_named', label: 'Adlı koltuk', type: 'number', required: true },
           { key: 'is_active', label: 'Aktif', type: 'checkbox' },
           { key: 'notes', label: 'Not' },
+        ],
+      },
+      {
+        id: 'kullanici-takip',
+        techId: 'SYS-SES-SCR-001',
+        businessNameEn: 'UserSessionMonitorScreen',
+        title: 'Kullanıcı Takip',
+        endpoint: '/kullanici-takip',
+        crud: false,
+        readOnly: true,
+        codeField: 'username',
+        nameField: 'ad_soyad',
+        filters: [
+          { key: 'username', label: 'Kullanıcı adı' },
+          { key: 'firma', label: 'Firma' },
+          { key: 'status', label: 'Durum' },
+        ],
+        columns: [
+          { key: 'username', label: 'Kullanıcı adı' },
+          { key: 'sicil', label: 'Sicil' },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'last_name', label: 'Soyad' },
+          { key: 'firma', label: 'Firma' },
+          { key: 'is_yeri', label: 'İş yeri' },
+          { key: 'login_at', label: 'Giriş' },
+          { key: 'last_activity_at', label: 'Son aktivite' },
+          { key: 'ip_address', label: 'IP' },
+          { key: 'device_info', label: 'Cihaz' },
+          { key: 'os_name', label: 'İşletim sistemi' },
+          { key: 'browser_name', label: 'Tarayıcı' },
+          { key: 'oturum_suresi', label: 'Oturum süresi' },
+          { key: 'status', label: 'Durum' },
+          { key: 'aktif_islem', label: 'Aktif işlem' },
+        ],
+        masterFields: [
+          { key: 'username', label: 'Kullanıcı adı' },
+          { key: 'status', label: 'Durum' },
         ],
       },
       {
@@ -12365,6 +12402,74 @@ async function refreshOpenListSilently(msg = {}) {
   }
 }
 
+function startSessionMonitor() {
+  if (window.__sessionMonitor) return;
+  window.__sessionMonitor = true;
+  setInterval(async () => {
+    try {
+      if (!localStorage.getItem('ktb_access_token') && !localStorage.getItem('ktb_kullanici_kodu')) return;
+      const beat = await api('/kullanici-takip/heartbeat', { method: 'POST', body: '{}' });
+      if (beat?.notice && window.__sessionNotice !== beat.notice) {
+        window.__sessionNotice = beat.notice;
+        toast(beat.notice);
+      }
+      if (!beat?.notice) window.__sessionNotice = null;
+      const pending = await api('/kullanici-takip/paylasim/bekleyen');
+      const reqShare = Array.isArray(pending) ? pending[0] : null;
+      if (reqShare && !window.__sharePrompt) {
+        window.__sharePrompt = reqShare.id;
+        const kabul = window.confirm(`${reqShare.requester_user_code} ekran paylaşımı istiyor. Ekranınızı paylaşmak istiyor musunuz?`);
+        await api(`/kullanici-takip/paylasim/${reqShare.id}/yanit`, { method: 'POST', body: JSON.stringify({ kabul }) });
+        if (kabul && navigator.mediaDevices?.getDisplayMedia) {
+          const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+          window.__shareStream = stream;
+          toast('Ekran paylaşımı başladı. Paylaşım sürerken ekranınız izlenebilir.');
+          const pc = new RTCPeerConnection();
+          stream.getTracks().forEach((track) => pc.addTrack(track, stream));
+          const offer = await pc.createOffer();
+          await pc.setLocalDescription(offer);
+          await api(`/kullanici-takip/paylasim/${reqShare.id}/sinyal`, {
+            method: 'POST',
+            body: JSON.stringify({ sender: 'kullanici', offer_sdp: offer.sdp, payload: offer }),
+          });
+          window.__sharePc = pc;
+          window.__shareRequestId = reqShare.id;
+          pc.onicecandidate = (ev) => {
+            if (!ev.candidate) return;
+            api(`/kullanici-takip/paylasim/${reqShare.id}/sinyal`, {
+              method: 'POST',
+              body: JSON.stringify({ sender: 'kullanici', payload: { candidate: ev.candidate } }),
+            }).catch(() => {});
+          };
+          const waitAnswer = setInterval(async () => {
+            try {
+              const info = await api(`/kullanici-takip/paylasim/${reqShare.id}`);
+              if (!info || info.status === 'Bitti' || info.status === 'Red') {
+                clearInterval(waitAnswer);
+                stream.getTracks().forEach((track) => track.stop());
+                return;
+              }
+              if (info.answer_sdp && !pc.currentRemoteDescription) {
+                await pc.setRemoteDescription({ type: 'answer', sdp: info.answer_sdp });
+              }
+              (info.signals || []).filter((s) => s.sender === 'yonetici').forEach((s) => {
+                let payload = s.payload;
+                try { payload = typeof payload === 'string' ? JSON.parse(payload) : payload; } catch (_) { payload = null; }
+                if (payload?.candidate) pc.addIceCandidate(payload.candidate).catch(() => {});
+              });
+            } catch (_) { /* paylaşım yanıtı beklenirken izleme sürer */ }
+          }, 2000);
+          window.__sharePoll = waitAnswer;
+        }
+        window.__sharePrompt = null;
+      }
+      if (state.screenId === 'kullanici-takip' && typeof refreshOpenListSilently === 'function') {
+        refreshOpenListSilently({});
+      }
+    } catch (_) { /* oturum izleme isteği ana akışı durdurmasın */ }
+  }, 8000);
+}
+
 function initErpSync() {
   erpSyncChannel();
   window.addEventListener('storage', (e) => {
@@ -12396,6 +12501,7 @@ async function api(path, options = {}) {
         'Content-Type': 'application/json',
         ...(kullaniciKodu ? { 'X-Kullanici-Kodu': kullaniciKodu } : {}),
         ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        ...(localStorage.getItem('ktb_session_id') ? { 'X-Session-Id': localStorage.getItem('ktb_session_id') } : {}),
         ...(headerFirma ? { 'X-Firma-Id': String(headerFirma) } : {}),
         ...(optHeaders || {}),
       },
@@ -12415,7 +12521,11 @@ async function api(path, options = {}) {
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch (_) { /* ignore */ }
   if (res.ok) notifyErpDataChanged(path, options?.method);
+  if (res.status === 401 && data?.kod === 'OTURUM_SONLANDI') {
+    toast(data.hata || 'Oturumunuz yönetici tarafından sonlandırıldı.');
+  }
   if (res.status === 401 && !String(path).startsWith('/auth/')) handleAuthRequired();
+  if (res.status === 423 && data?.kod === 'ISLEM_DURDURULDU') toast(data.hata);
   if (!res.ok) {
     const msg = (data && (data.hata || data.detay)) || text || res.statusText;
     const err = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
@@ -13887,6 +13997,60 @@ async function showStokHareketOnizle(row) {
 async function showListContextMenu(screen, clientX, clientY, opts = {}) {
   const menu = $('#listCtxMenu');
   if (!menu || !screen) return;
+  if (screen.id === 'kullanici-takip' && (opts.mode || 'list') === 'list') {
+    const row = selectedRow() || {};
+    menu.innerHTML = [
+      ['at', 'Kullanıcıyı Sistemden At'],
+      ['durdur', 'Aktif İşlemleri Durdur'],
+      ['izin', 'İşlemleri Yeniden Başlat / Kullanıcıya İzin Ver'],
+      ['bilgi', 'Kullanıcı Oturum Bilgileri'],
+      ['gecmis', 'Oturum Geçmişi'],
+      ['islem', 'Kullanıcı İşlem Geçmişi'],
+      ['yenile', 'Oturumu Yenile'],
+      ['paylas', 'Ekran Paylaşım İsteği'],
+    ].map(([id, label]) => `<button type="button" data-session-act="${id}">${label}</button>`).join('');
+    menu.hidden = false;
+    positionCtxMenu(menu, clientX, clientY);
+    menu.querySelectorAll('[data-session-act]').forEach((btn) => {
+      btn.onclick = async () => {
+        menu.hidden = true;
+        const id = row.id;
+        try {
+          const act = btn.getAttribute('data-session-act');
+          if (act === 'at') {
+            const out = await api(`/kullanici-takip/${id}/at`, { method: 'POST', body: JSON.stringify({ reason: 'Yönetici işlemi' }) });
+            toast(`Kullanıcı sistemden çıkarıldı. ${(out.rapor || []).map((r) => r.durum).join(' ')}`);
+          } else if (act === 'durdur') {
+            const out = await api(`/kullanici-takip/${id}/islemleri-durdur`, { method: 'POST', body: '{}' });
+            toast(out.mesaj || 'İşlemler durduruldu.');
+          } else if (act === 'izin') {
+            await api(`/kullanici-takip/${id}/izin-ver`, { method: 'POST', body: '{}' });
+            toast('Kullanıcıya işlem izni verildi.');
+          } else if (act === 'bilgi') {
+            const info = await api(`/kullanici-takip/${id}`);
+            toast(`${info.user_code} · ${info.ip_address || '-'} · ${info.status}`);
+          } else if (act === 'gecmis') {
+            const rows = await api(`/kullanici-takip/${id}/gecmis`);
+            toast((rows || []).slice(0, 5).map((r) => r.event_type).join(', ') || 'Kayıt yok');
+          } else if (act === 'islem') {
+            const rows = await api(`/kullanici-takip/${id}/islem-gecmisi`);
+            toast(`${(rows || []).length} işlem kaydı`);
+          } else if (act === 'yenile') {
+            await api(`/kullanici-takip/${id}/yenile`, { method: 'POST', body: '{}' });
+            toast('Oturum yenilendi.');
+          } else if (act === 'paylas') {
+            await api(`/kullanici-takip/${id}/ekran-paylasim`, { method: 'POST', body: '{}' });
+            toast('Ekran paylaşım isteği gönderildi. Kullanıcı onayı bekleniyor.');
+            watchScreenShare(id);
+          }
+          if (typeof loadList === 'function') await loadList(screen);
+        } catch (err) {
+          toast(err.message || 'İşlem başarısız');
+        }
+      };
+    });
+    return;
+  }
   const mode = opts.mode || 'list'; // list | header
   const row = selectedRow() || {};
   const parts = [];
@@ -14443,6 +14607,7 @@ function applySession(ses, username) {
   const kod = ses.user_code || username || '';
   if (kod) localStorage.setItem('ktb_kullanici_kodu', kod);
   if (ses.access_token) localStorage.setItem('ktb_access_token', ses.access_token);
+  if (ses.session_id) localStorage.setItem('ktb_session_id', ses.session_id);
   if (ses.refresh_token) localStorage.setItem('ktb_refresh_token', ses.refresh_token);
   // Bu cihazda oturum açıldı — boot’ta giriş ekranı zorlanmaz
   localStorage.setItem('ktb_cihaz_oturum', '1');
@@ -16416,7 +16581,81 @@ function bindNestedListScroll() {
 }
 
 
+function watchScreenShare(sessionId) {
+  if (window.__adminSharePoll) clearInterval(window.__adminSharePoll);
+  window.__adminSharePoll = setInterval(async () => {
+    try {
+      const share = await api(`/kullanici-takip/paylasim/0/oturum/${sessionId}`);
+      if (!share) return;
+      if (share.status === 'Red' || share.status === 'Bitti') {
+        clearInterval(window.__adminSharePoll);
+        if (share.status === 'Red') toast('Kullanıcı ekran paylaşımını reddetti.');
+        return;
+      }
+      if (share.status !== 'Kabul' || !share.offer_sdp || window.__adminSharePc) return;
+      clearInterval(window.__adminSharePoll);
+      const pc = new RTCPeerConnection();
+      window.__adminSharePc = pc;
+      const video = document.createElement('video');
+      video.autoplay = true;
+      video.playsInline = true;
+      video.id = 'adminShareVideo';
+      video.style.cssText = 'position:fixed;right:16px;bottom:16px;width:360px;z-index:40;background:#111;border:1px solid #888';
+      document.getElementById('adminShareVideo')?.remove();
+      document.body.appendChild(video);
+      const endBtn = document.createElement('button');
+      endBtn.type = 'button';
+      endBtn.id = 'adminShareEnd';
+      endBtn.textContent = 'Paylaşımı sonlandır';
+      endBtn.style.cssText = 'position:fixed;right:16px;bottom:230px;z-index:41';
+      document.getElementById('adminShareEnd')?.remove();
+      document.body.appendChild(endBtn);
+      endBtn.onclick = async () => {
+        await api(`/kullanici-takip/paylasim/${share.id}/sonlandir`, { method: 'POST', body: '{}' });
+        pc.close();
+        video.remove();
+        endBtn.remove();
+        window.__adminSharePc = null;
+        toast('Ekran paylaşımı sonlandırıldı.');
+      };
+      pc.ontrack = (ev) => { video.srcObject = ev.streams[0]; };
+      pc.onicecandidate = (ev) => {
+        if (!ev.candidate) return;
+        api(`/kullanici-takip/paylasim/${share.id}/sinyal`, {
+          method: 'POST',
+          body: JSON.stringify({ sender: 'yonetici', payload: { candidate: ev.candidate } }),
+        }).catch(() => {});
+      };
+      await pc.setRemoteDescription({ type: 'offer', sdp: share.offer_sdp });
+      const answer = await pc.createAnswer();
+      await pc.setLocalDescription(answer);
+      await api(`/kullanici-takip/paylasim/${share.id}/sinyal`, {
+        method: 'POST',
+        body: JSON.stringify({ sender: 'yonetici', answer_sdp: answer.sdp, payload: answer }),
+      });
+      toast('Ekran paylaşımı görüntüleniyor. Kullanıcı paylaşımı onayladı.');
+    } catch (_) { /* yönetici izleme bir sonraki denemede sürer */ }
+  }, 2000);
+}
+
+async function renderSessionSummary() {
+  try {
+    const ozet = await api('/kullanici-takip/ozet');
+    let box = document.getElementById('sessionSummary');
+    const host = document.querySelector('#listPane .list-pane-head') || document.getElementById('listPane');
+    if (!box && host) {
+      box = document.createElement('div');
+      box.id = 'sessionSummary';
+      host.appendChild(box);
+    }
+    if (box) {
+      box.textContent = `${ozet.lisans_gosterim} · kapasite ${ozet.lisans_kapasite} · kullanılan ${ozet.lisans_kullanilan} · boş ${ozet.lisans_bos} · oran %${ozet.lisans_oran} · aktif ${ozet.aktif} · pasif ${ozet.pasif} · askıda ${ozet.askida} · kopuk ${ozet.koptu}`;
+    }
+  } catch (_) { /* özet yetkisi yoksa liste yine açılır */ }
+}
+
 function renderList(screen) {
+  if (screen?.id === 'kullanici-takip') renderSessionSummary();
   const head = $('#dataHead');
   const body = $('#dataBody');
   const cols = listColumns(screen);
@@ -30658,6 +30897,7 @@ async function bootIntoApp() {
 function bootFromHash() {
   initUiPrefs();
   initErpSync();
+  startSessionMonitor();
   initDmyInputs();
   initBannerInfo();
   bindEvents();
