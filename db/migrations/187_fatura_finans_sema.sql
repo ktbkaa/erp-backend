@@ -97,12 +97,22 @@ SET company_id = COALESCE(
 )
 WHERE i.company_id IS NULL;
 
-ALTER TABLE invoices ALTER COLUMN company_id SET NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM invoices WHERE company_id IS NULL) THEN
+    ALTER TABLE invoices ALTER COLUMN company_id SET NOT NULL;
+  END IF;
+END $$;
 
 ALTER TABLE payment_terms ADD COLUMN IF NOT EXISTS company_id integer;
 ALTER TABLE payment_terms ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
 UPDATE payment_terms SET company_id = (SELECT id FROM companies ORDER BY id LIMIT 1) WHERE company_id IS NULL;
-ALTER TABLE payment_terms ALTER COLUMN company_id SET NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM payment_terms WHERE company_id IS NULL) THEN
+    ALTER TABLE payment_terms ALTER COLUMN company_id SET NOT NULL;
+  END IF;
+END $$;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'payment_terms_company_id_fkey') THEN
@@ -114,7 +124,12 @@ ALTER TABLE fin_tax_codes ADD COLUMN IF NOT EXISTS company_id integer;
 ALTER TABLE fin_tax_codes ADD COLUMN IF NOT EXISTS created_at timestamptz DEFAULT now();
 ALTER TABLE fin_tax_codes ADD COLUMN IF NOT EXISTS updated_at timestamptz DEFAULT now();
 UPDATE fin_tax_codes SET company_id = (SELECT id FROM companies ORDER BY id LIMIT 1) WHERE company_id IS NULL;
-ALTER TABLE fin_tax_codes ALTER COLUMN company_id SET NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM fin_tax_codes WHERE company_id IS NULL) THEN
+    ALTER TABLE fin_tax_codes ALTER COLUMN company_id SET NOT NULL;
+  END IF;
+END $$;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fin_tax_codes_company_id_fkey') THEN
@@ -133,7 +148,12 @@ SET company_id = COALESCE(
   (SELECT id FROM companies ORDER BY id LIMIT 1)
 )
 WHERE r.company_id IS NULL;
-ALTER TABLE receipts_payments ALTER COLUMN company_id SET NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM receipts_payments WHERE company_id IS NULL) THEN
+    ALTER TABLE receipts_payments ALTER COLUMN company_id SET NOT NULL;
+  END IF;
+END $$;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'receipts_payments_company_id_fkey') THEN
@@ -168,7 +188,12 @@ WHERE r.company_id <> c.id
     SELECT 1 FROM account_determination_rules x
     WHERE x.company_id = c.id AND x.document_type = r.document_type AND x.is_active = TRUE AND r.is_active = TRUE
   );
-ALTER TABLE account_determination_rules ALTER COLUMN company_id SET NOT NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM account_determination_rules WHERE company_id IS NULL) THEN
+    ALTER TABLE account_determination_rules ALTER COLUMN company_id SET NOT NULL;
+  END IF;
+END $$;
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'account_determination_rules_company_id_fkey') THEN
@@ -181,6 +206,16 @@ UPDATE account_determination_rules SET discount_account_code = COALESCE(discount
 UPDATE account_determination_rules SET withholding_account_code = COALESCE(withholding_account_code, '360');
 UPDATE account_determination_rules SET fx_gain_account_code = COALESCE(fx_gain_account_code, '646');
 UPDATE account_determination_rules SET fx_loss_account_code = COALESCE(fx_loss_account_code, '656');
+
+UPDATE account_determination_rules r
+SET is_active = FALSE
+WHERE r.is_active = TRUE
+  AND r.id <> (
+    SELECT MIN(x.id) FROM account_determination_rules x
+    WHERE x.company_id IS NOT DISTINCT FROM r.company_id
+      AND x.document_type = r.document_type
+      AND x.is_active = TRUE
+  );
 
 CREATE UNIQUE INDEX IF NOT EXISTS account_determination_rules_company_doc_active
   ON account_determination_rules (company_id, document_type)
