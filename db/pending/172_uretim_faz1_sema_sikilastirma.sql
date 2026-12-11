@@ -15,7 +15,8 @@
 -- bayraklar status'tan türetilen gölge kolonlar olarak trigger ile senkron tutulur.
 -- Kolonların düşürülmesi, servis katmanı yalnız status kullanacak hale gelince yapılır.
 --
--- Geri alma: db/rollbacks/172_uretim_faz1_sema_sikilastirma.sql
+-- Onay bekler. migrate.js yalnız db/migrations altını uygular; bu dosya onaydan sonra oraya alınır.
+-- Geri alma: db/pending/172_uretim_faz1_sema_sikilastirma.rollback.sql
 
 -- ---------------------------------------------------------------------------
 -- Yardımcılar
