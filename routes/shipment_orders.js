@@ -153,6 +153,24 @@ router.post('/', async (req, res) => {
                     [sid, s.line_no || 1, s.item_id, s.sales_order_line_id || null, s.quantity, s.uom_code || null]
                 );
             }
+            const telefon = req.body.driver_mobile || req.body.driver_phone || null;
+            await client.query(
+                `UPDATE shipment_orders SET
+                   driver_name = COALESCE($2, driver_name),
+                   driver_last_name = COALESCE($3, driver_last_name),
+                   driver_national_id = COALESCE($4, driver_national_id),
+                   driver_phone = COALESCE($5, driver_phone),
+                   driver_mobile = COALESCE($5, driver_mobile),
+                   vehicle_plate = COALESCE($6, vehicle_plate),
+                   carrier_title = COALESCE($7, carrier_title),
+                   carrier_tax_id = COALESCE($8, carrier_tax_id)
+                 WHERE id=$1`,
+                [
+                    sid, req.body.driver_name || null, req.body.driver_last_name || null,
+                    req.body.driver_national_id || null, telefon,
+                    req.body.vehicle_plate || null, req.body.carrier_title || null, req.body.carrier_tax_id || null,
+                ],
+            );
             return sid;
         });
         res.status(201).json(await getShipment(id));
@@ -208,8 +226,26 @@ router.put('/:id', async (req, res) => {
                     ship_city ?? null, ship_district ?? null, ship_country ?? null, ship_postal_code ?? null,
                     status || null, movement_code_id || null, description ?? null,
                     req.body.plant_id || null, req.body.public_note ?? null,
-                    req.body.project_code ?? null, req.body.region ?? null,
+                    req.body.project_code ?? null,                     req.body.region ?? null,
                 ]
+            );
+            const telefon = req.body.driver_mobile || req.body.driver_phone || null;
+            await client.query(
+                `UPDATE shipment_orders SET
+                   driver_name = COALESCE($2, driver_name),
+                   driver_last_name = COALESCE($3, driver_last_name),
+                   driver_national_id = COALESCE($4, driver_national_id),
+                   driver_phone = COALESCE($5, driver_phone),
+                   driver_mobile = COALESCE($5, driver_mobile),
+                   vehicle_plate = COALESCE($6, vehicle_plate),
+                   carrier_title = COALESCE($7, carrier_title),
+                   carrier_tax_id = COALESCE($8, carrier_tax_id)
+                 WHERE id=$1`,
+                [
+                    req.params.id, req.body.driver_name || null, req.body.driver_last_name || null,
+                    req.body.driver_national_id || null, telefon,
+                    req.body.vehicle_plate || null, req.body.carrier_title || null, req.body.carrier_tax_id || null,
+                ],
             );
             if (Array.isArray(raw) && await canRewriteLines(client, {
                 lineTable: 'shipment_order_lines', fkCol: 'ship_id', docId: Number(req.params.id),

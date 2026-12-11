@@ -2598,6 +2598,9 @@ const MODULES = [
           nested: { screenId: 'fatura-yonetimi', link: 'mal-kabul-fatura' },
         },
         secondaryAction: { label: 'Tedarikçiye İade', path: '/mal-kabuller/{id}/iade', method: 'POST' },
+        extraActions: [
+          { label: 'Tedarikçiye İade', path: '/mal-kabuller/{id}/iade', dialog: 'iade-depo' },
+        ],
         filters: [
           { key: 'receipt_no', label: 'Kabul no' },
           { key: 'order_no', label: 'Sipariş no' },
@@ -2635,6 +2638,9 @@ const MODULES = [
           { key: 'rejected_qty', label: 'Reddedilen', type: 'number' },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name' },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number' },
+          { key: 'vat_rate', label: 'KDV %', type: 'number' },
+          { key: 'discount_rate', label: 'İskonto %', type: 'number' },
+          { key: 'vat_amount', label: 'KDV tutarı', type: 'number', readOnly: true },
           { key: 'lot_no', label: 'Parti no' },
           { key: 'serial_no', label: 'Seri no' },
           { key: 'stock_status', label: 'Statü', type: 'select', options: ['Kalitede', 'Kullanilabilir', 'Bloke'] },
@@ -2681,6 +2687,9 @@ const MODULES = [
           { key: 'accepted_quantity', label: 'Kabul edilen', type: 'number' },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name' },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number' },
+          { key: 'vat_rate', label: 'KDV %', type: 'number' },
+          { key: 'discount_rate', label: 'İskonto %', type: 'number' },
+          { key: 'vat_amount', label: 'KDV tutarı', type: 'number', readOnly: true },
           { key: 'line_description', label: 'Açıklama' },
         ],
         detailKey: 'satirlar',
@@ -3114,6 +3123,9 @@ const MODULES = [
           { key: 'carrier_tax_id', label: 'Taşıyıcı VKN' },
           { key: 'vehicle_plate', label: 'Araç plaka' },
           { key: 'driver_name', label: 'Şoför' },
+          { key: 'driver_last_name', label: 'Şoför soyadı' },
+          { key: 'driver_national_id', label: 'Şoför TCKN' },
+          { key: 'driver_mobile', label: 'Şoför cep' },
           { key: 'driver_phone', label: 'Şoför tel' },
           { key: 'package_count', label: 'Paket adet', type: 'number' },
           { key: 'gross_weight', label: 'Brüt kg', type: 'number' },
@@ -3206,8 +3218,6 @@ const MODULES = [
           { key: 'payment_plan', label: 'Ödeme planı' },
           { key: 'payment_method', label: 'Ödeme şekli' },
           { key: 'delivery_term_code', label: 'Teslim şekli', type: 'lookup', lookup: 'teslimat-kosullari', valueKey: 'term_code', labelKey: 'term_name' },
-          { key: 'carrier_company', label: 'Nakliye şirketi' },
-          { key: 'carrier', label: 'Nakliyeci' },
           { key: 'sales_rep', label: 'Satış temsilcisi' },
           { key: 'project_code', label: 'Proje', type: 'lookup', lookup: 'prj-projeler', valueKey: 'project_code', labelKey: 'project_name', codeKey: 'project_code' },
           { key: 'region', label: 'Bölge' },
@@ -3335,7 +3345,7 @@ const MODULES = [
             kind: 'fields',
             fields: [
               { key: 'delivery_note_type', label: 'e-İrsaliye tipi', type: 'select', options: ['SEVK', 'MATBU', 'IADE'] },
-              { key: 'scenario', label: 'İrsaliye senaryosu', type: 'select', options: ['TEMELIRSALIYE', 'TICARIIRSALIYE'] },
+              { key: 'scenario', label: 'İrsaliye senaryosu', type: 'select', options: ['TEMELIRSALIYE'] },
               { key: 'uuid_ettn', label: 'ETTN', readOnly: true },
               { key: 'mailbox_alias', label: 'Posta kutusu (alias)' },
               { key: 'paper_series', label: 'Matbu seri' },
@@ -12508,6 +12518,12 @@ async function openConvertDialog(act, rec, kind) {
       <label>Depo
         <select id="cvtDepo">${depoOpts || '<option value="">Depo yok</option>'}</select>
       </label>`;
+  } else if (dialog === 'iade-depo') {
+    body.innerHTML = `
+      <p>İade çıkış deposunu seçin. Boş bırakılırsa kalite süreci deposu kullanılır.</p>
+      <label>İade deposu
+        <select id="cvtDepo">${depoOpts || '<option value="">Depo yok</option>'}</select>
+      </label>`;
   } else if (dialog === 'irsaliye') {
     body.innerHTML = `
       <p>Sevk emrinden irsaliye. Depo ve taşıyıcı bilgilerini girin.</p>
@@ -12606,7 +12622,7 @@ async function openConvertDialog(act, rec, kind) {
         return;
       }
       const depoId = Number($('#cvtDepo')?.value || 0);
-      if ((dialog === 'depo' || dialog === 'irsaliye' || dialog === 'onay-depo') && !depoId) {
+      if ((dialog === 'depo' || dialog === 'irsaliye' || dialog === 'onay-depo' || dialog === 'iade-depo') && !depoId) {
         showConvertWarn('Depo seçimi zorunlu.');
         return;
       }
@@ -17897,7 +17913,9 @@ function fieldControl(field, value, attrName = 'data-master', extraAttrs = '', c
   const enableMet = evalEnableWhen(field, scopeCtx);
   const forceDisabled = state.formMode === 'incele' || codeLocked || field.readOnly || transferLocked || !enableMet;
   const dis = forceDisabled ? 'disabled' : '';
-  const req = (field.required || (field.transferOnly && !transferLocked)) ? 'aria-required="true"' : '';
+  const paperRequired = state.formRecord?.eirsaliye_paper_required
+    && (field.key === 'paper_series' || field.key === 'paper_sequence');
+  const req = (field.required || paperRequired || (field.transferOnly && !transferLocked)) ? 'aria-required="true"' : '';
   const v = value ?? '';
   const name = `${attrName}="${field.key}" ${extraAttrs}`.trim();
   if (field.type === 'checkbox') {
@@ -22892,7 +22910,9 @@ function renderFormUnsafe(screen) {
           btn.addEventListener('click', async () => {
             try {
               const path = String(act.path || '').replace('{id}', rec.id);
-              const result = await api(path, { method: act.method || 'POST', body: JSON.stringify({}) });
+              const bodyExtra = act.dialog ? await openConvertDialog(act, rec, 'extra') : {};
+              if (bodyExtra === null) return;
+              const result = await api(path, { method: act.method || 'POST', body: JSON.stringify(bodyExtra || {}) });
               toast(act.label + ' tamam.');
               state.formRecord = result.fatura || result;
               renderForm(screen);
@@ -25814,8 +25834,23 @@ function bindCascadeLookups(_screen) {
       if (f?.fillCariAdres && el.value) {
         state.formRecord = { ...state.formRecord, ...readTabbedPayload(scr) };
         const ok = await fillAddressFromPartner(el.value, { force: true });
+        if (scr.id === 'irsaliye-yonetimi') {
+          try {
+            const mukellef = await api(`/e-belge/eirsaliye-mukellef?partner_id=${encodeURIComponent(el.value)}`);
+            if (mukellef.registered) {
+              state.formRecord.mailbox_alias = mukellef.alias || state.formRecord.mailbox_alias || '';
+              state.formRecord.eirsaliye_paper_required = false;
+            } else {
+              state.formRecord.eirsaliye_paper_required = true;
+              state.formRecord._eirsaliyeUyari = 'Alıcı e-İrsaliye mükellefi değil, matbu seri/sıra giriniz';
+            }
+          } catch (err) {
+            toast(err.message || 'e-İrsaliye mükellef sorgusu yapılamadı');
+          }
+        }
         renderForm(scr);
         if (ok) toast('Cari adres / ödeme bilgileri forma aktarıldı');
+        if (state.formRecord._eirsaliyeUyari) toastWarn(state.formRecord._eirsaliyeUyari);
         return;
       }
     }

@@ -48,7 +48,11 @@ function plainFormula(value) {
 
 function purpose(screenId, field) {
   if (field.key === 'direction') return 'Kalite yönü: GKK giriş kalite, CKK çıkış kalite';
-  if (field.key === 'scenario') return 'e-İrsaliye senaryosu: TEMELIRSALIYE veya TICARIIRSALIYE';
+  if (field.key === 'scenario') return 'e-İrsaliye senaryosu: TEMELIRSALIYE';
+  if (screenId === 'belge-tipleri' && field.key === 'affects_stock') return 'Belge tipinin stok hareketi üretip üretmediği';
+  if (screenId === 'irsaliye-yonetimi' && (field.key === 'subtotal' || field.label === 'Mal tutarı' || field.label === 'Mal')) {
+    return 'Mal tutarı (delivery_notes.subtotal)';
+  }
   if (field.key === 'vat_mode') return 'KDV hesaplama biçimi: Haric veya Dahil';
   if (field.key === 'item_movement_id') return 'Belgeye bağlı stok hareketi kaydı';
   if (field.key === 'line_no') return 'Belge içindeki satır sırası';
@@ -136,6 +140,7 @@ async function main() {
     md.push('| Alan | Açıklama | Zorunlu |');
     md.push('| --- | --- | --- |');
     for (const f of extractFields(source, s.id)) {
+      if (s.id === 'sevk-emirleri' && ['delivery_note_no', 'delivery_note_type', 'scenario', 'mailbox_alias'].includes(f.key)) continue;
       md.push(`| ${f.label} | ${purpose(s.id, f)} | ${f.required ? 'Evet' : 'Hayır'} |`);
     }
     md.push('');
@@ -166,6 +171,7 @@ async function main() {
     if (shots[s.id]) html.push(`<img alt="${escapeHtml(s.title)} ekran görüntüsü" src="${escapeHtml(shots[s.id])}">`);
     html.push('<table><thead><tr><th>Alan</th><th>Açıklama</th><th>Zorunlu</th></tr></thead><tbody>');
     for (const f of extractFields(source, s.id)) {
+      if (s.id === 'sevk-emirleri' && ['delivery_note_no', 'delivery_note_type', 'scenario', 'mailbox_alias'].includes(f.key)) continue;
       html.push(`<tr><td>${escapeHtml(f.label)}</td><td>${escapeHtml(purpose(s.id, f))}</td><td>${f.required ? 'Evet' : 'Hayır'}</td></tr>`);
     }
     html.push('</tbody></table>');

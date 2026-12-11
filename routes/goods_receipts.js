@@ -76,6 +76,30 @@ router.post('/', async (req, res) => {
             }
             await assertNotPending(client, 'SATINALMA_SIPARIS', siparis.rows[0], 'mal kabul');
 
+            if (vendor_delivery_note_id && Array.isArray(satirlar)) {
+                for (const ks of satirlar) {
+                    const qty = Number(ks.quantity || 0);
+                    const line = await client.query(
+                        `SELECT id, quantity, COALESCE(accepted_quantity, 0) AS accepted_quantity, item_id, order_line_id
+                         FROM vendor_delivery_note_lines
+                         WHERE delivery_note_id = $1
+                           AND (
+                             ($2::int IS NOT NULL AND order_line_id = $2)
+                             OR ($3::int IS NOT NULL AND item_id = $3)
+                           )
+                         ORDER BY id LIMIT 1`,
+                        [vendor_delivery_note_id, ks.order_line_id || null, ks.item_id || null],
+                    );
+                    const irs = line.rows[0];
+                    if (irs && Number(irs.accepted_quantity) + qty > Number(irs.quantity) + 1e-9) {
+                        const err = new Error(`Mal kabul miktarı irsaliye miktarını aşıyor (irsaliye satırı ${irs.id}).`);
+                        err.status = 400;
+                        err.code = 'IRSALIYE_MIKTAR_ASILDI';
+                        throw err;
+                    }
+                }
+            }
+
             const siparisSatirlari = await client.query(
                 'SELECT * FROM purchase_order_lines WHERE purchase_order_id = $1 FOR UPDATE',
                 [purchase_order_id]
@@ -261,13 +285,25 @@ router.post('/', async (req, res) => {
                     [
                         kabulId, s.order_line_id, s.item_id, s.quantity,
                         uiSat?.accepted_quantity ?? uiSat?.accepted_flag ?? s.quantity, uiSat?.rejected_qty ?? 0,
-                        uiSat?.uom_code || s.uom_code || null, uiSat?.unit_price ?? null,
+                        uiSat?.uom_code || s.uom_code || null, uiSat?.unit_price ?? s.unit_price ?? null,
                         hareket.satirlar?.[receiptLineIds.length]?.lot_id || uiSat?.lot_id || null,
                         uiSat?.lot_no || null, uiSat?.serial_no || null,
                         hareketSatirlari[receiptLineIds.length]?.stock_status || 'Kullanilabilir',
                         uiSat?.bin_code || null, uiSat?.expiry_date || null,
                         uiSat?.line_description || null,
                     ]
+                );
+                const fiyat = Number(uiSat?.unit_price ?? s.unit_price ?? 0);
+                const miktar = Number(s.quantity || 0);
+                const iskonto = Number(uiSat?.discount_rate ?? s.discount_rate ?? 0);
+                const kdvOran = Number(uiSat?.vat_rate ?? s.vat_rate ?? 20);
+                const net = miktar * fiyat * (1 - iskonto / 100);
+                const kdvTutar = Math.round(net * kdvOran) / 100;
+                await client.query(
+                    `UPDATE goods_receipt_lines
+                     SET vat_rate=$2, discount_rate=$3, vat_amount=$4
+                     WHERE id=$1`,
+                    [lineIns.rows[0].id, kdvOran, iskonto, kdvTutar],
                 );
                 receiptLineIds.push({
                     ...s,
@@ -294,6 +330,19 @@ router.post('/', async (req, res) => {
                     }
                 }
             }
+
+            const tutar = await client.query(
+                `SELECT COALESCE(SUM(quantity * COALESCE(unit_price,0) * (1 - COALESCE(discount_rate,0)/100)), 0) AS subtotal,
+                        COALESCE(SUM(COALESCE(vat_amount,0)), 0) AS tax_amount
+                 FROM goods_receipt_lines WHERE receipt_id=$1`,
+                [kabulId],
+            );
+            const subtotal = Number(tutar.rows[0].subtotal);
+            const taxAmount = Number(tutar.rows[0].tax_amount);
+            await client.query(
+                `UPDATE goods_receipts SET subtotal=$2, tax_amount=$3, grand_total=$4 WHERE id=$1`,
+                [kabulId, subtotal, taxAmount, subtotal + taxAmount],
+            );
 
             if (vendor_delivery_note_id) {
                 const kalan = await client.query(
@@ -529,9 +578,22 @@ router.post('/:id/iade', async (req, res, next) => {
                     [kabulId],
                 );
                 const kalite = qc.rows[0];
-                const tamam = kalite && ['Tamamlandi', 'Onayli', 'Kapali', 'Tamam', 'Kabul'].includes(String(kalite.status));
-                const devam = kalite && !tamam && !['Iptal', 'Red'].includes(String(kalite.status));
-                if (tamam) {
+                const insp = await client.query(
+                    `SELECT status, target_warehouse_id FROM incoming_inspections
+                     WHERE goods_receipt_id = $1 ORDER BY id DESC LIMIT 1`,
+                    [kabulId],
+                );
+                const kontrol = insp.rows[0];
+                const tamamDurum = ['Tamamlandi', 'Onayli', 'Kapali', 'Tamam', 'Kabul', 'Onaylandi'];
+                const tamam = (kalite && tamamDurum.includes(String(kalite.status)))
+                    || (kontrol && tamamDurum.includes(String(kontrol.status)));
+                const devam = kabul.incoming_qc_required === true && !tamam;
+                if (kabul.incoming_qc_required === true && tamam) {
+                    const hmd = await client.query(
+                        `SELECT id FROM warehouses WHERE warehouse_code = 'MARVEL-HMD' LIMIT 1`,
+                    );
+                    depoId = kalite?.target_warehouse_id || kontrol?.target_warehouse_id || hmd.rows[0]?.id || null;
+                } else if (tamam) {
                     const hmd = await client.query(
                         `SELECT id FROM warehouses WHERE warehouse_code = 'MARVEL-HMD' LIMIT 1`,
                     );
@@ -565,8 +627,8 @@ router.post('/:id/iade', async (req, res, next) => {
                     depoId,
                     itemId: s.item_id,
                     quantity,
-                    lotId: s.lot_id || null,
-                    lotNo: s.lot_id ? null : (s.lot_no || null),
+                    lotId: req.body.lot_id || null,
+                    lotNo: req.body.lot_no || null,
                     reserved: ayrilan,
                 });
                 for (const p of dagitim.lines) {

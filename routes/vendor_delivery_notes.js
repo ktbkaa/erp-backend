@@ -113,18 +113,34 @@ router.post('/', async (req, res) => {
         [no, firmaId, plant_id || null, partner_id, purchase_order_id || null, delivery_date || null, description || null]
       );
       const docId = baslik.rows[0].id;
+      let subtotal = 0;
+      let taxAmount = 0;
       for (const s of satirlar) {
         if (!s.item_id || s.quantity == null) continue;
+        const fiyat = Number(s.unit_price ?? 0);
+        const miktar = Number(s.quantity || 0);
+        const iskonto = Number(s.discount_rate ?? 0);
+        const kdvOran = Number(s.vat_rate ?? 20);
+        const net = miktar * fiyat * (1 - iskonto / 100);
+        const kdvTutar = Math.round(net * kdvOran) / 100;
+        subtotal += net;
+        taxAmount += kdvTutar;
         await client.query(
           `INSERT INTO vendor_delivery_note_lines
-            (delivery_note_id, order_line_id, item_id, quantity, uom_code, unit_price, line_description)
-           VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+            (delivery_note_id, order_line_id, item_id, quantity, uom_code, unit_price, line_description,
+             vat_rate, discount_rate, vat_amount)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [
             docId, s.order_line_id || null, s.item_id, s.quantity,
             s.uom_code || null, s.unit_price ?? 0, s.line_description || null,
+            kdvOran, iskonto, kdvTutar,
           ]
         );
       }
+      await client.query(
+        `UPDATE vendor_delivery_notes SET subtotal=$2, tax_amount=$3, grand_total=$4 WHERE id=$1`,
+        [docId, subtotal, taxAmount, subtotal + taxAmount],
+      );
       return docId;
     });
     res.status(201).json(await fetchById(id));
@@ -164,16 +180,32 @@ router.put('/:id', async (req, res) => {
       if (Array.isArray(satirlar)) {
         if (!satirlar.length) throw Object.assign(new Error('satirlar zorunlu.'), { status: 400 });
         await client.query(`DELETE FROM vendor_delivery_note_lines WHERE delivery_note_id=$1`, [req.params.id]);
+        let subtotal = 0;
+        let taxAmount = 0;
         for (const s of satirlar) {
           if (!s.item_id || s.quantity == null) continue;
+          const fiyat = Number(s.unit_price ?? 0);
+          const miktar = Number(s.quantity || 0);
+          const iskonto = Number(s.discount_rate ?? 0);
+          const kdvOran = Number(s.vat_rate ?? 20);
+          const net = miktar * fiyat * (1 - iskonto / 100);
+          const kdvTutar = Math.round(net * kdvOran) / 100;
+          subtotal += net;
+          taxAmount += kdvTutar;
           await client.query(
             `INSERT INTO vendor_delivery_note_lines
-               (delivery_note_id, order_line_id, item_id, quantity, uom_code, unit_price, line_description)
-             VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+               (delivery_note_id, order_line_id, item_id, quantity, uom_code, unit_price, line_description,
+                vat_rate, discount_rate, vat_amount)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
             [req.params.id, s.order_line_id || null, s.item_id, s.quantity,
-              s.uom_code || null, s.unit_price ?? 0, s.line_description || null]
+              s.uom_code || null, s.unit_price ?? 0, s.line_description || null,
+              kdvOran, iskonto, kdvTutar]
           );
         }
+        await client.query(
+          `UPDATE vendor_delivery_notes SET subtotal=$2, tax_amount=$3, grand_total=$4 WHERE id=$1`,
+          [req.params.id, subtotal, taxAmount, subtotal + taxAmount],
+        );
       }
     });
     res.json(await fetchById(req.params.id));

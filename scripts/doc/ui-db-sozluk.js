@@ -32,6 +32,15 @@ const SCREEN_FIELD_NOTES = {
   'irsaliye-yonetimi': {
     status: 'İrsaliye durumu. Onaylı belgede stok hareketi oluşur.',
     delivery_note_type: 'e-İrsaliye tipi: SEVK, MATBU veya IADE.',
+    scenario: 'e-İrsaliye senaryosu: TEMELIRSALIYE.',
+    subtotal: 'Mal tutarı. Kaynak kolon delivery_notes.subtotal.',
+  },
+  'belge-tipleri': {
+    affects_stock: 'Belge tipinin stok hareketi üretip üretmediği.',
+    module: 'Belge tipinin ait olduğu modül.',
+  },
+  'hareket-kodlari': {
+    affects_stock: 'Hareket kodunun stok bakiyesini değiştirip değiştirmediği.',
   },
   'cari-kartlari': {
     status: 'Cari kartın aktiflik durumu.',
@@ -61,6 +70,38 @@ const SCREEN_FIELD_NOTES = {
 
 function fieldNote(screenId, key) {
   return SCREEN_FIELD_NOTES[screenId]?.[key] || FIELD_NOTES[key] || null;
+}
+
+const FIELD_COLUMNS = {
+  'irsaliye-yonetimi': {
+    subtotal: 'delivery_notes.subtotal',
+  },
+};
+
+const SHIPMENT_COLUMNS = new Set([
+  'shipment_no', 'sales_order_id', 'partner_id', 'warehouse_id', 'ship_date', 'planned_ship_date',
+  'priority', 'status', 'company_id', 'plant_id', 'project_code', 'region', 'ship_to_address',
+  'ship_city', 'ship_district', 'ship_country', 'ship_postal_code', 'carrier_title', 'carrier_tax_id',
+  'vehicle_plate', 'driver_name', 'driver_last_name', 'driver_national_id', 'driver_mobile', 'driver_phone',
+  'package_count', 'gross_weight', 'net_weight', 'volume', 'public_note', 'internal_note', 'movement_code_id',
+  'item_id', 'line_description', 'quantity', 'uom_code', 'line_no', 'sales_order_line_id', 'order_no',
+  'partner_name', 'warehouse_code',
+]);
+
+function fieldColumn(screenId, key) {
+  if (FIELD_COLUMNS[screenId]?.[key]) return FIELD_COLUMNS[screenId][key];
+  if (screenId === 'irsaliye-yonetimi' && key === 'subtotal') return 'delivery_notes.subtotal';
+  return null;
+}
+
+function normalizeNumericDefault(value) {
+  const text = String(value ?? '');
+  if (text.includes('θ') || text.includes('\u03b8') || text.includes('Î¸')) return '0';
+  return value;
+}
+
+function shipmentDictionaryFields(fields) {
+  return (fields || []).filter((f) => SHIPMENT_COLUMNS.has(f.key));
 }
 
 const CALCULATED_FIELDS = {
@@ -165,10 +206,15 @@ function preserveFormula(text) {
 
 function extractScreens(source) {
   const screens = [];
-  const re = /id:\s*'([^']+)'[\s\S]*?title:\s*'([^']+)'/g;
+  const re = /id:\s*'([^']+)'/g;
   let m;
   while ((m = re.exec(source))) {
-    const block = source.slice(m.index, m.index + 2500);
+    const rest = source.slice(m.index + m[0].length);
+    const next = rest.search(/\n        id:\s*'/);
+    const block = source.slice(m.index, next >= 0 ? m.index + m[0].length + next : m.index + 12000);
+    const titleMatch = /title:\s*'([^']+)'/.exec(block);
+    if (!titleMatch) continue;
+    m[2] = titleMatch[1];
     const hide = /hideActions:\s*true/.test(block) || /readOnly:\s*true/.test(block) || /raporu/.test(m[1]);
     const detail = /detailKey:\s*'([^']+)'/.exec(block);
     const fields = [];
@@ -189,6 +235,9 @@ function extractScreens(source) {
         sourceTable: calc ? calc.source : null,
       });
     }
+    const scopedFields = m[1] === 'sevk-emirleri' ? shipmentDictionaryFields(fields) : fields.slice();
+    fields.length = 0;
+    fields.push(...scopedFields);
     const buttons = [];
     if (!hide) {
       if (/crud:\s*false/.test(block) === false) buttons.push('Kaydet');
@@ -229,4 +278,7 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { slugTr, extractScreens, preserveFormula, fieldNote, SCREEN_FIELD_NOTES };
+module.exports = {
+  slugTr, extractScreens, preserveFormula, fieldNote, SCREEN_FIELD_NOTES,
+  fieldColumn, normalizeNumericDefault, shipmentDictionaryFields,
+};
