@@ -13,6 +13,9 @@ erp.db
 
 # Local DB backups from demo cleanup
 backups/
+uploads/documents/
+tur.traineddata
+*.traineddata
 
 # Yerel panel artefaktları
 tools/erp-local-panel/erp-local-panel.zip

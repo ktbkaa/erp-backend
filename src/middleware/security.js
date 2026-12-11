@@ -121,11 +121,11 @@ function authRateLimiters(env = process.env) {
  * Global JSON limiti JSON_BODY_LIMIT (varsayılan 1mb). Profil resmi (base64) / yetki JSON’u
  * taşıyan kullanıcı uçları ve banka ekstresi CSV içe aktarımı LARGE_JSON_BODY_LIMIT (varsayılan 5mb).
  */
-const LARGE_BODY_PATHS = ['/users', '/kullanicilar', '/banka-mutabakat'];
+const LARGE_BODY_PATHS = ['/users', '/kullanicilar', '/banka-mutabakat', '/api/dokumanlar'];
 
 function bodyParsers(app, env = process.env) {
   const small = env.JSON_BODY_LIMIT || '1mb';
-  const large = env.LARGE_JSON_BODY_LIMIT || '5mb';
+  const large = env.LARGE_JSON_BODY_LIMIT || '15mb';
   app.use(LARGE_BODY_PATHS, express.json({ limit: large }));
   app.use(LARGE_BODY_PATHS, express.urlencoded({ extended: true, limit: large }));
   app.use(express.json({ limit: small }));

@@ -68,6 +68,7 @@ app.use(express.static(path.join(__dirname, 'public'), {
 
 // JWT / header kimlik + audit (başarısız kimlik denemeleri dahil) + firma bağlamı
 // + rol/ekran yetkisi (src/auth/permissionMap.js) + firma kayıt kapsamı (health ve static hariç API)
+app.use('/api/public', require('./routes/publicPaylasimRoutes'));
 app.use(authOptional);
 app.use(auditMiddleware(pool));
 app.use(authRequired);
@@ -172,6 +173,7 @@ app.use('/gl-butceler', require('./routes/gl_budgets'));
 app.use('/bakim-emirleri', require('./routes/maintenance_orders'));
 app.post('/bakim/cihaz-verisi', (req, res) => require('./routes/bakim').ingestDevice(req, res));
 app.use('/bakim', require('./routes/bakim'));
+app.use('/api', require('./routes/dokumanRoutes'));
 app.use('/finans-vergi-kodlari', require('./routes/fin_tax_codes'));
 app.use('/auth', require('./routes/auth'));
 app.use('/kk-uygunsuzluklar', require('./routes/qc_nonconformances'));
@@ -265,6 +267,7 @@ server.listen(listenOpts, () => {
     if (process.env.NODE_ENV !== 'test') {
       try {
         require('./src/services/bakimService').startScheduler();
+        require('./src/services/lifecycleService').startLifecycleScheduler();
       } catch (err) {
         console.error('[bakim] zamanlayıcı başlatılamadı:', err.message);
       }

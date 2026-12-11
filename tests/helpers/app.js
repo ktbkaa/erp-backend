@@ -20,7 +20,8 @@ function createApp() {
   const { auditMiddleware } = require('../../src/services/auditService');
 
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '15mb' }));
+  app.use('/api/public', require('../../routes/publicPaylasimRoutes'));
   app.use(authOptional);
   app.use(authRequired);
   app.use(authorizeRequest);
@@ -83,6 +84,7 @@ function createApp() {
   app.use('/gl-butceler', require('../../routes/gl_budgets'));
   app.use('/bakim-emirleri', require('../../routes/maintenance_orders'));
   app.use('/bakim', require('../../routes/bakim'));
+  app.use('/api', require('../../routes/dokumanRoutes'));
   app.use('/is-merkezi-yuku', require('../../routes/work_center_load'));
   app.use('/invoices', require('../../routes/invoices'));
   app.use('/finans-vergi-kodlari', require('../../routes/fin_tax_codes'));
