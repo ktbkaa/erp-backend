@@ -178,7 +178,9 @@ router.post('/', async (req, res) => {
                     quantity,
                     direction: 1,
                     uom_code: satir.uom_code || stok.rows[0].uom_code,
-                    stock_status: 'Kullanilabilir',
+                    stock_status: (req.body.incoming_qc_required || stok.rows[0].quality_control_required)
+                        ? 'Kalitede'
+                        : 'Kullanilabilir',
                     warehouse_id: hedefDepoId,
                     order_line_id: satir.id,
                     ordered_quantity: Number(satir.quantity),

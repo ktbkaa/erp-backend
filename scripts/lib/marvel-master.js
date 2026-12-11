@@ -283,10 +283,26 @@ async function seedMasterData(client, ctx) {
     }
   }
 
-  // Tüm stokları firma depolarına bağla (mal kabul / WIP / CKK vb.)
-  const allWh = [wh.giris, wh.hmd, wh.dok_wip, wh.cnc_wip, wh.mam, wh.gkk, wh.ckk, wh.svk].filter(Boolean);
+  // Stok tipine göre depo bağları. Yanlış depoya giriş STOK_DEPO_YOK üretmelidir.
+  const allowedFor = (it) => {
+    if (it.item_type === 'Mamul') return [wh.mam, wh.svk].filter(Boolean);
+    if (it.item_type === 'YariMamul') return [wh.dok_wip, wh.cnc_wip, wh.hmd].filter(Boolean);
+    return [wh.hmd, wh.dok_wip, wh.cnc_wip].filter(Boolean);
+  };
+  const marvelWhIds = [wh.giris, wh.hmd, wh.dok_wip, wh.cnc_wip, wh.mam, wh.gkk, wh.ckk, wh.svk]
+    .filter(Boolean)
+    .map((w) => w.id);
   for (const it of Object.values(items)) {
-    for (const w of allWh) {
+    const allowed = allowedFor(it);
+    const allowedIds = allowed.map((w) => w.id);
+    if (marvelWhIds.length) {
+      await client.query(
+        `DELETE FROM item_warehouses
+         WHERE item_id=$1 AND warehouse_id = ANY($2::int[]) AND NOT (warehouse_id = ANY($3::int[]))`,
+        [it.id, marvelWhIds, allowedIds.length ? allowedIds : [0]],
+      ).catch(() => null);
+    }
+    for (const w of allowed) {
       await client.query(
         `INSERT INTO item_warehouses (item_id, warehouse_id, plant_id, is_active)
          SELECT $1,$2,$3,TRUE WHERE NOT EXISTS (
@@ -294,6 +310,46 @@ async function seedMasterData(client, ctx) {
         [it.id, w.id, plant.id],
       ).catch(() => null);
     }
+  }
+
+  const boyaAlt = await createItem(client, {
+    itemCode: 'MM-BOYA-MAT',
+    name: 'Mat Metalik Boya',
+    type: 'Hammadde',
+    uom: 'LT',
+    price: 210,
+    companyId: firma.id,
+    plantId: plant.id,
+    girisWh: wh.hmd.id,
+    cikisWh: wh.hmd.id,
+    tag,
+  });
+  items['MM-BOYA-MAT'] = boyaAlt;
+  if (items['MM-BOYA'] && boyaAlt) {
+    await client.query(
+      `INSERT INTO item_substitutes (item_id, substitute_item_id, priority, description, conversion_factor, is_bidirectional)
+       SELECT $1,$2,1,'Aynı litre ailesinde mat metalik boya',1,TRUE
+       WHERE NOT EXISTS (
+         SELECT 1 FROM item_substitutes WHERE item_id=$1 AND substitute_item_id=$2)`,
+      [items['MM-BOYA'].id, boyaAlt.id],
+    ).catch(() => null);
+    await client.query(
+      `DELETE FROM item_substitutes
+       WHERE item_id=$1 AND substitute_item_id=$2`,
+      [items['MM-BOYA'].id, items['MM-EPOXY']?.id || 0],
+    ).catch(() => null);
+  }
+
+  const mamWh = wh.mam?.id;
+  const fg = items['MM-MAM-IRONMAN'];
+  if (fg && mamWh) {
+    await client.query(
+      `INSERT INTO item_reservations
+         (reservation_no, item_id, warehouse_id, quantity, remaining_quantity, status, description)
+       SELECT 'RZ-MARVEL-MAM', $1, $2, 2, 2, 'Aktif', 'Satılabilir mamul rezervasyonu MARVEL-MAM'
+       WHERE NOT EXISTS (SELECT 1 FROM item_reservations WHERE reservation_no='RZ-MARVEL-MAM')`,
+      [fg.id, mamWh],
+    ).catch((err) => log(`  rezervasyon: ${err.message}`));
   }
 
   log(`Master data: ${Object.keys(items).length} stok, ${Object.keys(partners).length} cari, 2 BOM, 2 rota`);

@@ -117,14 +117,20 @@ router.post('/', async (req, res, next) => {
           sistem = await systemBalance(client, depoId, s.item_id);
         }
         const sayilan = s.counted_quantity != null ? Number(s.counted_quantity) : Number(sistem);
+        let binCode = trimOrNull(s.bin_code);
+        let binId = s.bin_id || null;
+        if (binId) {
+          const b = await client.query(`SELECT id, bin_code FROM warehouse_bins WHERE id=$1`, [binId]);
+          if (b.rows[0]) binCode = b.rows[0].bin_code;
+        }
         await client.query(
           `INSERT INTO inventory_count_lines
-              (document_id, item_id, system_quantity, counted_quantity, uom_code, lot_id, bin_code, description)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+              (document_id, item_id, system_quantity, counted_quantity, uom_code, lot_id, bin_code, bin_id, description)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
           [
             belgeId, s.item_id, Number(sistem), sayilan,
             s.uom_code || stok.rows[0].uom_code, s.lot_id || null,
-            trimOrNull(s.bin_code), trimOrNull(s.description),
+            binCode, binId, trimOrNull(s.description),
           ]
         );
       }
@@ -168,14 +174,20 @@ router.put('/:id', async (req, res, next) => {
             sistem = await systemBalance(client, mevcut.warehouse_id, s.item_id);
           }
           const sayilan = s.counted_quantity != null ? Number(s.counted_quantity) : Number(sistem);
+          let binCode = trimOrNull(s.bin_code);
+          let binId = s.bin_id || null;
+          if (binId) {
+            const b = await client.query(`SELECT id, bin_code FROM warehouse_bins WHERE id=$1`, [binId]);
+            if (b.rows[0]) binCode = b.rows[0].bin_code;
+          }
           await client.query(
             `INSERT INTO inventory_count_lines
-                (document_id, item_id, system_quantity, counted_quantity, uom_code, lot_id, bin_code, description)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+                (document_id, item_id, system_quantity, counted_quantity, uom_code, lot_id, bin_code, bin_id, description)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
             [
               req.params.id, s.item_id, Number(sistem), sayilan,
               s.uom_code || null, s.lot_id || null,
-              trimOrNull(s.bin_code), trimOrNull(s.description),
+              binCode, binId, trimOrNull(s.description),
             ]
           );
         }
@@ -219,7 +231,7 @@ router.post('/:id/onayla', async (req, res, next) => {
           for (const l of alloc.lines) {
             farkSatirlar.push({
               item_id: s.item_id, quantity: l.quantity, uom_code: s.uom_code,
-              lot_id: l.lot_id, bin_code: s.bin_code, direction: -1,
+              lot_id: l.lot_id, bin_code: s.bin_code, bin_id: s.bin_id, direction: -1,
             });
           }
           continue;
@@ -230,6 +242,7 @@ router.post('/:id/onayla', async (req, res, next) => {
           uom_code: s.uom_code,
           lot_id: s.lot_id,
           bin_code: s.bin_code,
+          bin_id: s.bin_id,
           direction: fark > 0 ? 1 : -1,
         });
       }

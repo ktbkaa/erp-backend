@@ -6,6 +6,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const {
   satirlariRezerveEt,
   cancelReservation,
+  expireReservations,
 } = require('../src/services/rezervasyonService');
 
 async function getReservation(id) {
@@ -28,6 +29,7 @@ async function getReservation(id) {
 
 router.get('/', async (req, res, next) => {
   try {
+    await expireReservations(pool);
     const where = [];
     const params = [];
     if (req.query.sales_order_id) {

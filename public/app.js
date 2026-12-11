@@ -1665,6 +1665,9 @@ const MODULES = [
               { key: 'shelf_life_days', label: 'Raf ömrü (gün)', type: 'number', group: 'olcu' },
               { key: 'quantity_precision', label: 'Miktar hassasiyeti', type: 'number', group: 'olcu' },
               { key: 'quality_control_required', label: 'Kalite kontrol gerekli', type: 'checkbox', group: 'status' },
+              { key: 'procurement_method', label: 'Tedarik yöntemi', group: 'olcu' },
+              { key: 'costing_method', label: 'Maliyetleme yöntemi', group: 'olcu' },
+              { key: 'last_cost', label: 'Son maliyet', type: 'number', readOnly: true, group: 'olcu' },
             ],
           },
           {
@@ -1792,9 +1795,12 @@ const MODULES = [
           { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
           { key: 'quantity', label: 'Miktar', type: 'number', required: true },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name' },
-          { key: 'unit_price', label: 'Birim fiyat', type: 'number', size: 'short' },
-          { key: 'currency_code', label: 'Para birimi', type: 'lookup', lookup: 'para-birimleri', valueKey: 'currency_code', labelKey: 'currency_name', size: 'short' },
-          { key: 'rate_type', label: 'Kur tipi', type: 'select', options: ['TCMB-ALIS', 'TCMB-SATIS', 'EFKT-ALIS', 'EFKT-SATIS', 'Serbest'], size: 'short' },
+          { key: 'direction', label: 'Yön', type: 'select', options: ['1', '-1'] },
+          { key: 'stock_status', label: 'Stok statüsü', type: 'select', options: ['Kullanilabilir', 'Kalitede', 'Bloke'] },
+          { key: 'bin_id', label: 'Raf/Göz', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code' },
+          { key: 'unit_price', label: 'Birim fiyat', type: 'number', size: 'short', commercialOnly: true },
+          { key: 'currency_code', label: 'Para birimi', type: 'lookup', lookup: 'para-birimleri', valueKey: 'currency_code', labelKey: 'currency_name', size: 'short', commercialOnly: true },
+          { key: 'rate_type', label: 'Kur tipi', type: 'select', options: ['TCMB-ALIS', 'TCMB-SATIS', 'EFKT-ALIS', 'EFKT-SATIS', 'Serbest'], size: 'short', commercialOnly: true },
           { key: 'lot_no', label: 'Parti' },
           {
             key: 'tax_code_id',
@@ -1805,9 +1811,12 @@ const MODULES = [
             labelKey: 'tax_name',
             codeKey: 'tax_code',
             size: 'short',
+            commercialOnly: true,
           },
-          { key: 'vat_rate', label: 'Oran %', type: 'number', size: 'short', readOnly: true },
-          { key: 'bin_code', label: 'Raf' },
+          { key: 'vat_rate', label: 'Oran %', type: 'number', size: 'short', readOnly: true, commercialOnly: true },
+          { key: 'amount_cost', label: 'Mal tutarı', type: 'number', size: 'short', readOnly: true, commercialOnly: true },
+          { key: 'serial_numbers', label: 'Seriler' },
+          { key: 'bin_code', label: 'Raf kodu' },
           { key: 'location_code', label: 'Konum' },
         ],
         // Stok seçilince satır birimi / vergi stok kartından; KDV tanımından oran
@@ -1921,20 +1930,18 @@ const MODULES = [
           { key: 'lot_no', label: 'Parti no' },
           { key: 'yalnizca_stokta', label: 'Yalnızca stokta olanları göster', type: 'checkbox', default: true, queryParam: true },
         ],
+        listExportActions: true,
         columns: [
+          { key: 'company_code', label: 'Firma', mono: true },
           { key: 'warehouse_code', label: 'Depo', mono: true },
+          { key: 'bin_code', label: 'Raf/Göz', mono: true },
           { key: 'item_code', label: 'Stok', mono: true },
           { key: 'item_name', label: 'Ad' },
-          { key: 'item_type', label: 'Tip' },
-          { key: 'stock_status', label: 'Statü' },
           { key: 'lot_no', label: 'Parti', mono: true },
-          { key: 'bakiye', label: 'Bakiye', mono: true },
-          { key: 'rezerve', label: 'Rezerve', mono: true },
-          { key: 'bloke', label: 'Bloke', mono: true },
-          { key: 'tahsis', label: 'Tahsis', mono: true },
-          { key: 'yolda', label: 'Yolda', mono: true },
-          { key: 'kullanilabilir', label: 'Kullanılabilir', mono: true },
-          { key: 'safety_stock', label: 'Emniyet' },
+          { key: 'stock_status', label: 'Statü' },
+          { key: 'fiziksel_miktar', label: 'Fiziksel miktar', mono: true },
+          { key: 'rezerve', label: 'Rezerve miktar', mono: true },
+          { key: 'kullanilabilir', label: 'Kullanılabilir net', mono: true },
         ],
       },
       {
@@ -1961,6 +1968,7 @@ const MODULES = [
         ],
         masterFields: [
           { key: 'order_no', label: 'Emir no', code: true },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'OnayBekliyor', 'Onayli', 'Tamamlandi', 'Iptal'], readOnly: true },
           { key: 'source_warehouse_id', label: 'Kaynak depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true },
           { key: 'target_warehouse_id', label: 'Hedef depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true },
           { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code' },
@@ -1971,7 +1979,8 @@ const MODULES = [
           { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
           { key: 'quantity', label: 'Miktar', type: 'number' },
           { key: 'uom_code', label: 'Birim' },
-          { key: 'bin_code', label: 'Raf' },
+          { key: 'bin_id', label: 'Kaynak raf/göz', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code' },
+          { key: 'target_bin_id', label: 'Hedef raf/göz', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code' },
           { key: 'description', label: 'Açıklama' },
         ],
         detailKey: 'satirlar',
@@ -2009,8 +2018,12 @@ const MODULES = [
           { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
           { key: 'system_quantity', label: 'Sistem', type: 'number' },
           { key: 'counted_quantity', label: 'Sayılan', type: 'number' },
+          { key: 'variance_quantity', label: 'Fark', type: 'number', readOnly: true },
+          { key: 'direction_label', label: 'Yön', readOnly: true },
+          { key: 'lot_id', label: 'Parti (Lot)', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no' },
+          { key: 'bin_id', label: 'Raf/Göz', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code' },
           { key: 'uom_code', label: 'Birim' },
-          { key: 'bin_code', label: 'Raf' },
+          { key: 'bin_code', label: 'Raf kodu' },
         ],
         detailKey: 'satirlar',
         detailSlots: 5,
@@ -2111,6 +2124,7 @@ const MODULES = [
           { key: 'serial_no', label: 'Seri no', code: true },
           { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
           { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code' },
+          { key: 'lot_id', label: 'Parti (Lot)', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no' },
           { key: 'status', label: 'Durum', type: 'select', options: ['Depoda', 'SevkEdildi', 'Hurda', 'Serviste'] },
         ],
         detailFields: [],
@@ -2193,6 +2207,8 @@ const MODULES = [
           { key: 'mevcut_rezerve', label: 'Mevcut rezerve', type: 'number', readOnly: true, size: 'short' },
           { key: 'kalan_rezerve', label: 'Kalan (max)', type: 'number', readOnly: true, size: 'short' },
           { key: 'quantity', label: 'Rezerve miktar', type: 'number', required: true, size: 'short' },
+          { key: 'lot_id', label: 'Parti (Lot)', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no' },
+          { key: 'expiry_date', label: 'Son geçerlilik', type: 'date' },
           {
             key: 'warehouse_id',
             label: 'Depo',
@@ -2236,11 +2252,15 @@ const MODULES = [
           { key: 'ikame_stok_kodu', label: 'İkame', mono: true },
           { key: 'ikame_stok_adi', label: 'İkame ad' },
           { key: 'priority', label: 'Öncelik' },
+          { key: 'conversion_factor', label: 'Katsayı' },
+          { key: 'is_bidirectional', label: 'Çift yönlü' },
         ],
         masterFields: [
           { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
           { key: 'substitute_item_id', label: 'İkame stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
           { key: 'priority', label: 'Öncelik', type: 'number' },
+          { key: 'conversion_factor', label: 'Dönüşüm katsayısı', type: 'number' },
+          { key: 'is_bidirectional', label: 'Çift yönlü ikame', type: 'checkbox' },
           { key: 'description', label: 'Açıklama' },
         ],
         detailFields: [],
@@ -17308,6 +17328,8 @@ function renderVisualGantt(screen, rows, meta) {
 
 const LOOKUP_ENDPOINTS = {
   'olcu-birimleri': '/olcu-birimleri?is_active=true',
+  'depo-gozleri': '/depo-gozleri',
+  'stok-partileri': '/stok-partileri',
   companies: '/companies',
   'is-yerleri': '/is-yerleri',
   warehouses: '/warehouses',
@@ -17451,7 +17473,7 @@ const SCREEN_LOOKUP_EXTRAS = {
   'stok-karti': ['items', 'items-mamul', 'stok-depo', 'stok-partileri', 'warehouses', 'is-yerleri', 'para-birimleri', 'olcu-birimleri', 'vergi-kodlari', 'finans-vergi-kodlari', 'companies'],
   'kk-emirleri-gkk': ['items', 'warehouses', 'companies', 'kk-kontrol-planlari', 'stok-partileri', 'prj-projeler'],
   'kk-emirleri-ckk': ['items', 'warehouses', 'companies', 'kk-kontrol-planlari', 'stok-partileri', 'prj-projeler'],
-  'stok-hareketleri': ['items', 'items-mamul', 'warehouses', 'is-yerleri', 'para-birimleri', 'olcu-birimleri', 'hareket-kodlari-stok', 'vergi-kodlari', 'finans-vergi-kodlari'],
+  'stok-hareketleri': ['items', 'items-mamul', 'warehouses', 'is-yerleri', 'para-birimleri', 'olcu-birimleri', 'hareket-kodlari-stok', 'vergi-kodlari', 'finans-vergi-kodlari', 'depo-gozleri'],
   'stok-rezervasyonlari': ['sales_orders', 'warehouses', 'items', 'items-mamul', 'olcu-birimleri'],
   'cari-kartlari': [
     'partners', 'partners-musteri', 'partners-tedarikci',
@@ -18375,7 +18397,8 @@ function renderDocumentFooter(rec, noteFields, gridFields, gridKey) {
   const notes = Array.isArray(noteFields) ? noteFields : [];
   const rows = gridKey && Array.isArray(rec?.[gridKey]) ? rec[gridKey] : [];
   const totals = computeDocumentTotals(rows, gridFields);
-  const showMoney = totals.subtotal != null;
+  const hideInternalMoney = state.screenId === 'stok-hareketleri' && isInternalStockMovement(rec || state.formRecord || {});
+  const showMoney = totals.subtotal != null && !hideInternalMoney;
   if (!notes.length && !showMoney && !gridKey) return '';
   const notesHtml = notes.length
     ? notes.map((f) => fieldShell(f, fieldControl(f, rec?.[f.key], 'data-master', '', rec || {}), rec?.[f.key])).join('')
@@ -19819,8 +19842,10 @@ function bindStockMovementNumerator(screen) {
   if (!tipEl || tipEl.dataset.numeratorBound === '1') return;
   tipEl.dataset.numeratorBound = '1';
   tipEl.addEventListener('change', () => {
+    if (state.formRecord) state.formRecord.movement_code_id = tipEl.value;
     refreshStockMovementNo(true);
     syncStockMovementTransferFields();
+    renderForm(screen);
   });
 }
 
@@ -21713,18 +21738,90 @@ function renderGridToolbar(tabKey, { canEdit }) {
   </div>`;
 }
 
+function isInternalStockMovement(rec) {
+  const row = typeof movementCodeRowById === 'function' ? movementCodeRowById(rec?.movement_code_id) : null;
+  const tip = String(rec?.movement_type || row?.document_type || rec?.hareket_yon || '').toUpperCase();
+  const code = String(rec?.movement_code || row?.movement_code || '').toUpperCase();
+  const direction = String(row?.direction || rec?.hareket_yon || '');
+  if (['SAYIM', 'TRANSFER', 'DUZELTME', 'FIRE', 'SAYIMBELGE'].includes(tip)) return true;
+  if (direction === 'CiftYonlu' || direction === 'Transfer') return true;
+  if (/^(SAY|DUZ|TRF|FIRE|SYM)/.test(code)) return true;
+  if (/sayim|duzelt|transfer|fire/i.test(String(row?.document_type || ''))) return true;
+  return false;
+}
+
 function effectiveGridFields(tab) {
   const base = Array.isArray(tab?.fields) ? [...tab.fields] : [];
   const screen = findScreen(state.screenId);
-  if (!screen?.barkodScanToggle || !screen.barkodScanField) return base;
-  const without = base.filter((f) => f.key !== 'barcode');
+  let fields = base;
+  if (screen?.id === 'stok-hareketleri' && isInternalStockMovement(state.formRecord || {})) {
+    fields = fields.filter((f) => !f.commercialOnly);
+  }
+  if (!screen?.barkodScanToggle || !screen.barkodScanField) return fields;
+  const without = fields.filter((f) => f.key !== 'barcode');
   if (!state.stokHareketBarkodMod) return without;
   return [screen.barkodScanField, ...without];
+}
+
+async function openSerialPicker(row, idx, gridKey) {
+  const qty = Math.max(1, Math.round(Number(row.quantity) || 1));
+  let available = [];
+  if (row.item_id) {
+    try {
+      const list = await api(`/stok-serileri?item_id=${encodeURIComponent(row.item_id)}`);
+      available = Array.isArray(list) ? list : (list?.rows || []);
+    } catch (_) { available = []; }
+  }
+  const current = Array.isArray(row.serial_numbers)
+    ? row.serial_numbers
+    : String(row.serial_numbers || row.serial_no || '').split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+  const overlay = document.createElement('div');
+  overlay.className = 'modal-backdrop';
+  overlay.innerHTML = `<div class="modal" role="dialog" aria-label="Seri giriş / seçim">
+    <h3>Seri Giriş / Seçim</h3>
+    <p>Satır miktarı kadar seri girin veya seçin (${qty} adet).</p>
+    <div>${available.slice(0, 80).map((s) => `<label style="display:block"><input type="checkbox" data-serial-opt="${escAttr(s.serial_no)}" ${current.includes(s.serial_no) ? 'checked' : ''}/> ${escAttr(s.serial_no)} · ${escAttr(s.status || '')}</label>`).join('') || '<p>Kayıtlı seri yok; aşağıya yazın.</p>'}</div>
+    <textarea data-serial-text rows="4" style="width:100%">${escAttr(current.join('\n'))}</textarea>
+    <div class="inline-toolbar">
+      <button type="button" class="btn action" data-serial-ok>Uygula</button>
+      <button type="button" class="btn action ghost" data-serial-cancel>Vazgeç</button>
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  overlay.addEventListener('click', (ev) => {
+    if (ev.target.closest('[data-serial-cancel]') || ev.target === overlay) {
+      overlay.remove();
+      return;
+    }
+    if (!ev.target.closest('[data-serial-ok]')) return;
+    const picked = [...overlay.querySelectorAll('[data-serial-opt]:checked')].map((el) => el.getAttribute('data-serial-opt'));
+    const typed = String(overlay.querySelector('[data-serial-text]')?.value || '')
+      .split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+    const serials = [...new Set([...picked, ...typed])];
+    if (serials.length !== qty) {
+      toast(`Seri adedi miktara eşit olmalı (${qty}). Şu an ${serials.length}.`);
+      return;
+    }
+    const rows = Array.isArray(state.formRecord?.[gridKey]) ? state.formRecord[gridKey] : [];
+    if (rows[idx]) {
+      rows[idx].serial_numbers = serials;
+      rows[idx].series_ids = available.filter((s) => serials.includes(s.serial_no)).map((s) => s.id);
+    }
+    overlay.remove();
+    const screen = findScreen(state.screenId);
+    if (screen) renderForm(screen);
+  });
 }
 
 function renderDetailCell(field, row, idx, gridKey, canEdit) {
   if (field.type === 'static') {
     return `<span class="cell-static" aria-hidden="true">${escAttr(field.label || '=')}</span>`;
+  }
+  if (field.key === 'serial_numbers' && state.screenId === 'stok-hareketleri') {
+    const text = Array.isArray(row.serial_numbers) ? row.serial_numbers.join(', ') : (row.serial_numbers || row.serial_no || '');
+    if (!canEdit) return `<span class="cell-ro">${escAttr(text)}</span>`;
+    return `<span class="serial-cell"><input class="cell-input" data-detail="serial_numbers" data-didx="${idx}" data-grid="${escAttr(gridKey || '')}" value="${escAttr(text)}" />
+      <button type="button" class="btn action ghost sm" data-serial-pick="${idx}" data-grid-key="${escAttr(gridKey || '')}" title="Seri giriş / seçim">Seri</button></span>`;
   }
   if (!canEdit) {
     let text = '';
@@ -26751,7 +26848,7 @@ async function openForm(mode, opts = {}) {
   }
 
   // Mevcut tek rezervasyon kaydı → satır grid’ine yansıt (incele/iptal)
-  if (screen.id === 'stok-rezervasyonlari' && record.id && !Array.isArray(record.satirlar)) {
+  if (screen.id === 'stok-rezervasyonlari' && record.id && (!Array.isArray(record.satirlar) || record.satirlar.length === 0)) {
     record.satirlar = [{
       item_id: record.item_id,
       sales_order_line_id: record.sales_order_line_id || null,
@@ -26760,9 +26857,21 @@ async function openForm(mode, opts = {}) {
       kalan_rezerve: record.remaining_quantity,
       quantity: record.quantity,
       warehouse_id: record.warehouse_id,
+      lot_id: record.lot_id || null,
+      expiry_date: record.expiry_date || null,
       uom_code: record.stok_birim || record.uom_code || '',
       _satir_kayitli: true,
     }];
+  }
+  if (screen.id === 'sayim-belgeleri' && Array.isArray(record.satirlar)) {
+    record.satirlar = record.satirlar.map((s) => {
+      const fark = Number(s.counted_quantity || 0) - Number(s.system_quantity || 0);
+      return {
+        ...s,
+        variance_quantity: Number.isFinite(fark) ? fark : s.variance_quantity,
+        direction_label: fark > 0 ? 'Giriş (+)' : (fark < 0 ? 'Çıkış (-)' : 'Fark yok'),
+      };
+    });
   }
 
   if (record.sales_order_id && screen.id === 'siparis-is-emri') {
@@ -28815,6 +28924,18 @@ function bindEvents() {
         return;
       }
       renderForm(screen);
+      return;
+    }
+
+    const serialPick = e.target.closest('[data-serial-pick]');
+    if (serialPick && screen?.id === 'stok-hareketleri') {
+      e.preventDefault();
+      e.stopPropagation();
+      const key = serialPick.getAttribute('data-grid-key') || 'satirlar';
+      const idx = Number(serialPick.getAttribute('data-serial-pick'));
+      const rows = Array.isArray(state.formRecord?.[key]) ? state.formRecord[key] : [];
+      const row = rows[idx] || {};
+      openSerialPicker(row, idx, key);
       return;
     }
 

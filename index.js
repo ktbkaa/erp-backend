@@ -82,6 +82,7 @@ app.use('/olcu-birimleri', require('./routes/units_of_measure'));
 app.use('/items', require('./routes/items'));
 app.use('/stok-hareketleri', require('./routes/stock_movements'));
 app.use('/stok-bakiyeleri', require('./routes/stok_bakiyeleri'));
+app.use('/depo-gozleri', require('./routes/warehouse_bins'));
 app.use('/stok-hareket-raporu', require('./routes/stok_hareket_raporu'));
 app.use('/mrp-hareket-raporu', require('./routes/mrp_hareket_raporu'));
 app.use('/partners', require('./routes/partners'));
@@ -265,6 +266,10 @@ server.listen(listenOpts, () => {
     if (process.env.NODE_ENV !== 'test') {
       require('./src/services/eBelgeAdapterService').startQueueScheduler(pool, console)
         .catch((err) => console.error('[e-belge] zamanlayıcı başlatılamadı:', err.message));
+      const { expireReservations } = require('./src/services/rezervasyonService');
+      setInterval(() => {
+        expireReservations(pool).catch((err) => console.error('[rezervasyon]', err.message));
+      }, 15 * 60 * 1000).unref();
     }
     // Demo firma + örnek veri (veri silmez) — yalnız SEED_DEMO_DATA=1; canlıda kapalı.
     if (process.env.NODE_ENV !== 'test' && isDemoSeedEnabled()) {

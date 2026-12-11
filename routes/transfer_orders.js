@@ -110,12 +110,13 @@ router.post('/', async (req, res, next) => {
         if (!stok.rows[0]) throw new Error(`Stok bulunamadı: ${s.item_id}`);
         await client.query(
           `INSERT INTO transfer_order_lines
-              (order_id, item_id, quantity, uom_code, lot_id, bin_code, description)
-           VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+              (order_id, item_id, quantity, uom_code, lot_id, bin_code, bin_id, target_bin_id, target_bin_code, description)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
           [
             emirId, s.item_id, Number(s.quantity),
             s.uom_code || stok.rows[0].uom_code, s.lot_id || null,
-            trimOrNull(s.bin_code), trimOrNull(s.description),
+            trimOrNull(s.bin_code), s.bin_id || null, s.target_bin_id || null,
+            trimOrNull(s.target_bin_code), trimOrNull(s.description),
           ]
         );
       }
@@ -160,11 +161,12 @@ router.put('/:id', async (req, res, next) => {
           if (!s.item_id || !s.quantity) throw new Error('Satırda item_id ve miktar zorunlu.');
           await client.query(
             `INSERT INTO transfer_order_lines
-                (order_id, item_id, quantity, uom_code, lot_id, bin_code, description)
-             VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+                (order_id, item_id, quantity, uom_code, lot_id, bin_code, bin_id, target_bin_id, target_bin_code, description)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
             [
               req.params.id, s.item_id, Number(s.quantity), s.uom_code || null,
-              s.lot_id || null, trimOrNull(s.bin_code), trimOrNull(s.description),
+              s.lot_id || null, trimOrNull(s.bin_code), s.bin_id || null, s.target_bin_id || null,
+              trimOrNull(s.target_bin_code), trimOrNull(s.description),
             ]
           );
         }
@@ -225,6 +227,9 @@ router.post('/:id/onayla', async (req, res, next) => {
         uom_code: s.uom_code,
         lot_id: s.lot_id,
         bin_code: s.bin_code,
+        bin_id: s.bin_id,
+        target_bin_id: s.target_bin_id,
+        target_bin_code: s.target_bin_code,
       }));
 
       // Emir onayında item_warehouses master zorunluluğu kalkar; yetersiz stok yine engellenir
@@ -247,7 +252,12 @@ router.post('/:id/onayla', async (req, res, next) => {
         belgeId: emir.id,
         bagliHareketId: cikis.hareket.id,
         description: `Transfer emri ${emir.order_no} (giriş)`,
-        satirlar: satirHazir.map((s) => ({ ...s, direction: 1 })),
+        satirlar: satirHazir.map((s) => ({
+          ...s,
+          direction: 1,
+          bin_id: s.target_bin_id || null,
+          bin_code: s.target_bin_code || s.bin_code,
+        })),
         depoZorunluAtla: true,
       });
       await client.query(

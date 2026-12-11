@@ -1,0 +1,512 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>KTB ERP Stok Modülü</title>
+<style>body{font-family:sans-serif;margin:24px;color:#1f2933}table{border-collapse:collapse;width:100%;margin:8px 0 20px}th,td{border:1px solid #d0d7de;padding:4px 6px;font-size:12px;text-align:left}h1,h2,h3{color:#102a43}</style>
+</head><body>
+<h1>KTB ERP Stok Modülü</h1>
+<p>Ekran sayısı: 14</p>
+<p>Bakiye = önceki bakiye + (miktar &times; yön). CHECK (quantity &gt; 0)</p>
+<h2>1. Stok Kartları</h2>
+<p>Ekran: stok-karti. İlişkili tablolar: items, item_company_params, item_warehouses, item_barcodes, item_languages, item_uom_conversions.</p>
+<h3>İş kuralları</h3>
+<p>Stok kartı miktarı belge hareketlerinden değişir. Depo bağı item_warehouses üzerinden kurulur; sistem bağı kendiliğinden oluşturmaz.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Firma</td><td>company_code</td><td>items.company_code</td><td>text</td><td>Hayır</td><td>—</td><td>Firma</td></tr>
+<tr><td>İş yeri</td><td>plant_code</td><td>items.plant_code</td><td>text</td><td>Hayır</td><td>—</td><td>İş yeri</td></tr>
+<tr><td>Stok kodu</td><td>item_code</td><td>items.item_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok kodu</td></tr>
+<tr><td>Stok adı</td><td>item_name</td><td>items.item_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok adı</td></tr>
+<tr><td>Firma</td><td>company_code</td><td>items.company_code</td><td>text</td><td>Hayır</td><td>—</td><td>Firma</td></tr>
+<tr><td>İş yeri</td><td>plant_code</td><td>items.plant_code</td><td>text</td><td>Hayır</td><td>—</td><td>İş yeri</td></tr>
+<tr><td>Stok kodu</td><td>item_code</td><td>items.item_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok kodu</td></tr>
+<tr><td>Stok adı</td><td>item_name</td><td>items.item_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok adı</td></tr>
+<tr><td>Tip</td><td>item_type</td><td>items.item_type</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Tip</td></tr>
+<tr><td>Tedarik</td><td>procurement_type</td><td>items.procurement_type</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Tedarik</td></tr>
+<tr><td>Birim</td><td>uom_code</td><td>items.uom_code</td><td>character varying</td><td>Evet</td><td>Evet (uygulama zorunlu)</td><td>Baz ölçü birimi kodu. Kart kaydında zorunludur; kolon boş değere izin verse de uygulama boş bırakmayı reddeder.</td></tr>
+<tr><td>Fiyat</td><td>sales_price</td><td>items.sales_price</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Fiyat</td></tr>
+<tr><td>Stok tipi</td><td>item_type</td><td>items.item_type</td><td>Hammadde, YariMamul, Mamul, Ticari, Hizmet, Sarf</td><td>Evet</td><td>Hayır</td><td>Stok tipi</td></tr>
+<tr><td>Stok kodu</td><td>item_code</td><td>items.item_code</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Stok kodu</td></tr>
+<tr><td>Stok adı</td><td>item_name</td><td>items.item_name</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Stok adı</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>items.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Açıklama</td></tr>
+<tr><td>Birim</td><td>uom_code</td><td>items.uom_code</td><td>character varying</td><td>Evet</td><td>Evet (uygulama zorunlu)</td><td>Baz ölçü birimi kodu. Kart kaydında zorunludur; kolon boş değere izin verse de uygulama boş bırakmayı reddeder.</td></tr>
+<tr><td>Stok tipi</td><td>item_type</td><td>items.item_type</td><td>Hammadde, YariMamul, Mamul, Ticari, Hizmet, Sarf</td><td>Evet</td><td>Hayır</td><td>Stok tipi</td></tr>
+<tr><td>Stok kodu</td><td>item_code</td><td>items.item_code</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Stok kodu</td></tr>
+<tr><td>Stok adı</td><td>item_name</td><td>items.item_name</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Stok adı</td></tr>
+<tr><td>Stok adı 2</td><td>item_name_2</td><td>items.item_name_2</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Stok adı 2</td></tr>
+<tr><td>Tedarik tipi</td><td>procurement_type</td><td>items.procurement_type</td><td>Satinalma, Uretim</td><td>Hayır</td><td>Hayır</td><td>Tedarik tipi</td></tr>
+<tr><td>Baz birim</td><td>uom_code</td><td>items.uom_code</td><td>character varying</td><td>Evet</td><td>Evet (uygulama zorunlu)</td><td>Baz ölçü birimi kodu. Kart kaydında zorunludur; kolon boş değere izin verse de uygulama boş bırakmayı reddeder.</td></tr>
+<tr><td>Aktif</td><td>is_active</td><td>items.is_active</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Aktif</td></tr>
+<tr><td>Silindi</td><td>is_deleted</td><td>items.is_deleted</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Silindi</td></tr>
+<tr><td>Ülke menşei</td><td>country_of_origin</td><td>items.country_of_origin</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Ülke menşei</td></tr>
+<tr><td>GTİP / gümrük kodu</td><td>hs_code</td><td>items.hs_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>GTİP / gümrük kodu</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>items.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Açıklama</td></tr>
+<tr><td>Uzun stok kodu</td><td>long_item_code</td><td>items.long_item_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Uzun stok kodu</td></tr>
+<tr><td>Üretici kodu</td><td>manufacturer_code</td><td>items.manufacturer_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Üreticinin kendi ürün kodu</td></tr>
+<tr><td>Eski stok kodu</td><td>old_item_code</td><td>items.old_item_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Eski stok kodu</td></tr>
+<tr><td>Orijinal kod</td><td>original_code</td><td>items.original_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Üretici veya tedarikçideki orijinal ürün kodu</td></tr>
+<tr><td>Sınıf kodu</td><td>class_code</td><td>items.class_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Sınıf kodu</td></tr>
+<tr><td>Net ağırlık</td><td>net_weight</td><td>items.net_weight</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Net ağırlık</td></tr>
+<tr><td>Brüt ağırlık</td><td>gross_weight</td><td>items.gross_weight</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Brüt ağırlık</td></tr>
+<tr><td>Ağırlık birimi</td><td>weight_uom</td><td>items.weight_uom</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Ağırlık birimi</td></tr>
+<tr><td>Koli brüt ağırlık</td><td>carton_gross_weight</td><td>items.carton_gross_weight</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Koli brüt ağırlık</td></tr>
+<tr><td>Hacim</td><td>volume</td><td>items.volume</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Hacim değeri</td></tr>
+<tr><td>Hacim birimi</td><td>volume_uom</td><td>items.volume_uom</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Hacim birimi</td></tr>
+<tr><td>Yoğunluk</td><td>density</td><td>items.density</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Yoğunluk</td></tr>
+<tr><td>Yoğunluk birimi</td><td>density_uom</td><td>items.density_uom</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Yoğunluk birimi</td></tr>
+<tr><td>Kutu brüt ağırlık</td><td>box_gross_weight</td><td>items.box_gross_weight</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Kutu brüt ağırlık</td></tr>
+<tr><td>Kutu en (mm)</td><td>box_width_mm</td><td>items.box_width_mm</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Kutu en (mm)</td></tr>
+<tr><td>Kutu boy (mm)</td><td>box_length_mm</td><td>items.box_length_mm</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Kutu boy (mm)</td></tr>
+<tr><td>Kutu yükseklik (mm)</td><td>box_height_mm</td><td>items.box_height_mm</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Kutu yükseklik (mm)</td></tr>
+<tr><td>Barkod</td><td>barcode</td><td>items.barcode</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Barkod</td></tr>
+<tr><td>Raf ömrü (gün)</td><td>shelf_life_days</td><td>items.shelf_life_days</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Raf ömrü (gün)</td></tr>
+<tr><td>Miktar hassasiyeti</td><td>quantity_precision</td><td>items.quantity_precision</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Miktar hassasiyeti</td></tr>
+<tr><td>Kalite kontrol gerekli</td><td>quality_control_required</td><td>items.quality_control_required</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Kalite kontrol gerekli</td></tr>
+<tr><td>Tedarik yöntemi</td><td>procurement_method</td><td>items.procurement_method</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Tedarik yöntemi</td></tr>
+<tr><td>Maliyetleme yöntemi</td><td>costing_method</td><td>items.costing_method</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Maliyetleme yöntemi</td></tr>
+<tr><td>Son maliyet</td><td>last_cost</td><td>items.last_cost</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Son hesaplanan birim maliyet (salt okunur)</td></tr>
+<tr><td>Katsayı</td><td>source_factor</td><td>item_uom_conversions.source_factor</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>Katsayı</td></tr>
+<tr><td>Birim</td><td>uom_code</td><td>items.uom_code</td><td>character varying</td><td>Evet</td><td>Evet (uygulama zorunlu)</td><td>Baz ölçü birimi kodu. Kart kaydında zorunludur; kolon boş değere izin verse de uygulama boş bırakmayı reddeder.</td></tr>
+<tr><td>=</td><td>_esittir</td><td>items._esittir</td><td>static</td><td>Hayır</td><td>—</td><td>=</td></tr>
+<tr><td>Katsayı</td><td>conversion_factor</td><td>item_uom_conversions.conversion_factor</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>İkame veya birim dönüşüm katsayısı</td></tr>
+<tr><td>Birim</td><td>target_uom</td><td>item_uom_conversions.target_uom</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Birim</td></tr>
+<tr><td>Barkod</td><td>barcode</td><td>items.barcode</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Barkod</td></tr>
+<tr><td>Takip birimi</td><td>is_tracking_uom</td><td>item_uom_conversions.is_tracking_uom</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Takip birimi</td></tr>
+<tr><td>ABC kodu</td><td>abc_code</td><td>items.abc_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>ABC sınıflandırma kodu</td></tr>
+<tr><td>Marka</td><td>brand_name</td><td>items.brand_name</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Marka</td></tr>
+<tr><td>Barkod</td><td>barcode</td><td>items.barcode</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Barkod</td></tr>
+<tr><td>Birim</td><td>uom_code</td><td>items.uom_code</td><td>character varying</td><td>Evet</td><td>Evet (uygulama zorunlu)</td><td>Baz ölçü birimi kodu. Kart kaydında zorunludur; kolon boş değere izin verse de uygulama boş bırakmayı reddeder.</td></tr>
+<tr><td>Varsayılan</td><td>is_default</td><td>item_barcodes.is_default</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>İlgili stok için varsayılan barkod</td></tr>
+<tr><td>Dil kodu</td><td>language_code</td><td>item_languages.language_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok adı çevirisinin dil kodu</td></tr>
+<tr><td>Stok adı (dil)</td><td>item_name</td><td>items.item_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok adı (dil)</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>items.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Açıklama</td></tr>
+<tr><td>Varsayılan</td><td>is_default</td><td>item_barcodes.is_default</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Varsayılan dil tanımı</td></tr>
+<tr><td>Satınalma para birimi</td><td>purchase_currency_code</td><td>items.purchase_currency_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Satınalma işlemlerinde kullanılan varsayılan para birimi kodu (TRY, USD, EUR vb.)</td></tr>
+</tbody></table>
+<h2>2. Stok Hareketleri</h2>
+<p>Ekran: stok-hareketleri. İlişkili tablolar: stock_movements, stock_movement_lines, stock_balances, warehouse_bins.</p>
+<h3>İş kuralları</h3>
+<p>Hareket onayı stock_balances satırını kilitler. Kullanılabilir bakiye quantity - reserved_quantity değeridir. Çıkış yetersizse YETERSIZ_BAKIYE veya REZERVE_STOK_ENGELI döner.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Hareket no</td><td>movement_no</td><td>stock_movements.movement_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Hareket no</td></tr>
+<tr><td>Tip</td><td>movement_type</td><td>stock_movements.movement_type</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Tip</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>stock_movements.warehouse_code</td><td>text</td><td>Hayır</td><td>—</td><td>Depo</td></tr>
+<tr><td>Hareket kodu</td><td>movement_code</td><td>stock_movements.movement_code</td><td>text</td><td>Hayır</td><td>—</td><td>Hareket kodu</td></tr>
+<tr><td>Hareket</td><td>movement_no</td><td>stock_movements.movement_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Hareket</td></tr>
+<tr><td>Kod</td><td>movement_code</td><td>stock_movements.movement_code</td><td>text</td><td>Hayır</td><td>—</td><td>Kod</td></tr>
+<tr><td>Tip</td><td>movement_type</td><td>stock_movements.movement_type</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Tip</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>stock_movements.warehouse_code</td><td>text</td><td>Hayır</td><td>—</td><td>Depo</td></tr>
+<tr><td>Toplam hareket</td><td>quantity_signed</td><td>stock_movements.quantity_signed</td><td>text</td><td>Hayır</td><td>—</td><td>Toplam hareket</td></tr>
+<tr><td>Referans</td><td>ref_no</td><td>stock_movements.ref_no</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Referans</td></tr>
+<tr><td>Fiziksel</td><td>physical_date</td><td>stock_movements.physical_date</td><td>date</td><td>Hayır</td><td>Evet</td><td>Fiziksel</td></tr>
+<tr><td>Mali</td><td>fiscal_date</td><td>stock_movements.fiscal_date</td><td>date</td><td>Hayır</td><td>Evet</td><td>Mali</td></tr>
+<tr><td>Mal tutarı</td><td>goods_amount</td><td>stock_movements.goods_amount</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Mal tutarı</td></tr>
+<tr><td>KDV</td><td>tax_amount</td><td>stock_movements.tax_amount</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>KDV</td></tr>
+<tr><td>Maliyet</td><td>cost_total</td><td>stock_movements.cost_total</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Maliyet</td></tr>
+<tr><td>Genel toplam</td><td>grand_total</td><td>stock_movements.grand_total</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Genel toplam</td></tr>
+<tr><td>Kullanıcı</td><td>user_code</td><td>stock_movements.user_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Kullanıcı</td></tr>
+<tr><td>Onay</td><td>approval_status</td><td>stock_movements.approval_status</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Onay</td></tr>
+<tr><td>Hareket no</td><td>movement_no</td><td>stock_movements.movement_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Hareket no</td></tr>
+<tr><td>Hareket kodu</td><td>movement_code_id</td><td>stock_movements.movement_code_id</td><td>integer</td><td>Evet</td><td>Evet</td><td>Hareket kodu</td></tr>
+<tr><td>Depo (kaynak)</td><td>warehouse_id</td><td>stock_movements.warehouse_id</td><td>integer</td><td>Evet</td><td>Evet</td><td>Depo (kaynak)</td></tr>
+<tr><td>Hedef depo (transfer)</td><td>target_warehouse_id</td><td>stock_movements.target_warehouse_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Hedef depo (transfer)</td></tr>
+<tr><td>Tarih</td><td>movement_date</td><td>stock_movements.movement_date</td><td>date</td><td>Hayır</td><td>Hayır</td><td>Tarih</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>stock_movements.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Açıklama</td></tr>
+<tr><td>Barkod</td><td>barcode</td><td>stock_movements.barcode</td><td>text</td><td>Hayır</td><td>—</td><td>Barkod</td></tr>
+<tr><td>Stok</td><td>item_id</td><td>stock_movement_lines.item_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>Miktar</td><td>quantity</td><td>stock_movement_lines.quantity</td><td>numeric</td><td>Evet</td><td>Hayır</td><td>Miktar</td></tr>
+<tr><td>Birim</td><td>uom_code</td><td>stock_movement_lines.uom_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Baz ölçü birimi kodu</td></tr>
+<tr><td>Yön</td><td>direction</td><td>stock_movement_lines.direction</td><td>1, -1</td><td>Hayır</td><td>Hayır</td><td>Yön</td></tr>
+<tr><td>Stok statüsü</td><td>stock_status</td><td>stock_movement_lines.stock_status</td><td>Kullanilabilir, Kalitede, Bloke</td><td>Hayır</td><td>Hayır</td><td>Stok statüsü: Kullanilabilir, Kalitede, Bloke</td></tr>
+<tr><td>Raf/Göz</td><td>bin_id</td><td>stock_movement_lines.bin_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Depo raf / göz kaydı (warehouse_bins)</td></tr>
+<tr><td>Birim fiyat</td><td>unit_price</td><td>stock_movement_lines.unit_price</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Birim fiyat</td></tr>
+<tr><td>Para birimi</td><td>currency_code</td><td>stock_movements.currency_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Para birimi</td></tr>
+<tr><td>Kur tipi</td><td>rate_type</td><td>stock_movement_lines.rate_type</td><td>TCMB-ALIS, TCMB-SATIS, EFKT-ALIS, EFKT-SATIS, Serbest</td><td>Hayır</td><td>Evet</td><td>Kur tipi</td></tr>
+<tr><td>Parti</td><td>lot_no</td><td>stock_movement_lines.lot_no</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Parti</td></tr>
+<tr><td>KDV %</td><td>tax_code_id</td><td>stock_movement_lines.tax_code_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>KDV %</td></tr>
+<tr><td>Oran %</td><td>vat_rate</td><td>stock_movement_lines.vat_rate</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Oran %</td></tr>
+<tr><td>Mal tutarı</td><td>amount_cost</td><td>stock_movement_lines.amount_cost</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Mal tutarı</td></tr>
+<tr><td>Seriler</td><td>serial_numbers</td><td>stock_movements.serial_numbers</td><td>text</td><td>Hayır</td><td>—</td><td>Seriler</td></tr>
+<tr><td>Raf kodu</td><td>bin_code</td><td>stock_movement_lines.bin_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Raf kodu</td></tr>
+<tr><td>Konum</td><td>location_code</td><td>stock_movement_lines.location_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Konum</td></tr>
+</tbody></table>
+<h2>3. Stok Hareket Raporu</h2>
+<p>Ekran: stok-hareket-raporu. İlişkili tablolar: stock_movement_lines, stock_movements.</p>
+<h3>İş kuralları</h3>
+<p>Rapor salt okunurdur. Bakiye = önceki bakiye + (miktar &times; yön).</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Sorgula / Filtrele</td></tr>
+<tr><td>Excel İndir</td></tr>
+<tr><td>PDF İndir</td></tr>
+<tr><td>Yazdır</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Stok</td><td>item_id</td><td>stock_movement_lines.item_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>Depo</td><td>warehouse_id</td><td>stock_movements.warehouse_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Depo</td></tr>
+<tr><td>Firma</td><td>company_id</td><td>stock_movements.company_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Firma</td></tr>
+<tr><td>Başlangıç</td><td>baslangic</td><td>stock_movement_lines.baslangic</td><td>date</td><td>Hayır</td><td>—</td><td>Başlangıç</td></tr>
+<tr><td>Bitiş</td><td>bitis</td><td>stock_movement_lines.bitis</td><td>date</td><td>Hayır</td><td>—</td><td>Bitiş</td></tr>
+<tr><td>#</td><td>sira</td><td>stock_movement_lines.sira</td><td>text</td><td>Hayır</td><td>—</td><td>#</td></tr>
+<tr><td>Tarih</td><td>movement_date</td><td>stock_movements.movement_date</td><td>date</td><td>Hayır</td><td>Hayır</td><td>Tarih</td></tr>
+<tr><td>Hareket</td><td>movement_no</td><td>stock_movements.movement_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Hareket</td></tr>
+<tr><td>Kod</td><td>movement_code</td><td>stock_movement_lines.movement_code</td><td>text</td><td>Hayır</td><td>—</td><td>Kod</td></tr>
+<tr><td>Tip</td><td>movement_type</td><td>stock_movements.movement_type</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Tip</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>stock_movement_lines.warehouse_code</td><td>text</td><td>Hayır</td><td>—</td><td>Depo</td></tr>
+<tr><td>Firma</td><td>company_code</td><td>stock_movement_lines.company_code</td><td>text</td><td>Hayır</td><td>—</td><td>Firma</td></tr>
+<tr><td>Giriş</td><td>quantity_in</td><td>stock_movement_lines.quantity_in</td><td>text</td><td>Hayır</td><td>—</td><td>Giriş</td></tr>
+<tr><td>Çıkış</td><td>quantity_out</td><td>stock_movement_lines.quantity_out</td><td>text</td><td>Hayır</td><td>—</td><td>Çıkış</td></tr>
+<tr><td>Net</td><td>quantity_signed</td><td>stock_movement_lines.quantity_signed</td><td>text</td><td>Hayır</td><td>—</td><td>Net</td></tr>
+<tr><td>Bakiye</td><td>bakiye</td><td>stock_movement_lines.bakiye</td><td>text</td><td>Hayır</td><td>—</td><td>Bakiye</td></tr>
+<tr><td>Parti</td><td>lot_no</td><td>stock_movement_lines.lot_no</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Parti</td></tr>
+<tr><td>Statü</td><td>stock_status</td><td>stock_movement_lines.stock_status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok statüsü: Kullanilabilir, Kalitede, Bloke</td></tr>
+<tr><td>Kaynak</td><td>kaynak_etiket</td><td>stock_movement_lines.kaynak_etiket</td><td>text</td><td>Hayır</td><td>—</td><td>Kaynak</td></tr>
+<tr><td>Belge tipi</td><td>document_type</td><td>stock_movements.document_type</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Belge tipi</td></tr>
+<tr><td>Referans</td><td>ref_no</td><td>stock_movements.ref_no</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Referans</td></tr>
+<tr><td>Kullanıcı</td><td>user_code</td><td>stock_movements.user_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Kullanıcı</td></tr>
+</tbody></table>
+<h2>4. Depo Bakiyeleri</h2>
+<p>Ekran: depo-bakiye. İlişkili tablolar: stock_balances, warehouse_bins, items, warehouses.</p>
+<h3>İş kuralları</h3>
+<p>Liste stock_balances üzerinden firma, depo, raf, parti ve statü kırılımını gösterir. Kullanılabilir net = fiziksel miktar - rezerve miktar.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Sorgula / Filtrele</td></tr>
+<tr><td>Excel İndir</td></tr>
+<tr><td>PDF İndir</td></tr>
+<tr><td>Yazdır</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Depo kodu</td><td>warehouse_code</td><td>warehouses.warehouse_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Depo kodu</td></tr>
+<tr><td>Stok kodu</td><td>item_code</td><td>items.item_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok kodu</td></tr>
+<tr><td>Stok adı</td><td>item_name</td><td>items.item_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok adı</td></tr>
+<tr><td>Stok tipi</td><td>item_type</td><td>items.item_type</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok tipi</td></tr>
+<tr><td>Stok statü</td><td>stock_status</td><td>stock_balances.stock_status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok statüsü: Kullanilabilir, Kalitede, Bloke</td></tr>
+<tr><td>Parti no</td><td>lot_no</td><td>stock_balances.lot_no</td><td>text</td><td>Hayır</td><td>—</td><td>Parti no</td></tr>
+<tr><td>Yalnızca stokta olanları göster</td><td>yalnizca_stokta</td><td>stock_balances.yalnizca_stokta</td><td>Evet/Hayır</td><td>Hayır</td><td>—</td><td>Yalnızca stokta olanları göster</td></tr>
+<tr><td>Firma</td><td>company_code</td><td>stock_balances.company_code</td><td>text</td><td>Hayır</td><td>—</td><td>Firma</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>warehouses.warehouse_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Depo</td></tr>
+<tr><td>Raf/Göz</td><td>bin_code</td><td>warehouse_bins.bin_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Raf/Göz</td></tr>
+<tr><td>Stok</td><td>item_code</td><td>items.item_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>Ad</td><td>item_name</td><td>items.item_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Ad</td></tr>
+<tr><td>Parti</td><td>lot_no</td><td>stock_balances.lot_no</td><td>text</td><td>Hayır</td><td>—</td><td>Parti</td></tr>
+<tr><td>Statü</td><td>stock_status</td><td>stock_balances.stock_status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Stok statüsü: Kullanilabilir, Kalitede, Bloke</td></tr>
+<tr><td>Fiziksel miktar</td><td>fiziksel_miktar</td><td>stock_balances.quantity</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>Fiziksel miktar</td></tr>
+<tr><td>Rezerve miktar</td><td>rezerve</td><td>stock_balances.reserved_quantity</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>Rezerve miktar</td></tr>
+<tr><td>Kullanılabilir net</td><td>kullanilabilir</td><td>stock_balances.kullanilabilir</td><td>text</td><td>Hayır</td><td>—</td><td>Kullanılabilir net</td></tr>
+</tbody></table>
+<h2>5. Transfer Emirleri</h2>
+<p>Ekran: transfer-emirleri. İlişkili tablolar: transfer_orders, transfer_order_lines, stock_movements.</p>
+<h3>İş kuralları</h3>
+<p>Durum akışı Taslak → Onayli → Tamamlandi / Iptal. Onay, TRANSFER_EMRI koduyla kaynak çıkış ve hedef giriş hareketi üretir.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+<tr><td>Onayla (Transfer)</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Emir no</td><td>order_no</td><td>transfer_orders.order_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Emir no</td></tr>
+<tr><td>Durum</td><td>status</td><td>transfer_orders.status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Durum</td></tr>
+<tr><td>Emir</td><td>order_no</td><td>transfer_orders.order_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Emir</td></tr>
+<tr><td>Kaynak</td><td>kaynak_depo_kodu</td><td>transfer_orders.kaynak_depo_kodu</td><td>text</td><td>Hayır</td><td>—</td><td>Kaynak</td></tr>
+<tr><td>Hedef</td><td>hedef_depo_kodu</td><td>transfer_orders.hedef_depo_kodu</td><td>text</td><td>Hayır</td><td>—</td><td>Hedef</td></tr>
+<tr><td>Talep</td><td>requisition_date</td><td>transfer_orders.requisition_date</td><td>date</td><td>Hayır</td><td>Hayır</td><td>Talep</td></tr>
+<tr><td>Durum</td><td>status</td><td>transfer_orders.status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Durum</td></tr>
+<tr><td>Emir no</td><td>order_no</td><td>transfer_orders.order_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Emir no</td></tr>
+<tr><td>Durum</td><td>status</td><td>transfer_orders.status</td><td>Taslak, OnayBekliyor, Onayli, Tamamlandi, Iptal</td><td>Hayır</td><td>Hayır</td><td>Durum</td></tr>
+<tr><td>Kaynak depo</td><td>source_warehouse_id</td><td>transfer_orders.source_warehouse_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Kaynak depo</td></tr>
+<tr><td>Hedef depo</td><td>target_warehouse_id</td><td>transfer_orders.target_warehouse_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Hedef depo</td></tr>
+<tr><td>İş yeri</td><td>plant_id</td><td>transfer_orders.plant_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>İş yeri</td></tr>
+<tr><td>Talep tarihi</td><td>requisition_date</td><td>transfer_orders.requisition_date</td><td>date</td><td>Hayır</td><td>Hayır</td><td>Talep tarihi</td></tr>
+<tr><td>Planlanan</td><td>planned_date</td><td>transfer_orders.planned_date</td><td>date</td><td>Hayır</td><td>Evet</td><td>Planlanan</td></tr>
+<tr><td>Stok</td><td>item_id</td><td>transfer_order_lines.item_id</td><td>integer</td><td>Hayır</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>Miktar</td><td>quantity</td><td>transfer_order_lines.quantity</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>Miktar</td></tr>
+<tr><td>Birim</td><td>uom_code</td><td>transfer_order_lines.uom_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Baz ölçü birimi kodu</td></tr>
+<tr><td>Kaynak raf/göz</td><td>bin_id</td><td>transfer_order_lines.bin_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Depo raf / göz kaydı (warehouse_bins)</td></tr>
+<tr><td>Hedef raf/göz</td><td>target_bin_id</td><td>transfer_order_lines.target_bin_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Hedef raf/göz</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>transfer_orders.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Açıklama</td></tr>
+</tbody></table>
+<h2>6. Sayım Belgeleri</h2>
+<p>Ekran: sayim-belgeleri. İlişkili tablolar: inventory_counts, inventory_count_lines.</p>
+<h3>İş kuralları</h3>
+<p>Fark pozitifse satır yönü giriş (+1), negatifse çıkış (-1) olur. SAY-01 çift yönlüdür.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+<tr><td>Onayla (Düzelt)</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Belge no</td><td>document_no</td><td>inventory_counts.document_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Belge no</td></tr>
+<tr><td>Durum</td><td>status</td><td>inventory_counts.status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Durum</td></tr>
+<tr><td>Belge</td><td>document_no</td><td>inventory_counts.document_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Belge</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>inventory_counts.warehouse_code</td><td>text</td><td>Hayır</td><td>—</td><td>Depo</td></tr>
+<tr><td>Tarih</td><td>count_date</td><td>inventory_counts.count_date</td><td>date</td><td>Hayır</td><td>Hayır</td><td>Tarih</td></tr>
+<tr><td>Durum</td><td>status</td><td>inventory_counts.status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Durum</td></tr>
+<tr><td>Belge no</td><td>document_no</td><td>inventory_counts.document_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Belge no</td></tr>
+<tr><td>Depo</td><td>warehouse_id</td><td>inventory_counts.warehouse_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Depo</td></tr>
+<tr><td>İş yeri</td><td>plant_id</td><td>inventory_counts.plant_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>İş yeri</td></tr>
+<tr><td>Sayım tarihi</td><td>count_date</td><td>inventory_counts.count_date</td><td>date</td><td>Hayır</td><td>Hayır</td><td>Sayım tarihi</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>inventory_counts.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Açıklama</td></tr>
+<tr><td>Stok</td><td>item_id</td><td>inventory_count_lines.item_id</td><td>integer</td><td>Hayır</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>Sistem</td><td>system_quantity</td><td>inventory_count_lines.system_quantity</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>Sistem</td></tr>
+<tr><td>Sayılan</td><td>counted_quantity</td><td>inventory_count_lines.counted_quantity</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>Sayılan</td></tr>
+<tr><td>Fark</td><td>variance_quantity</td><td>inventory_count_lines.variance_quantity</td><td>numeric</td><td>Hayır</td><td>Evet</td><td>Fark</td></tr>
+<tr><td>Yön</td><td>direction_label</td><td>inventory_counts.direction_label</td><td>text</td><td>Hayır</td><td>—</td><td>Yön</td></tr>
+<tr><td>Parti (Lot)</td><td>lot_id</td><td>inventory_count_lines.lot_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Parti (Lot)</td></tr>
+<tr><td>Raf/Göz</td><td>bin_id</td><td>inventory_count_lines.bin_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Depo raf / göz kaydı (warehouse_bins)</td></tr>
+<tr><td>Birim</td><td>uom_code</td><td>inventory_count_lines.uom_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Baz ölçü birimi kodu</td></tr>
+<tr><td>Raf kodu</td><td>bin_code</td><td>inventory_count_lines.bin_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Raf kodu</td></tr>
+</tbody></table>
+<h2>7. Depo Stok Bağları</h2>
+<p>Ekran: stok-depo. İlişkili tablolar: item_warehouses.</p>
+<h3>İş kuralları</h3>
+<p>Stok bir depoya bağlı değilse o depoda giriş, çıkış, transfer ve üretim tüketimi yapılamaz (STOK_DEPO_YOK).</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Stok</td><td>item_code</td><td>item_warehouses.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>item_warehouses.warehouse_code</td><td>text</td><td>Hayır</td><td>—</td><td>Depo</td></tr>
+<tr><td>İş yeri</td><td>plant_code</td><td>item_warehouses.plant_code</td><td>text</td><td>Hayır</td><td>—</td><td>İş yeri</td></tr>
+<tr><td>Stok</td><td>item_code</td><td>item_warehouses.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok</td></tr>
+<tr><td>Stok adı</td><td>item_name</td><td>item_warehouses.item_name</td><td>text</td><td>Hayır</td><td>—</td><td>Stok adı</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>item_warehouses.warehouse_code</td><td>text</td><td>Hayır</td><td>—</td><td>Depo</td></tr>
+<tr><td>Depo adı</td><td>warehouse_name</td><td>item_warehouses.warehouse_name</td><td>text</td><td>Hayır</td><td>—</td><td>Depo adı</td></tr>
+<tr><td>İş yeri</td><td>plant_code</td><td>item_warehouses.plant_code</td><td>text</td><td>Hayır</td><td>—</td><td>İş yeri</td></tr>
+<tr><td>Aktif</td><td>is_active</td><td>item_warehouses.is_active</td><td>boolean</td><td>Hayır</td><td>Hayır</td><td>Aktif</td></tr>
+<tr><td>Stok</td><td>item_id</td><td>item_warehouses.item_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>Depo</td><td>warehouse_id</td><td>item_warehouses.warehouse_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Depo</td></tr>
+<tr><td>İş yeri</td><td>plant_id</td><td>item_warehouses.plant_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>İş yeri</td></tr>
+<tr><td>Varsayılan giriş</td><td>is_default_receipt</td><td>item_warehouses.is_default_receipt</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Varsayılan giriş</td></tr>
+<tr><td>Varsayılan çıkış</td><td>is_default_issue</td><td>item_warehouses.is_default_issue</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Varsayılan çıkış</td></tr>
+<tr><td>Aktif</td><td>is_active</td><td>item_warehouses.is_active</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Aktif</td></tr>
+</tbody></table>
+<h2>8. Stok Partileri</h2>
+<p>Ekran: stok-partileri. İlişkili tablolar: item_lots.</p>
+<h3>İş kuralları</h3>
+<p>Parti çıkışında lot kaynağı FIFO veya manuel seçimdir.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Parti no</td><td>lot_no</td><td>item_lots.lot_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Parti no</td></tr>
+<tr><td>Stok kodu</td><td>item_code</td><td>item_lots.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok kodu</td></tr>
+<tr><td>Parti</td><td>lot_no</td><td>item_lots.lot_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Parti</td></tr>
+<tr><td>Stok</td><td>item_code</td><td>item_lots.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok</td></tr>
+<tr><td>Ad</td><td>item_name</td><td>item_lots.item_name</td><td>text</td><td>Hayır</td><td>—</td><td>Ad</td></tr>
+<tr><td>Politika</td><td>lot_policy</td><td>item_lots.lot_policy</td><td>Takipsiz / IstegeBagli / Zorunlu</td><td>Hayır</td><td>—</td><td>Parti politikası: Takipsiz / IstegeBagli / Zorunlu</td></tr>
+<tr><td>Aktif</td><td>is_active</td><td>item_lots.is_active</td><td>boolean</td><td>Hayır</td><td>Hayır</td><td>Aktif</td></tr>
+<tr><td>Parti no</td><td>lot_no</td><td>item_lots.lot_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Parti no</td></tr>
+<tr><td>Stok</td><td>item_id</td><td>item_lots.item_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>Üretim tarihi</td><td>production_date</td><td>item_lots.production_date</td><td>date</td><td>Hayır</td><td>Evet</td><td>Üretim tarihi</td></tr>
+<tr><td>SKT</td><td>expiry_date</td><td>item_lots.expiry_date</td><td>date</td><td>Hayır</td><td>Evet</td><td>Rezervasyonun son geçerlilik zamanı</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>item_lots.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Açıklama</td></tr>
+<tr><td>Aktif</td><td>is_active</td><td>item_lots.is_active</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Aktif</td></tr>
+</tbody></table>
+<h2>9. Stok Serileri</h2>
+<p>Ekran: stok-serileri. İlişkili tablolar: item_serials.</p>
+<h3>İş kuralları</h3>
+<p>Seri statüleri Depoda, SevkEdildi, Hurda ve Serviste değerleridir.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Seri no</td><td>serial_no</td><td>item_serials.serial_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Seri no</td></tr>
+<tr><td>Stok</td><td>item_code</td><td>item_serials.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok</td></tr>
+<tr><td>Durum</td><td>status</td><td>item_serials.status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Seri statüsü: Depoda, SevkEdildi, Hurda, Serviste</td></tr>
+<tr><td>Seri</td><td>serial_no</td><td>item_serials.serial_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Seri</td></tr>
+<tr><td>Stok</td><td>item_code</td><td>item_serials.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok</td></tr>
+<tr><td>Ad</td><td>item_name</td><td>item_serials.item_name</td><td>text</td><td>Hayır</td><td>—</td><td>Ad</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>item_serials.warehouse_code</td><td>text</td><td>Hayır</td><td>—</td><td>Depo</td></tr>
+<tr><td>Parti</td><td>lot_no</td><td>item_serials.lot_no</td><td>text</td><td>Hayır</td><td>—</td><td>Parti</td></tr>
+<tr><td>Durum</td><td>status</td><td>item_serials.status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Seri statüsü: Depoda, SevkEdildi, Hurda, Serviste</td></tr>
+<tr><td>Seri no</td><td>serial_no</td><td>item_serials.serial_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Seri no</td></tr>
+<tr><td>Stok</td><td>item_id</td><td>item_serials.item_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>Depo</td><td>warehouse_id</td><td>item_serials.warehouse_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Depo</td></tr>
+<tr><td>Parti (Lot)</td><td>lot_id</td><td>item_serials.lot_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Parti (Lot)</td></tr>
+<tr><td>Durum</td><td>status</td><td>item_serials.status</td><td>Depoda, SevkEdildi, Hurda, Serviste</td><td>Hayır</td><td>Hayır</td><td>Seri statüsü: Depoda, SevkEdildi, Hurda, Serviste</td></tr>
+</tbody></table>
+<h2>10. Stok Rezervasyonları</h2>
+<p>Ekran: stok-rezervasyonlari. İlişkili tablolar: item_reservations, stock_balances.</p>
+<h3>İş kuralları</h3>
+<p>Açık rezervasyonun expiry_date değeri geçince durum SuresiDoldu olur ve rezerve miktar serbest kalır.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+<tr><td>İptal Et</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Rezervasyon</td><td>reservation_no</td><td>item_reservations.reservation_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Rezervasyon</td></tr>
+<tr><td>Stok</td><td>item_code</td><td>item_reservations.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok</td></tr>
+<tr><td>Sipariş</td><td>order_no</td><td>item_reservations.order_no</td><td>text</td><td>Hayır</td><td>—</td><td>Sipariş</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>item_reservations.warehouse_code</td><td>text</td><td>Hayır</td><td>—</td><td>Depo</td></tr>
+<tr><td>Durum</td><td>status</td><td>item_reservations.status</td><td>Aktif, Tuketildi, Iptal, SuresiDoldu</td><td>Hayır</td><td>Hayır</td><td>Durum</td></tr>
+<tr><td>No</td><td>reservation_no</td><td>item_reservations.reservation_no</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>No</td></tr>
+<tr><td>Sipariş</td><td>order_no</td><td>item_reservations.order_no</td><td>text</td><td>Hayır</td><td>—</td><td>Sipariş</td></tr>
+<tr><td>Stok</td><td>item_code</td><td>item_reservations.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok</td></tr>
+<tr><td>Ad</td><td>item_name</td><td>item_reservations.item_name</td><td>text</td><td>Hayır</td><td>—</td><td>Ad</td></tr>
+<tr><td>Depo</td><td>warehouse_code</td><td>item_reservations.warehouse_code</td><td>text</td><td>Hayır</td><td>—</td><td>Depo</td></tr>
+<tr><td>Miktar</td><td>quantity</td><td>item_reservations.quantity</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>Miktar</td></tr>
+<tr><td>Kalan</td><td>remaining_quantity</td><td>item_reservations.remaining_quantity</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>Kalan</td></tr>
+<tr><td>Durum</td><td>status</td><td>item_reservations.status</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Durum</td></tr>
+<tr><td>Kayıt</td><td>created_at</td><td>item_reservations.created_at</td><td>timestamp without time zone</td><td>Hayır</td><td>Hayır</td><td>Kayıt</td></tr>
+<tr><td>Satış siparişi</td><td>sales_order_id</td><td>item_reservations.sales_order_id</td><td>integer</td><td>Evet</td><td>Evet</td><td>Satış siparişi</td></tr>
+<tr><td>Varsayılan depo</td><td>warehouse_id</td><td>item_reservations.warehouse_id</td><td>integer</td><td>Evet</td><td>Evet</td><td>Varsayılan depo</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>item_reservations.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Rezervasyon açıklaması (item_reservations.description)</td></tr>
+<tr><td>Stok</td><td>item_id</td><td>item_reservations.item_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>Sip. satır</td><td>sales_order_line_id</td><td>item_reservations.sales_order_line_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Sip. satır</td></tr>
+<tr><td>Sipariş miktar</td><td>siparis_miktar</td><td>item_reservations.siparis_miktar</td><td>numeric</td><td>Hayır</td><td>—</td><td>Sipariş miktar</td></tr>
+<tr><td>Mevcut rezerve</td><td>mevcut_rezerve</td><td>item_reservations.mevcut_rezerve</td><td>numeric</td><td>Hayır</td><td>—</td><td>Mevcut rezerve</td></tr>
+<tr><td>Kalan (max)</td><td>kalan_rezerve</td><td>item_reservations.kalan_rezerve</td><td>numeric</td><td>Hayır</td><td>—</td><td>Kalan (max)</td></tr>
+<tr><td>Rezerve miktar</td><td>quantity</td><td>item_reservations.quantity</td><td>numeric</td><td>Evet</td><td>Hayır</td><td>Rezerve miktar</td></tr>
+<tr><td>Parti (Lot)</td><td>lot_id</td><td>item_reservations.lot_id</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Parti (Lot)</td></tr>
+<tr><td>Son geçerlilik</td><td>expiry_date</td><td>item_reservations.expiry_date</td><td>timestamp with time zone</td><td>Hayır</td><td>Evet</td><td>Rezervasyonun son geçerlilik zamanı</td></tr>
+<tr><td>Depo</td><td>warehouse_id</td><td>item_reservations.warehouse_id</td><td>integer</td><td>Evet</td><td>Evet</td><td>Depo</td></tr>
+<tr><td>Birim</td><td>uom_code</td><td>item_reservations.uom_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Baz ölçü birimi kodu</td></tr>
+</tbody></table>
+<h2>11. Stok İkame</h2>
+<p>Ekran: stok-ikame. İlişkili tablolar: item_substitutes.</p>
+<h3>İş kuralları</h3>
+<p>conversion_factor ikame miktarını kaynak birime çevirir. is_bidirectional iki yönlü kullanımı açar.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Stok</td><td>item_code</td><td>item_substitutes.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok</td></tr>
+<tr><td>İkame</td><td>ikame_stok_kodu</td><td>item_substitutes.ikame_stok_kodu</td><td>text</td><td>Hayır</td><td>—</td><td>İkame</td></tr>
+<tr><td>Stok</td><td>item_code</td><td>item_substitutes.item_code</td><td>text</td><td>Hayır</td><td>—</td><td>Stok</td></tr>
+<tr><td>Ad</td><td>item_name</td><td>item_substitutes.item_name</td><td>text</td><td>Hayır</td><td>—</td><td>Ad</td></tr>
+<tr><td>İkame</td><td>ikame_stok_kodu</td><td>item_substitutes.ikame_stok_kodu</td><td>text</td><td>Hayır</td><td>—</td><td>İkame</td></tr>
+<tr><td>İkame ad</td><td>ikame_stok_adi</td><td>item_substitutes.ikame_stok_adi</td><td>text</td><td>Hayır</td><td>—</td><td>İkame ad</td></tr>
+<tr><td>Öncelik</td><td>priority</td><td>item_substitutes.priority</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Öncelik</td></tr>
+<tr><td>Katsayı</td><td>conversion_factor</td><td>item_substitutes.conversion_factor</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>İkame veya birim dönüşüm katsayısı</td></tr>
+<tr><td>Çift yönlü</td><td>is_bidirectional</td><td>item_substitutes.is_bidirectional</td><td>boolean</td><td>Hayır</td><td>Hayır</td><td>İkamenin iki yönde kullanılıp kullanılmayacağı</td></tr>
+<tr><td>Stok</td><td>item_id</td><td>item_substitutes.item_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>İkame stok</td><td>substitute_item_id</td><td>item_substitutes.substitute_item_id</td><td>integer</td><td>Evet</td><td>Hayır</td><td>İkame stok</td></tr>
+<tr><td>Öncelik</td><td>priority</td><td>item_substitutes.priority</td><td>integer</td><td>Hayır</td><td>Evet</td><td>Öncelik</td></tr>
+<tr><td>Dönüşüm katsayısı</td><td>conversion_factor</td><td>item_substitutes.conversion_factor</td><td>numeric</td><td>Hayır</td><td>Hayır</td><td>İkame veya birim dönüşüm katsayısı</td></tr>
+<tr><td>Çift yönlü ikame</td><td>is_bidirectional</td><td>item_substitutes.is_bidirectional</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>İkamenin iki yönde kullanılıp kullanılmayacağı</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>item_substitutes.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Açıklama</td></tr>
+</tbody></table>
+<h2>12. Hareket Kodları</h2>
+<p>Ekran: hareket-kodlari. İlişkili tablolar: movement_codes.</p>
+<h3>İş kuralları</h3>
+<p>DUZ-01 ve SAY-01 çift yönlüdür. company_id boşsa kod tüm firmalar için geçerlidir.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Belge tipi</td><td>document_type</td><td>movement_codes.document_type</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Belge tipi</td></tr>
+<tr><td>Hareket kodu</td><td>movement_code</td><td>movement_codes.movement_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Hareket kodu</td></tr>
+<tr><td>Hareket adı</td><td>movement_name</td><td>movement_codes.movement_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Hareket adı</td></tr>
+<tr><td>Yön</td><td>direction</td><td>movement_codes.direction</td><td>Giris, Cikis, Transfer, Bilgi</td><td>Hayır</td><td>Hayır</td><td>Yön</td></tr>
+<tr><td>Stok etkisi</td><td>affects_stock</td><td>movement_codes.affects_stock</td><td>boolean</td><td>Hayır</td><td>Hayır</td><td>Stok etkisi</td></tr>
+<tr><td>Kod</td><td>movement_code</td><td>movement_codes.movement_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Kod</td></tr>
+<tr><td>Ad</td><td>movement_name</td><td>movement_codes.movement_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Ad</td></tr>
+<tr><td>Belge tipi</td><td>document_type</td><td>movement_codes.document_type</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Belge tipi</td></tr>
+<tr><td>Yön</td><td>direction</td><td>movement_codes.direction</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Yön</td></tr>
+<tr><td>Stok</td><td>affects_stock</td><td>movement_codes.affects_stock</td><td>boolean</td><td>Hayır</td><td>Hayır</td><td>Stok</td></tr>
+<tr><td>GKK</td><td>create_incoming_qc_order</td><td>movement_codes.create_incoming_qc_order</td><td>boolean</td><td>Hayır</td><td>Hayır</td><td>Bu hareket koduyla yapılan işlemlerde giriş kalite emri oluşturur</td></tr>
+<tr><td>CKK</td><td>create_outgoing_qc_order</td><td>movement_codes.create_outgoing_qc_order</td><td>boolean</td><td>Hayır</td><td>Hayır</td><td>Bu hareket koduyla yapılan işlemlerde çıkış kalite emri oluşturur</td></tr>
+<tr><td>Aktif</td><td>is_active</td><td>movement_codes.is_active</td><td>boolean</td><td>Hayır</td><td>Hayır</td><td>Aktif</td></tr>
+<tr><td>Hareket kodu</td><td>movement_code</td><td>movement_codes.movement_code</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Hareket kodu</td></tr>
+<tr><td>Hareket adı</td><td>movement_name</td><td>movement_codes.movement_name</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Hareket adı</td></tr>
+<tr><td>Belge tipi</td><td>document_type</td><td>movement_codes.document_type</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Belge tipi</td></tr>
+<tr><td>Yön</td><td>direction</td><td>movement_codes.direction</td><td>Giris, Cikis, Transfer, Bilgi</td><td>Evet</td><td>Hayır</td><td>Yön</td></tr>
+<tr><td>Stok etkisi</td><td>affects_stock</td><td>movement_codes.affects_stock</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Stok etkisi</td></tr>
+<tr><td>Cari zorunlu</td><td>partner_required</td><td>movement_codes.partner_required</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Cari zorunlu</td></tr>
+<tr><td>Depo zorunlu</td><td>warehouse_required</td><td>movement_codes.warehouse_required</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Depo zorunlu</td></tr>
+<tr><td>Eksi bakiye izin</td><td>allow_negative_balance</td><td>movement_codes.allow_negative_balance</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Eksi bakiye izin</td></tr>
+<tr><td>Muhasebe hesap kodu</td><td>gl_account_code</td><td>movement_codes.gl_account_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Muhasebe hesap kodu</td></tr>
+<tr><td>Açıklama</td><td>description</td><td>movement_codes.description</td><td>text</td><td>Hayır</td><td>Evet</td><td>Açıklama</td></tr>
+<tr><td>Giriş kalite emri oluşsun</td><td>create_incoming_qc_order</td><td>movement_codes.create_incoming_qc_order</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Bu hareket koduyla yapılan işlemlerde giriş kalite emri oluşturur</td></tr>
+<tr><td>Çıkış kalite emri oluşsun</td><td>create_outgoing_qc_order</td><td>movement_codes.create_outgoing_qc_order</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Bu hareket koduyla yapılan işlemlerde çıkış kalite emri oluşturur</td></tr>
+<tr><td>Aktif</td><td>is_active</td><td>movement_codes.is_active</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Aktif</td></tr>
+</tbody></table>
+<h2>13. Depolar</h2>
+<p>Ekran: warehouses. İlişkili tablolar: warehouses, warehouse_bins.</p>
+<h3>İş kuralları</h3>
+<p>allow_negative_stock kapalı depolarda negatif bakiye reddedilir.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Firma</td><td>company_code</td><td>warehouses.company_code</td><td>text</td><td>Hayır</td><td>—</td><td>Firma</td></tr>
+<tr><td>İş yeri</td><td>plant_code</td><td>warehouses.plant_code</td><td>text</td><td>Hayır</td><td>—</td><td>İş yeri</td></tr>
+<tr><td>Depo kodu</td><td>warehouse_code</td><td>warehouses.warehouse_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Depo kodu</td></tr>
+<tr><td>Depo adı</td><td>warehouse_name</td><td>warehouses.warehouse_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Depo adı</td></tr>
+<tr><td>Firma</td><td>company_code</td><td>warehouses.company_code</td><td>text</td><td>Hayır</td><td>—</td><td>Firma</td></tr>
+<tr><td>İş yeri</td><td>plant_code</td><td>warehouses.plant_code</td><td>text</td><td>Hayır</td><td>—</td><td>İş yeri</td></tr>
+<tr><td>Kod</td><td>warehouse_code</td><td>warehouses.warehouse_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Kod</td></tr>
+<tr><td>Ad</td><td>warehouse_name</td><td>warehouses.warehouse_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Ad</td></tr>
+<tr><td>Varsayılan</td><td>is_default</td><td>warehouses.is_default</td><td>boolean</td><td>Hayır</td><td>Hayır</td><td>İş yerinin varsayılan deposu</td></tr>
+<tr><td>Depo kodu</td><td>warehouse_code</td><td>warehouses.warehouse_code</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Depo kodu</td></tr>
+<tr><td>Depo adı</td><td>warehouse_name</td><td>warehouses.warehouse_name</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Depo adı</td></tr>
+<tr><td>İş yeri</td><td>plant_id</td><td>warehouses.plant_id</td><td>integer</td><td>Hayır</td><td>Hayır</td><td>İş yeri</td></tr>
+<tr><td>Raf kodu</td><td>bin_code</td><td>warehouses.bin_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Raf kodu</td></tr>
+<tr><td>Konum kodu</td><td>location_code</td><td>warehouses.location_code</td><td>character varying</td><td>Hayır</td><td>Evet</td><td>Konum kodu</td></tr>
+<tr><td>Aktif</td><td>is_active</td><td>warehouses.is_active</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Aktif</td></tr>
+<tr><td>Varsayılan</td><td>is_default</td><td>warehouses.is_default</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>İş yerinin varsayılan deposu</td></tr>
+</tbody></table>
+<h2>14. Ölçü Birimleri</h2>
+<p>Ekran: olcu-birimleri. İlişkili tablolar: units_of_measure.</p>
+<h3>İş kuralları</h3>
+<p>Miktar kolonlarındaki uom_code değeri units_of_measure kaydına bağlıdır.</p>
+<h3>Düğmeler</h3><table><thead><tr><th>Düğme</th></tr></thead><tbody>
+<tr><td>Kaydet</td></tr>
+<tr><td>Kaydet kapat</td></tr>
+<tr><td>Kaydet yeni</td></tr>
+<tr><td>İncele</td></tr>
+<tr><td>Düzenle</td></tr>
+</tbody></table>
+<h3>Alan sözlüğü</h3><table><thead><tr><th>Alan</th><th>Anahtar</th><th>Tablo.kolon</th><th>Tip</th><th>Zorunlu</th><th>DB NULL</th><th>Açıklama</th></tr></thead><tbody>
+<tr><td>Birim kodu</td><td>uom_code</td><td>units_of_measure.uom_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Baz ölçü birimi kodu</td></tr>
+<tr><td>Birim adı</td><td>uom_name</td><td>units_of_measure.uom_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Birim adı</td></tr>
+<tr><td>Kod</td><td>uom_code</td><td>units_of_measure.uom_code</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Baz ölçü birimi kodu</td></tr>
+<tr><td>Ad</td><td>uom_name</td><td>units_of_measure.uom_name</td><td>character varying</td><td>Hayır</td><td>Hayır</td><td>Ad</td></tr>
+<tr><td>Birim kodu</td><td>uom_code</td><td>units_of_measure.uom_code</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Baz ölçü birimi kodu</td></tr>
+<tr><td>Birim adı</td><td>uom_name</td><td>units_of_measure.uom_name</td><td>character varying</td><td>Evet</td><td>Hayır</td><td>Birim adı</td></tr>
+<tr><td>Aktif</td><td>is_active</td><td>units_of_measure.is_active</td><td>Evet/Hayır</td><td>Hayır</td><td>Hayır</td><td>Aktif</td></tr>
+</tbody></table>
+</body></html>

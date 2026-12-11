@@ -42,7 +42,13 @@ async function createStockMovement(client, {
     }
 
     const paramNegatif = await isNegativeStockAllowed(client);
-    const eksiIzin = Boolean(hareketKodu?.allow_negative_balance) || paramNegatif;
+    const depoNeg = await client.query(
+        `SELECT COALESCE(allow_negative_stock, FALSE) AS allow_negative_stock FROM warehouses WHERE id=$1`,
+        [depoId],
+    );
+    const eksiIzin = Boolean(hareketKodu?.allow_negative_balance)
+        || paramNegatif
+        || Boolean(depoNeg.rows[0]?.allow_negative_stock);
     // Kural: stok o depoya tanımlı değilse işlem yapılamaz.
     // depoZorunluAtla artık atlamaz (geriye dönük imza korunur).
     void depoZorunluAtla;
@@ -188,20 +194,158 @@ async function createStockMovement(client, {
             }
         }
 
+        let binId = s.bin_id || null;
+        if (!binId && s.bin_code) {
+            const bin = await client.query(
+                `SELECT id FROM warehouse_bins WHERE warehouse_id=$1 AND bin_code=$2 AND is_active IS DISTINCT FROM FALSE`,
+                [depoId, String(s.bin_code).trim()],
+            );
+            binId = bin.rows[0]?.id || null;
+        }
+        const lineStatus = Number(s.direction) === -1 ? cikisStatu : statu;
+        const balanceCompany = resolvedFirmaId || (await client.query(`SELECT company_id FROM items WHERE id=$1`, [s.item_id])).rows[0]?.company_id;
+        if (balanceCompany) {
+            await client.query(
+                `INSERT INTO stock_balances
+                    (company_id, warehouse_id, bin_id, item_id, lot_id, stock_status, quantity, reserved_quantity)
+                 VALUES ($1,$2,$3,$4,$5,$6,0,0)
+                 ON CONFLICT ON CONSTRAINT stock_balances_key_uq DO NOTHING`,
+                [balanceCompany, depoId, binId, s.item_id, partiId, lineStatus],
+            );
+            const locked = await client.query(
+                `SELECT * FROM stock_balances
+                 WHERE company_id=$1 AND warehouse_id=$2
+                   AND bin_id IS NOT DISTINCT FROM $3
+                   AND item_id=$4
+                   AND lot_id IS NOT DISTINCT FROM $5
+                   AND stock_status=$6
+                 FOR UPDATE`,
+                [balanceCompany, depoId, binId, s.item_id, partiId, lineStatus],
+            );
+            const bal = locked.rows[0];
+            if (bal) {
+                const ledger = await client.query(
+                    `SELECT COALESCE(SUM(s.quantity * s.direction), 0)::numeric AS bakiye
+                     FROM stock_movement_lines s
+                     JOIN stock_movements h ON h.id = s.movement_id
+                     WHERE h.warehouse_id=$1 AND s.item_id=$2
+                       AND COALESCE(s.stock_status,'Kullanilabilir')=$3
+                       AND s.lot_id IS NOT DISTINCT FROM $4
+                       AND s.bin_id IS NOT DISTINCT FROM $5`,
+                    [depoId, s.item_id, lineStatus, partiId, binId],
+                );
+                const ledgerQty = Number(ledger.rows[0].bakiye);
+                if (Number.isFinite(ledgerQty) && ledgerQty >= 0 && Math.abs(ledgerQty - Number(bal.quantity)) > 1e-6) {
+                    await client.query(
+                        `UPDATE stock_balances SET quantity=$2, updated_at=now() WHERE id=$1`,
+                        [bal.id, ledgerQty],
+                    );
+                    bal.quantity = ledgerQty;
+                }
+            }
+            if (Number(s.direction) === -1 && !eksiIzin && bal) {
+                const available = Number(bal.quantity) - Number(bal.reserved_quantity || 0);
+                if (available + 1e-9 < Number(s.quantity)) {
+                    const reservedBlocks = Number(bal.quantity) + 1e-9 >= Number(s.quantity);
+                    const err = new Error(
+                        reservedBlocks
+                            ? `Rezerve stok çıkışı engelledi. item_id=${s.item_id}, kullanılabilir=${available}, istenen=${s.quantity}.`
+                            : `Yetersiz bakiye. item_id=${s.item_id}, kullanılabilir=${available}, istenen=${s.quantity}.`,
+                    );
+                    err.code = reservedBlocks ? 'REZERVE_STOK_ENGELI' : 'YETERSIZ_BAKIYE';
+                    err.status = 400;
+                    throw err;
+                }
+            }
+            if (bal) {
+                await client.query(
+                    `UPDATE stock_balances
+                     SET quantity = quantity + $2, updated_at = now()
+                     WHERE id=$1`,
+                    [bal.id, Number(s.quantity) * Number(s.direction)],
+                );
+            }
+        }
+
+        let serials = Array.isArray(s.serial_numbers) ? s.serial_numbers
+            : (Array.isArray(s.series_ids) ? s.series_ids : null);
+        if (!serials && typeof s.serial_numbers === 'string' && s.serial_numbers.trim()) {
+            serials = s.serial_numbers.split(/[,;\n]+/).map((x) => x.trim()).filter(Boolean);
+        }
+        const pol = await client.query(`SELECT serial_policy, item_code FROM items WHERE id=$1`, [s.item_id]);
+        if (String(pol.rows[0]?.serial_policy || '') === 'Zorunlu') {
+            const n = serials ? serials.filter((x) => String(x).trim()).length : (s.serial_no ? 1 : 0);
+            if (n !== Number(s.quantity)) {
+                const err = new Error(
+                    `Seri takipli stokta seri adedi miktara eşit olmalı. item_id=${s.item_id}, miktar=${s.quantity}, seri=${n}.`,
+                );
+                err.code = 'SERI_ADEDI';
+                err.status = 400;
+                throw err;
+            }
+            if (!serials && s.serial_no) serials = [s.serial_no];
+        }
+        let seriesId = s.series_id || null;
+        let serialNo = s.serial_no || null;
+        const boundSerials = [];
+        if (serials && serials.length) {
+            for (const raw of serials) {
+                const label = String(raw).trim();
+                if (!label) continue;
+                const found = await client.query(
+                    `SELECT id, serial_no FROM item_serials
+                     WHERE item_id=$1 AND (serial_no=$2 OR id::text=$2)
+                     LIMIT 1`,
+                    [s.item_id, label],
+                );
+                let sid = found.rows[0]?.id || null;
+                if (!sid && Number(s.direction) === 1) {
+                    const ins = await client.query(
+                        `INSERT INTO item_serials (serial_no, item_id, lot_id, warehouse_id, status, last_movement_id)
+                         VALUES ($1,$2,$3,$4,'Depoda',$5) RETURNING id, serial_no`,
+                        [label, s.item_id, partiId, depoId, hareket.id],
+                    );
+                    sid = ins.rows[0].id;
+                    if (!serialNo) serialNo = ins.rows[0].serial_no;
+                } else if (sid) {
+                    const nextStatus = Number(s.direction) === -1
+                        ? (String(belgeTipi || '').toUpperCase().includes('HURDA') ? 'Hurda' : 'SevkEdildi')
+                        : 'Depoda';
+                    await client.query(
+                        `UPDATE item_serials SET status=$2, warehouse_id=COALESCE($3, warehouse_id),
+                            lot_id=COALESCE($4, lot_id), last_movement_id=$5
+                         WHERE id=$1`,
+                        [sid, nextStatus, depoId, partiId, hareket.id],
+                    );
+                    if (!serialNo) serialNo = found.rows[0].serial_no;
+                }
+                if (!seriesId && sid) seriesId = sid;
+                if (sid) boundSerials.push({ sid, serial_no: label });
+            }
+        }
+
         const satirRes = await client.query(
             `
             INSERT INTO stock_movement_lines
-                (movement_id, item_id, quantity, direction, uom_code, lot_id, stock_status, bin_code, location_code)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+                (movement_id, item_id, quantity, direction, uom_code, lot_id, stock_status, bin_code, location_code, bin_id, series_id, serial_no, lot_no)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
             RETURNING *;
             `,
             [
                 hareket.id, s.item_id, s.quantity, s.direction, s.uom_code || null, partiId,
-                Number(s.direction) === -1 ? cikisStatu : statu,
-                s.bin_code || null, s.location_code || null,
+                lineStatus,
+                s.bin_code || null, s.location_code || null, binId, seriesId, serialNo, s.lot_no || null,
             ]
         );
         eklenen.push(satirRes.rows[0]);
+        for (const bs of boundSerials) {
+            await client.query(
+                `INSERT INTO stock_movement_line_serials (line_id, series_id, serial_no)
+                 VALUES ($1,$2,$3)
+                 ON CONFLICT (line_id, series_id) DO NOTHING`,
+                [satirRes.rows[0].id, bs.sid, bs.serial_no],
+            ).catch(() => null);
+        }
 
         // Ortalama maliyet (INV-011) — girişte uom_cost verilirse
         if (Number(s.direction) === 1 && s.uom_cost != null) {
