@@ -84,6 +84,15 @@ async function resolveAccountId(client, { account_id, account_code, country_code
     throw Object.assign(new Error(`Pasif hesap: ${account_code}`), { status: 400, kod: 'HESAP_PASIF' });
   }
   if (r.rows[0].account_type !== 'Dogrudan') {
+    const leaf = await client.query(
+      `SELECT id FROM gl_accounts
+       WHERE account_type='Dogrudan' AND account_code LIKE $1 AND COALESCE(is_active, TRUE)=TRUE
+         AND ($2::text IS NULL OR country_code=$2 OR country_code IS NULL)
+       ORDER BY account_code
+       LIMIT 1`,
+      [`${account_code}%`, country_code || null],
+    );
+    if (leaf.rows[0]) return leaf.rows[0].id;
     throw Object.assign(new Error(`Doğrudan olmayan hesap: ${account_code}`), { status: 400, kod: 'HESAP_TIPI' });
   }
   return r.rows[0].id;
