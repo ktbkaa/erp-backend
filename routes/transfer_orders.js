@@ -221,16 +221,55 @@ router.post('/:id/onayla', async (req, res, next) => {
       );
       if (!sat.rows.length) throw new Error('Emirde satır yok.');
 
-      const satirHazir = sat.rows.map((s) => ({
-        item_id: s.item_id,
-        quantity: Number(s.quantity),
-        uom_code: s.uom_code,
-        lot_id: s.lot_id,
-        bin_code: s.bin_code,
-        bin_id: s.bin_id,
-        target_bin_id: s.target_bin_id,
-        target_bin_code: s.target_bin_code,
-      }));
+      const kaynakDepo = await client.query(
+        `SELECT warehouse_role FROM warehouses WHERE id=$1`,
+        [emir.source_warehouse_id],
+      );
+      const kaynakRol = String(kaynakDepo.rows[0]?.warehouse_role || '');
+      if (kaynakRol === 'GKK' || kaynakRol === 'CKK') {
+        const kalitede = await client.query(
+          `SELECT 1 FROM stock_balances
+           WHERE warehouse_id=$1 AND item_id = ANY($2::int[])
+             AND stock_status='Kalitede' AND quantity > 0
+           LIMIT 1`,
+          [emir.source_warehouse_id, sat.rows.map((s) => s.item_id)],
+        );
+        if (kalitede.rows[0]) {
+          throw Object.assign(
+            new Error('Kalite deposundaki Kalitede stok normal transfer emriyle taşınamaz. Kalite onay akışını kullanın.'),
+            { status: 409, code: 'KALITE_DEPO_TRANSFER_ENGEL' },
+          );
+        }
+      }
+
+      const { allocateConsumptionLots } = require('../src/services/partiService');
+      const ayrilan = new Map();
+      const satirHazir = [];
+      for (const s of sat.rows) {
+        const base = {
+          item_id: s.item_id,
+          quantity: Number(s.quantity),
+          uom_code: s.uom_code,
+          lot_id: s.lot_id,
+          bin_code: s.bin_code,
+          bin_id: s.bin_id,
+          target_bin_id: s.target_bin_id,
+          target_bin_code: s.target_bin_code,
+        };
+        if (s.lot_id) {
+          satirHazir.push(base);
+          continue;
+        }
+        const alloc = await allocateConsumptionLots(client, {
+          depoId: emir.source_warehouse_id,
+          itemId: s.item_id,
+          quantity: Number(s.quantity),
+          reserved: ayrilan,
+        });
+        for (const part of alloc.lines) {
+          satirHazir.push({ ...base, lot_id: part.lot_id, quantity: part.quantity });
+        }
+      }
 
       // Emir onayında item_warehouses master zorunluluğu kalkar; yetersiz stok yine engellenir
       const cikis = await createStockMovement(client, {
@@ -284,7 +323,7 @@ router.post('/:id/onayla', async (req, res, next) => {
     }
     res.json(emir);
   } catch (err) {
-    const status = err.status || (err.code === 'YETERSIZ_STOK' ? 400 : 500);
+    const status = err.status || (['YETERSIZ_STOK', 'KALITE_DEPO_TRANSFER_ENGEL', 'PARTI_CIKIS_ENGEL'].includes(err.code) ? 400 : 500);
     res.status(status).json({
       hata: err.message,
       kod: err.code || undefined,

@@ -534,7 +534,7 @@ const MODULES = [
         masterFields: [
           { key: 'plant_code', label: 'İş yeri kodu', code: true, editableOnNew: true, required: true },
           { key: 'plant_name', label: 'İş yeri adı', name: true, required: true },
-          { key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code' },
+          { key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true },
         ],
         detailFields: [
           { key: 'address', label: 'Adres' },
@@ -570,7 +570,9 @@ const MODULES = [
         masterFields: [
           { key: 'warehouse_code', label: 'Depo kodu', code: true, editableOnNew: true, required: true },
           { key: 'warehouse_name', label: 'Depo adı', name: true, required: true },
-          { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code' },
+          { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', required: true },
+          { key: 'warehouse_role', label: 'Depo rolü', type: 'select', options: ['Normal', 'Giris', 'GKK', 'CKK', 'Hammadde', 'Mamul', 'YariMamul', 'Bloke', 'FasonEmanet'] },
+          { key: 'partner_id', label: 'Fasoncu cari', type: 'lookup', lookup: 'partners-fasoncu', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', enableWhen: { field: 'warehouse_role', eq: 'FasonEmanet' }, requiredWhen: { field: 'warehouse_role', eq: 'FasonEmanet' } },
         ],
         detailFields: [
           { key: 'bin_code', label: 'Raf kodu' },
@@ -1976,9 +1978,10 @@ const MODULES = [
           { key: 'planned_date', label: 'Planlanan', type: 'date' },
         ],
         detailFields: [
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'quantity', label: 'Miktar', type: 'number' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
           { key: 'uom_code', label: 'Birim' },
+          { key: 'lot_id', label: 'Parti (Lot)', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no', dependsOn: 'item_id', filterKey: 'item_id', emptyLabel: 'Otomatik FIFO' },
           { key: 'bin_id', label: 'Kaynak raf/göz', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code' },
           { key: 'target_bin_id', label: 'Hedef raf/göz', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code' },
           { key: 'description', label: 'Açıklama' },
@@ -2612,9 +2615,9 @@ const MODULES = [
           { key: 'internal_note', label: 'Dahili not' },
         ],
         detailFields: [
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'quantity', label: 'Miktar', type: 'number' },
-          { key: 'accepted_flag', label: 'Kabul edilen', type: 'number' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
+          { key: 'accepted_quantity', label: 'Kabul edilen', type: 'number' },
           { key: 'rejected_qty', label: 'Reddedilen', type: 'number' },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name' },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number' },
@@ -2651,7 +2654,7 @@ const MODULES = [
           { key: 'status', label: 'Durum' },
         ],
         masterFields: [
-          { key: 'delivery_note_no', label: 'İrsaliye no', code: true },
+          { key: 'delivery_note_no', label: 'İrsaliye no', code: true, required: true },
           { key: 'partner_id', label: 'Tedarikçi', type: 'lookup', lookup: 'partners-tedarikci', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true },
           { key: 'purchase_order_id', label: 'Satınalma siparişi', type: 'lookup', lookup: 'satin-alma-siparisleri', valueKey: 'id', labelKey: 'order_no', fillFrom: 'siparis-satirlar' },
           { key: 'delivery_date', label: 'İrsaliye tarihi', type: 'date' },
@@ -2659,9 +2662,9 @@ const MODULES = [
           { key: 'description', label: 'Açıklama' },
         ],
         detailFields: [
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'quantity', label: 'Miktar', type: 'number' },
-          { key: 'accepted_flag', label: 'Kabul edilen', type: 'number' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
+          { key: 'accepted_quantity', label: 'Kabul edilen', type: 'number' },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name' },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number' },
           { key: 'line_description', label: 'Açıklama' },
@@ -3105,9 +3108,9 @@ const MODULES = [
           { key: 'movement_code_id', label: 'Hareket kodu', type: 'lookup', lookup: 'hareket-kodlari-sevk', valueKey: 'id', labelKey: 'movement_name', codeKey: 'movement_code' },
         ],
         detailFields: [
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
           { key: 'line_description', label: 'Açıklama' },
-          { key: 'quantity', label: 'Miktar', type: 'number', size: 'short' },
+          { key: 'quantity', label: 'Miktar', type: 'number', size: 'short', required: true },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name', size: 'short' },
           { key: 'lot_id', label: 'Parti', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no' },
           { key: 'serial_no', label: 'Seri no' },
@@ -3227,8 +3230,9 @@ const MODULES = [
           { key: 'due_date', label: 'Vade', type: 'date', size: 'short' },
           { key: 'due_days', label: 'Vade gün', type: 'number', size: 'short' },
           { key: 'customer_ref_code', label: 'Müş. ref' },
-          { key: 'lot_no', label: 'Parti', size: 'short' },
-          { key: 'serial_no', label: 'Seri', size: 'short' },
+          { key: 'lot_no', label: 'Parti (lot_no)', size: 'short' },
+          { key: 'serial_no', label: 'Seri (serial_no)', size: 'short' },
+          { key: 'bin_code', label: 'Raf (bin_code)', size: 'short' },
           { key: 'sales_order_line_id', label: 'Sip. satır id', type: 'number', size: 'short' },
           { key: 'order_no', label: 'Sipariş no', size: 'short' },
           { key: 'invoiced_quantity', label: 'Fatura edilen', type: 'number', size: 'short', readOnly: true },
@@ -3315,15 +3319,14 @@ const MODULES = [
               { key: 'scenario', label: 'İrsaliye senaryosu', type: 'select', options: ['TEMELIRSALIYE', 'TICARIIRSALIYE'] },
               { key: 'uuid_ettn', label: 'ETTN', readOnly: true },
               { key: 'mailbox_alias', label: 'Posta kutusu (alias)' },
-              { key: 'purchase_pre_delivery', label: 'Alış ön irsaliye' },
               { key: 'paper_series', label: 'Matbu seri' },
               { key: 'paper_sequence', label: 'Matbu sıra' },
               { key: 'paper_document_date', label: 'Matbu belge tarih', type: 'date' },
               { key: 'portal_sent_date', label: 'Portala iletilen tarih', type: 'date' },
-              { key: 'ecommerce_web', label: 'e-Ticaret web adresi', size: 'wide' },
-              { key: 'ecommerce_name', label: 'e-Ticaret ad' },
-              { key: 'ecommerce_last_name', label: 'e-Ticaret soyad' },
-              { key: 'ecommerce_email', label: 'e-Ticaret email' },
+              { key: 'ecommerce_web', label: 'e-Ticaret web adresi', size: 'wide', group: 'eticaret' },
+              { key: 'ecommerce_name', label: 'e-Ticaret ad', group: 'eticaret' },
+              { key: 'ecommerce_last_name', label: 'e-Ticaret soyad', group: 'eticaret' },
+              { key: 'ecommerce_email', label: 'e-Ticaret email', group: 'eticaret' },
             ],
           },
           {
@@ -5749,9 +5752,8 @@ const MODULES = [
         businessNameEn: 'SubcontractShipmentScreen',
         title: 'Fasona Malzeme Sevki',
         endpoint: '/fason/sevkiyatlar',
-        crud: false,
-        readOnly: true,
-        listActions: [],
+        crud: true,
+        screenKind: 'crud',
         codeField: 'shipment_no',
         nameField: 'partner_name',
         filters: [{ key: 'shipment_no', label: 'Sevk no' }],
@@ -5764,13 +5766,21 @@ const MODULES = [
         ],
         masterFields: [
           { key: 'shipment_no', label: 'Sevk no', code: true, readOnly: true },
-          { key: 'shipment_date', label: 'Tarih', type: 'date', readOnly: true },
-          { key: 'partner_id', label: 'Fasoncu', type: 'lookup', lookup: 'partners-fasoncu', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', readOnly: true },
-          { key: 'order_id', label: 'Fason sipariş', type: 'lookup', lookup: 'fason-siparisleri', valueKey: 'id', labelKey: 'order_no', codeKey: 'order_no', readOnly: true },
-          { key: 'description', label: 'Açıklama', readOnly: true },
+          { key: 'shipment_date', label: 'Tarih', type: 'date' },
+          { key: 'partner_id', label: 'Fasoncu', type: 'lookup', lookup: 'partners-fasoncu', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true },
+          { key: 'order_id', label: 'Fason sipariş', type: 'lookup', lookup: 'fason-siparisleri', valueKey: 'id', labelKey: 'order_no', codeKey: 'order_no', required: true },
+          { key: 'description', label: 'Açıklama' },
         ],
-        detailFields: [],
-        detailKey: null,
+        detailFields: [
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
+          { key: 'accepted_qty', label: 'Kabul miktarı', type: 'number' },
+          { key: 'rejected_qty', label: 'Red miktarı', type: 'number' },
+          { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name' },
+          { key: 'lot_id', label: 'Parti', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no' },
+        ],
+        detailKey: 'satirlar',
+        detailSlots: 4,
       },
       {
         id: 'fason-tuketimler',
@@ -5805,9 +5815,8 @@ const MODULES = [
         businessNameEn: 'SubcontractReceiptScreen',
         title: 'Fason Ürün Teslim Alma',
         endpoint: '/fason/teslimatlar',
-        crud: false,
-        readOnly: true,
-        listActions: [],
+        crud: true,
+        screenKind: 'crud',
         codeField: 'receipt_no',
         nameField: 'partner_name',
         filters: [{ key: 'receipt_no', label: 'Teslim no' }],
@@ -5822,15 +5831,25 @@ const MODULES = [
         ],
         masterFields: [
           { key: 'receipt_no', label: 'Teslim no', code: true, readOnly: true },
-          { key: 'receipt_date', label: 'Tarih', type: 'date', readOnly: true },
-          { key: 'partner_id', label: 'Fasoncu', type: 'lookup', lookup: 'partners-fasoncu', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', readOnly: true },
+          { key: 'order_id', label: 'Fason sipariş', type: 'lookup', lookup: 'fason-siparisleri', valueKey: 'id', labelKey: 'order_no', codeKey: 'order_no', required: true },
+          { key: 'partner_id', label: 'Fasoncu', type: 'lookup', lookup: 'partners-fasoncu', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true },
+          { key: 'receipt_date', label: 'Teslim tarihi', type: 'date' },
+          { key: 'to_warehouse_id', label: 'Hedef depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true },
           { key: 'status', label: 'Durum', readOnly: true },
           { key: 'qc_order_no', label: 'GKK emir no', readOnly: true },
           { key: 'qc_status', label: 'GKK durum', readOnly: true },
-          { key: 'description', label: 'Açıklama', readOnly: true },
+          { key: 'description', label: 'Açıklama' },
         ],
-        detailFields: [],
-        detailKey: null,
+        detailFields: [
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'received_qty', label: 'Miktar', type: 'number', required: true },
+          { key: 'accepted_qty', label: 'Kabul miktarı', type: 'number' },
+          { key: 'rejected_qty', label: 'Red miktarı', type: 'number' },
+          { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name' },
+          { key: 'lot_id', label: 'Parti', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no' },
+        ],
+        detailKey: 'satirlar',
+        detailSlots: 4,
         hint: 'GKK zorunlu firmalarda teslimat sonrası stok Kalitede bekler. Onay: Kalite → GKK Emirleri.',
       },
       {
@@ -5852,9 +5871,17 @@ const MODULES = [
           { key: 'warehouse_code', label: 'Depo', mono: true },
           { key: 'item_code', label: 'Stok', mono: true },
           { key: 'item_name', label: 'Ad' },
+          { key: 'lot_no', label: 'Parti (lot_no)', mono: true },
+          { key: 'stock_status', label: 'Statü' },
           { key: 'bakiye', label: 'Emanet bakiye' },
         ],
-        masterFields: [],
+        masterFields: [
+          { key: 'item_code', label: 'Stok kodu', readOnly: true },
+          { key: 'item_name', label: 'Stok adı', readOnly: true },
+          { key: 'lot_no', label: 'Parti (lot_no)', readOnly: true },
+          { key: 'stock_status', label: 'Statü', readOnly: true },
+          { key: 'bakiye', label: 'Emanet bakiye', readOnly: true },
+        ],
         detailFields: [],
         detailKey: null,
       },
@@ -10883,11 +10910,13 @@ function buildLookupOptionsHtml(field, value, rows) {
   const vk = field.valueKey || 'id';
   const lk = field.labelKey || 'adi';
   const ck = field.codeKey;
-  let emptyLabel = '—';
-  if (!(value || rows.length)) {
+  let emptyLabel = field.emptyLabel || '—';
+  if (!(value || rows.length) && !field.emptyLabel) {
     if (field.filterByBomKey) emptyLabel = '— önce ürün ağacı —';
     else if (field.filterBySalesOrderKey) emptyLabel = '— önce sipariş —';
     else if (field.dependsOn) emptyLabel = '— önce üst alan —';
+  } else if (field.emptyLabel && field.dependsOn && !(value || rows.length)) {
+    emptyLabel = field.emptyLabel;
   }
   const list = Array.isArray(rows) ? [...rows] : [];
   // Seçili değer listede yoksa (firma filtresi / autofill) yine de göster

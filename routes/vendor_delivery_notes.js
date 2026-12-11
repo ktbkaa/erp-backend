@@ -25,7 +25,8 @@ async function fetchById(id) {
   const satirlar = await pool.query(
     `
     SELECT s.*, st.item_code, st.item_name,
-           (s.quantity - COALESCE(s.accepted_flag,0)) AS remaining_quantity
+           (s.quantity - COALESCE(s.accepted_quantity,0)) AS remaining_quantity,
+           s.accepted_quantity AS accepted_flag
     FROM vendor_delivery_note_lines s
     JOIN items st ON st.id = s.item_id
     WHERE s.delivery_note_id = $1
@@ -141,7 +142,7 @@ router.put('/:id', async (req, res) => {
     }
     const accepted = await pool.query(
       `SELECT 1 FROM vendor_delivery_note_lines
-       WHERE delivery_note_id=$1 AND COALESCE(accepted_flag,0) > 0 LIMIT 1`,
+       WHERE delivery_note_id=$1 AND COALESCE(accepted_quantity,0) > 0 LIMIT 1`,
       [req.params.id]
     );
     if (accepted.rows[0]) {
