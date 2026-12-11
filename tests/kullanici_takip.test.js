@@ -195,7 +195,16 @@ describe('kullanıcı takip ve lisans', () => {
     const used = await pool.query(`SELECT COUNT(*)::int AS n FROM user_sessions WHERE license_held=TRUE AND status IN ('Aktif','Pasif','Askida','Koptu')`);
     const target = used.rows[0].n + 1;
     const extras = [];
+    let createdLicenseId = null;
     try {
+      if (!before.rows.length) {
+        const created = await pool.query(
+          `INSERT INTO system_licenses (license_code, license_name, edition, max_named_users, max_concurrent_users, max_companies, is_active)
+           VALUES ($1,'CI lisans','Enterprise',50,$2,1,TRUE) RETURNING id`,
+          [`LICCAP${stamp}`, target],
+        );
+        createdLicenseId = created.rows[0].id;
+      }
       await pool.query(`UPDATE system_licenses SET max_concurrent_users=$1 WHERE is_active IS DISTINCT FROM FALSE`, [target]);
       for (let i = 0; i < 3; i += 1) {
         const code = `lic${stamp}${i}`;
@@ -219,6 +228,7 @@ describe('kullanıcı takip ve lisans', () => {
       for (const row of before.rows) {
         await pool.query(`UPDATE system_licenses SET max_concurrent_users=$2 WHERE id=$1`, [row.id, row.max_concurrent_users]);
       }
+      if (createdLicenseId) await pool.query(`DELETE FROM system_licenses WHERE id=$1`, [createdLicenseId]);
       const ids = extras.map((u) => u.id);
       if (ids.length) {
         await pool.query(`DELETE FROM license_usage_records WHERE user_id = ANY($1::int[])`, [ids]);
