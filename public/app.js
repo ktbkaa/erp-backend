@@ -12616,6 +12616,26 @@ async function showTraceDetail(id) {
     <div class="theme-modal-backdrop" data-trace-close="1"></div>
     <div class="theme-modal-card theme-modal-card--wide" role="dialog" aria-label="Trace inceleme">
       <h2>${escapeHtml(detail.trace_no || 'Trace')} · ${escapeHtml(detail.status || '')}</h2>
+      <h3>Trace bilgisi</h3>
+      <table class="trace-info">
+        <tbody>
+          <tr><th>Başlatan</th><td>${escapeHtml(detail.started_by || '—')}</td><th>Durduran</th><td>${escapeHtml(detail.stopped_by || '—')}</td></tr>
+          <tr><th>Başlangıç</th><td>${escapeHtml(String(detail.started_at || '—'))}</td><th>Bitiş</th><td>${escapeHtml(String(detail.ended_at || '—'))}</td></tr>
+          <tr><th>Olay</th><td>${escapeHtml(String(detail.event_count ?? 0))}</td><th>Hata / Kritik</th><td>${escapeHtml(String(detail.error_count ?? 0))} / ${escapeHtml(String(detail.critical_count ?? 0))}</td></tr>
+          <tr><th>Sonuç</th><td>${escapeHtml(detail.result_text || '—')}</td><th>Durum</th><td>${escapeHtml(detail.status || '—')}</td></tr>
+        </tbody>
+      </table>
+      <h3>Trace özeti ve hata analizi</h3>
+      <p>${escapeHtml(analiz.summary_text || 'Özet henüz oluşmadı. Trace durdurulunca analiz üretilir.')}</p>
+      <p><strong>Modül / ekran:</strong> ${escapeHtml(analiz.module_name || '—')} / ${escapeHtml(analiz.screen_id || '—')}</p>
+      <p><strong>Hata zamanı:</strong> ${escapeHtml(String(analiz.error_at || '—'))}</p>
+      <p><strong>Teknik açıklama:</strong> ${escapeHtml(analiz.technical_text || '—')}</p>
+      <p><strong>Muhtemel neden:</strong> ${escapeHtml(analiz.probable_cause || '—')}</p>
+      <p><strong>Kullanıcıya etkisi:</strong> ${escapeHtml(analiz.user_impact || '—')}</p>
+      <p><strong>Tamamlandı:</strong> ${analiz.completed ? 'Evet' : 'Hayır'}</p>
+      <p><strong>Transaction:</strong> ${escapeHtml(analiz.tx_outcome || '—')}</p>
+      <p><strong>Çözüm önerisi:</strong> ${escapeHtml(analiz.suggestion || '—')}</p>
+      <p><strong>İlgili hatalar:</strong> ${escapeHtml((detail.hatalar || []).map((h) => `${h.error_code || ''} ${h.message || ''}`).join(' · ') || 'Yok')}</p>
       <div class="trace-filter">
         <label>Olay türü
           <select id="traceEventFilter">
@@ -12645,17 +12665,6 @@ async function showTraceDetail(id) {
         </table>
       </div>
       <div id="traceAround"></div>
-      <h3>Trace özeti ve hata analizi</h3>
-      <p>${escapeHtml(analiz.summary_text || 'Özet henüz oluşmadı. Trace durdurulunca analiz üretilir.')}</p>
-      <p><strong>Modül / ekran:</strong> ${escapeHtml(analiz.module_name || '—')} / ${escapeHtml(analiz.screen_id || '—')}</p>
-      <p><strong>Hata zamanı:</strong> ${escapeHtml(String(analiz.error_at || '—'))}</p>
-      <p><strong>Teknik açıklama:</strong> ${escapeHtml(analiz.technical_text || '—')}</p>
-      <p><strong>Muhtemel neden:</strong> ${escapeHtml(analiz.probable_cause || '—')}</p>
-      <p><strong>Kullanıcıya etkisi:</strong> ${escapeHtml(analiz.user_impact || '—')}</p>
-      <p><strong>Tamamlandı:</strong> ${analiz.completed ? 'Evet' : 'Hayır'}</p>
-      <p><strong>Transaction:</strong> ${escapeHtml(analiz.tx_outcome || '—')}</p>
-      <p><strong>Çözüm önerisi:</strong> ${escapeHtml(analiz.suggestion || '—')}</p>
-      <p><strong>İlgili hatalar:</strong> ${escapeHtml((detail.hatalar || []).map((h) => `${h.error_code || ''} ${h.message || ''}`).join(' · ') || 'Yok')}</p>
     </div>
   </div>`;
   document.body.insertAdjacentHTML('beforeend', html);
@@ -27479,6 +27488,16 @@ async function openForm(mode, opts = {}) {
   const permMode = mode === 'workspace' ? 'incele' : mode;
   if (!screenPermission(screen.id, permMode)) {
     toast(`Bu ekranda «${MODE_LABELS[mode] || mode}» yetkiniz yok.`);
+    return;
+  }
+
+  if (screen.id === 'trace-izleme' && mode === 'incele') {
+    const traceRow = selectedRow() || (opts.rowId ? { id: opts.rowId } : null);
+    if (!traceRow) {
+      toast('Önce listeden bir satır seçin.');
+      return;
+    }
+    await showTraceDetail(traceRow.id).catch((err) => toast(err.message));
     return;
   }
 

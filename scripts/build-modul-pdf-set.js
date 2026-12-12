@@ -992,7 +992,7 @@ async function tracePdf() {
   ], [140, 371]);
 
   h2(doc, '4. İnceleme penceresi');
-  p(doc, 'Listede satıra çift tıklanınca inceleme penceresi açılır. Pencere başlığında iz numarası ve durum vardır.');
+  p(doc, 'Listede satır seçilip İncele düğmesine basılınca veya satıra çift tıklanınca inceleme penceresi açılır. Pencere başlığında iz numarası ve durum vardır. Pencerenin üstünde iz bilgisi (başlatan, durduran, başlangıç, bitiş, olay ve hata sayıları, sonuç) ile özet ve hata analizi, altında olay kayıtları yer alır.');
   shot(doc, 'trace-detay.png', 'Şekil 3. TRC-20261211-2FDE05 kaydının inceleme penceresi.');
   table(doc, ['Alan', 'Anlamı'], [
     ['Sıra', 'Olayın iz içindeki sırası'],
@@ -1049,7 +1049,7 @@ async function tracePdf() {
     'Üst çubuktaki Trace Durdur seçin.',
     'Sistem → Trace İzleme ekranını açın.',
     'İz numarası, kullanıcı veya tarih ile kaydı bulun.',
-    'Satıra çift tıklayın.',
+    'Satırı seçip İncele düğmesine basın veya satıra çift tıklayın.',
     'Olay türü listesinden hata, SQL veya yavaş işlemleri süzün.',
     'Hata satırına tıklayıp çevresindeki olayları okuyun.',
     'Özet, muhtemel neden ve çözüm önerisini kontrol edin.',
