@@ -12586,108 +12586,250 @@ async function stopUserTrace() {
   }
 }
 
+function traceFmtDate(value, withMs = false) {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const p = (n, l = 2) => String(n).padStart(l, '0');
+  const base = `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  return withMs ? `${base}.${p(d.getMilliseconds(), 3)}` : base;
+}
+
+function traceFmtTime(value) {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const p = (n, l = 2) => String(n).padStart(l, '0');
+  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}.${p(d.getMilliseconds(), 3)}`;
+}
+
+function traceFmtDuration(start, end) {
+  if (!start || !end) return '—';
+  const ms = new Date(end) - new Date(start);
+  if (!Number.isFinite(ms) || ms < 0) return '—';
+  if (ms < 1000) return `${ms} ms`;
+  const sec = Math.round(ms / 1000);
+  if (sec < 60) return `${sec} sn`;
+  return `${Math.floor(sec / 60)} dk ${sec % 60} sn`;
+}
+
+const TRACE_GROUPS = [
+  ['', 'Tümü'],
+  ['kullanici', 'Kullanıcı'],
+  ['api', 'API'],
+  ['backend', 'Backend'],
+  ['sql', 'SQL'],
+  ['uyari', 'Uyarı'],
+  ['hata', 'Hata'],
+  ['kritik', 'Kritik'],
+  ['yavas', 'Yavaş'],
+];
+
+function traceEventRow(ev) {
+  const sev = ev.severity || 'bilgi';
+  const type = String(ev.event_type || '').toUpperCase();
+  const sub = ev.endpoint
+    ? `${ev.http_method ? `${ev.http_method} ` : ''}${ev.endpoint}`
+    : (ev.sql_text ? String(ev.sql_text).replace(/\s+/g, ' ').slice(0, 140) : (ev.error_message || ''));
+  const dur = ev.duration_ms != null ? Number(ev.duration_ms) : (ev.sql_duration_ms != null ? Number(ev.sql_duration_ms) : null);
+  const durText = dur == null || Number.isNaN(dur) ? '' : `${dur < 10 ? dur.toFixed(2) : Math.round(dur)} ms`;
+  const status = ev.http_status != null ? String(ev.http_status) : '';
+  const statusCls = status && Number(status) >= 400 ? ' is-bad' : '';
+  return `<tr class="trace-ev trace-sev-${escapeAttr(sev)}${ev.is_slow ? ' is-slow' : ''}" data-trace-event="${ev.id}" data-severity="${escapeAttr(sev)}">
+    <td class="num">${escapeHtml(String(ev.seq_no))}</td>
+    <td class="mono">${escapeHtml(traceFmtTime(ev.event_at))}</td>
+    <td><span class="trace-type trace-type--${escapeAttr(type.toLowerCase())}">${escapeHtml(type || '—')}</span></td>
+    <td class="trace-ev-main"><div class="trace-ev-title">${escapeHtml(ev.user_action || '')}${ev.is_slow ? ' <span class="trace-tag trace-tag--warn">yavaş</span>' : ''}${sev === 'hata' || sev === 'kritik' ? ` <span class="trace-tag trace-tag--bad">${escapeHtml(sev)}</span>` : ''}</div>${sub ? `<div class="trace-ev-sub">${escapeHtml(sub)}</div>` : ''}</td>
+    <td>${escapeHtml(ev.screen_id || '')}</td>
+    <td class="num">${escapeHtml(durText)}</td>
+    <td class="num${statusCls}">${escapeHtml(status)}</td>
+  </tr>`;
+}
+
+function traceEventDetail(ev, extra = '') {
+  const kv = [
+    ['Tür', ev.event_type], ['Önem', ev.severity], ['Ekran', ev.screen_id], ['Modül', ev.module_name],
+    ['Yöntem', ev.http_method], ['Adres', ev.endpoint], ['Servis', ev.service_name || ev.controller_name],
+    ['Tablo', ev.table_name], ['SQL komutu', ev.sql_command], ['Etkilenen satır', ev.row_count],
+    ['Sorgu süresi (ms)', ev.sql_duration_ms], ['Süre (ms)', ev.duration_ms], ['HTTP', ev.http_status],
+    ['Hata kodu', ev.error_code], ['Transaction', ev.tx_state],
+    ['Correlation', ev.correlation_id], ['İstek', ev.request_id],
+  ].filter(([, v]) => v != null && v !== '');
+  const pre = (label, text) => (text ? `<div class="trace-pre-label">${label}</div><pre>${escapeHtml(String(text))}</pre>` : '');
+  return `<div class="trace-detail">
+    <dl class="trace-kv">${kv.map(([k, v]) => `<div><dt>${escapeHtml(k)}</dt><dd>${escapeHtml(String(v))}</dd></div>`).join('')}</dl>
+    ${pre('Hata mesajı', ev.error_message)}
+    ${pre('SQL', ev.sql_text)}
+    ${pre('SQL parametreleri', ev.sql_params)}
+    ${pre('Stack', ev.stack_trace)}
+    ${extra}
+  </div>`;
+}
+
 async function showTraceDetail(id) {
   const detail = await api(`/trace/${id}`);
-  const events = await api(`/trace/${id}/olaylar?limit=100&page=1`);
+  const PAGE = 100;
+  const events = await api(`/trace/${id}/olaylar?limit=${PAGE}&page=1`);
   document.getElementById('traceDetailDlg')?.remove();
-  const rows = (events.kayitlar || []).map((ev) => `
-    <tr data-trace-event="${ev.id}" data-severity="${escapeAttr(ev.severity || '')}">
-      <td>${escapeHtml(String(ev.seq_no))}</td>
-      <td>${escapeHtml(String(ev.event_at || ''))}</td>
-      <td>${escapeHtml(ev.event_type || '')}</td>
-      <td>${escapeHtml(ev.user_action || '')}</td>
-      <td>${escapeHtml(ev.screen_id || '')}</td>
-      <td>${escapeHtml(ev.endpoint || '')}</td>
-      <td>${escapeHtml(ev.service_name || ev.controller_name || '')}</td>
-      <td><pre>${escapeHtml(ev.sql_text || '')}</pre></td>
-      <td>${escapeHtml(ev.sql_params || '')}</td>
-      <td>${escapeHtml(ev.sql_duration_ms == null ? '' : String(ev.sql_duration_ms))}</td>
-      <td>${escapeHtml(ev.duration_ms == null ? '' : String(ev.duration_ms))}</td>
-      <td>${escapeHtml(ev.http_status == null ? '' : String(ev.http_status))}</td>
-      <td>${escapeHtml(ev.error_code || '')}</td>
-      <td>${escapeHtml(ev.error_message || '')}</td>
-      <td><pre>${escapeHtml(ev.stack_trace || '')}</pre></td>
-      <td>${escapeHtml(ev.tx_state || '')}</td>
-      <td>${escapeHtml(ev.correlation_id || '')}</td>
-      <td>${escapeHtml(ev.request_id || '')}</td>
-    </tr>`).join('');
+
   const analiz = detail.analiz || {};
-  const html = `<div id="traceDetailDlg" class="theme-modal">
+  const errors = Number(detail.error_count || 0);
+  const critical = Number(detail.critical_count || 0);
+  const running = detail.status === 'AKTIF';
+  const tone = critical ? 'bad' : errors ? 'warn' : running ? 'info' : 'ok';
+  const toneText = critical ? 'Kritik hata var' : errors ? 'Hata var' : running ? 'İzleme sürüyor' : 'Hatasız';
+  const hatalar = (detail.hatalar || []).map((h) => `${h.error_code || ''} ${h.message || ''}`.trim()).filter(Boolean);
+  const kvRow = (label, value) => `<div class="trace-a-row"><dt>${escapeHtml(label)}</dt><dd>${value ? escapeHtml(String(value)) : '<span class="trace-muted">—</span>'}</dd></div>`;
+
+  const html = `<div id="traceDetailDlg" class="theme-modal trace-dlg">
     <div class="theme-modal-backdrop" data-trace-close="1"></div>
-    <div class="theme-modal-card theme-modal-card--wide" role="dialog" aria-label="Trace inceleme">
-      <h2>${escapeHtml(detail.trace_no || 'Trace')} · ${escapeHtml(detail.status || '')}</h2>
-      <h3>Trace bilgisi</h3>
-      <table class="trace-info">
-        <tbody>
-          <tr><th>Başlatan</th><td>${escapeHtml(detail.started_by || '—')}</td><th>Durduran</th><td>${escapeHtml(detail.stopped_by || '—')}</td></tr>
-          <tr><th>Başlangıç</th><td>${escapeHtml(String(detail.started_at || '—'))}</td><th>Bitiş</th><td>${escapeHtml(String(detail.ended_at || '—'))}</td></tr>
-          <tr><th>Olay</th><td>${escapeHtml(String(detail.event_count ?? 0))}</td><th>Hata / Kritik</th><td>${escapeHtml(String(detail.error_count ?? 0))} / ${escapeHtml(String(detail.critical_count ?? 0))}</td></tr>
-          <tr><th>Sonuç</th><td>${escapeHtml(detail.result_text || '—')}</td><th>Durum</th><td>${escapeHtml(detail.status || '—')}</td></tr>
-        </tbody>
-      </table>
-      <h3>Trace özeti ve hata analizi</h3>
-      <p>${escapeHtml(analiz.summary_text || 'Özet henüz oluşmadı. Trace durdurulunca analiz üretilir.')}</p>
-      <p><strong>Modül / ekran:</strong> ${escapeHtml(analiz.module_name || '—')} / ${escapeHtml(analiz.screen_id || '—')}</p>
-      <p><strong>Hata zamanı:</strong> ${escapeHtml(String(analiz.error_at || '—'))}</p>
-      <p><strong>Teknik açıklama:</strong> ${escapeHtml(analiz.technical_text || '—')}</p>
-      <p><strong>Muhtemel neden:</strong> ${escapeHtml(analiz.probable_cause || '—')}</p>
-      <p><strong>Kullanıcıya etkisi:</strong> ${escapeHtml(analiz.user_impact || '—')}</p>
-      <p><strong>Tamamlandı:</strong> ${analiz.completed ? 'Evet' : 'Hayır'}</p>
-      <p><strong>Transaction:</strong> ${escapeHtml(analiz.tx_outcome || '—')}</p>
-      <p><strong>Çözüm önerisi:</strong> ${escapeHtml(analiz.suggestion || '—')}</p>
-      <p><strong>İlgili hatalar:</strong> ${escapeHtml((detail.hatalar || []).map((h) => `${h.error_code || ''} ${h.message || ''}`).join(' · ') || 'Yok')}</p>
-      <div class="trace-filter">
-        <label>Olay türü
-          <select id="traceEventFilter">
-            <option value="">Tümü</option>
-            <option value="kullanici">Kullanıcı işlemleri</option>
-            <option value="api">API istekleri</option>
-            <option value="backend">Backend işlemleri</option>
-            <option value="sql">SQL sorguları</option>
-            <option value="uyari">Uyarılar</option>
-            <option value="hata">Hatalar</option>
-            <option value="kritik">Kritik hatalar</option>
-            <option value="yavas">Yavaş işlemler</option>
-          </select>
-        </label>
-        <button type="button" class="btn" data-trace-close="1">Kapat</button>
-        <button type="button" class="btn" id="traceExportBtn">Dışa aktar</button>
+    <div class="trace-card" role="dialog" aria-label="Trace inceleme">
+      <header class="trace-head">
+        <div class="trace-head-main">
+          <div class="trace-head-title">
+            <span class="trace-no">${escapeHtml(detail.trace_no || 'Trace')}</span>
+            <span class="trace-badge trace-badge--${tone}">${escapeHtml(toneText)}</span>
+            <span class="trace-badge trace-badge--plain">${escapeHtml(detail.status || '')}</span>
+          </div>
+          <div class="trace-head-sub">${escapeHtml(detail.started_by || '—')} · ${escapeHtml(traceFmtDate(detail.started_at))}${detail.ended_at ? ` → ${escapeHtml(traceFmtDate(detail.ended_at))}` : ''}</div>
+        </div>
+        <div class="trace-head-actions">
+          <button type="button" class="btn" id="traceExportBtn">Dışa aktar</button>
+          <button type="button" class="btn trace-close" data-trace-close="1" aria-label="Kapat">Kapat</button>
+        </div>
+      </header>
+      <div class="trace-body">
+        <section class="trace-stats">
+          <div class="trace-stat"><span>Süre</span><strong>${escapeHtml(traceFmtDuration(detail.started_at, detail.ended_at))}</strong></div>
+          <div class="trace-stat"><span>Olay</span><strong>${escapeHtml(String(detail.event_count ?? 0))}</strong></div>
+          <div class="trace-stat trace-stat--${errors ? 'bad' : 'ok'}"><span>Hata</span><strong>${errors}</strong></div>
+          <div class="trace-stat trace-stat--${critical ? 'bad' : 'ok'}"><span>Kritik</span><strong>${critical}</strong></div>
+          <div class="trace-stat"><span>Sonuç</span><strong>${escapeHtml(detail.result_text || '—')}</strong></div>
+        </section>
+
+        <section class="trace-panel">
+          <h3>Özet ve hata analizi</h3>
+          <div class="trace-summary trace-summary--${tone}">${escapeHtml(analiz.summary_text || 'Özet henüz oluşmadı. Trace durdurulunca analiz üretilir.')}</div>
+          <dl class="trace-analysis">
+            ${kvRow('Modül / ekran', [analiz.module_name, analiz.screen_id].filter(Boolean).join(' / '))}
+            ${kvRow('Hata zamanı', analiz.error_at ? traceFmtDate(analiz.error_at, true) : '')}
+            ${kvRow('Teknik açıklama', analiz.technical_text)}
+            ${kvRow('Muhtemel neden', analiz.probable_cause)}
+            ${kvRow('Kullanıcıya etkisi', analiz.user_impact)}
+            ${kvRow('Tamamlandı', analiz.completed ? 'Evet' : 'Hayır')}
+            ${kvRow('Transaction', analiz.tx_outcome)}
+            ${kvRow('Çözüm önerisi', analiz.suggestion)}
+            ${kvRow('İlgili hatalar', hatalar.join(' · '))}
+          </dl>
+        </section>
+
+        <section class="trace-panel">
+          <div class="trace-panel-head">
+            <h3>Olay kayıtları <span class="trace-count" id="traceEventCount"></span></h3>
+            <div class="trace-chips" id="traceChips">
+              ${TRACE_GROUPS.map(([v, l], i) => `<button type="button" class="trace-chip${i === 0 ? ' active' : ''}" data-trace-group="${v}">${l}</button>`).join('')}
+            </div>
+          </div>
+          <div class="trace-table-wrap">
+            <table class="trace-table">
+              <thead><tr><th>#</th><th>Saat</th><th>Tür</th><th>İşlem</th><th>Ekran</th><th>Süre</th><th>HTTP</th></tr></thead>
+              <tbody id="traceEventBody"></tbody>
+            </table>
+            <div class="trace-empty" id="traceEmpty" hidden>Bu filtreye uygun olay yok.</div>
+          </div>
+          <div class="trace-more"><button type="button" class="btn" id="traceMoreBtn" hidden>Daha fazla yükle</button></div>
+          <p class="trace-hint">Ayrıntı için satıra tıklayın. SQL, parametre, hata ve stack bilgisi satırın altında açılır.</p>
+        </section>
       </div>
-      <h3>Ham teknik kayıtlar</h3>
-      <div style="max-height:280px;overflow:auto">
-        <table>
-          <thead><tr>
-            <th>Sıra</th><th>Zaman</th><th>Tür</th><th>İşlem</th><th>Ekran</th><th>Endpoint</th><th>Servis</th>
-            <th>SQL</th><th>Parametre</th><th>Sorgu süresi</th><th>Süre</th><th>HTTP</th><th>Hata kodu</th>
-            <th>Hata</th><th>Stack</th><th>Transaction</th><th>Correlation</th><th>Request</th>
-          </tr></thead>
-          <tbody id="traceEventBody">${rows}</tbody>
-        </table>
-      </div>
-      <div id="traceAround"></div>
     </div>
   </div>`;
   document.body.insertAdjacentHTML('beforeend', html);
   const dlg = document.getElementById('traceDetailDlg');
+  const body = document.getElementById('traceEventBody');
+  const moreBtn = document.getElementById('traceMoreBtn');
+  const emptyBox = document.getElementById('traceEmpty');
+  const countEl = document.getElementById('traceEventCount');
+  const cache = new Map();
+  const state2 = { group: '', page: 1, total: 0, loaded: 0 };
+
+  const paint = (list, append) => {
+    list.forEach((ev) => cache.set(String(ev.id), ev));
+    const rowsHtml = list.map(traceEventRow).join('');
+    if (append) body.insertAdjacentHTML('beforeend', rowsHtml); else body.innerHTML = rowsHtml;
+    state2.loaded = body.querySelectorAll('tr.trace-ev').length;
+    emptyBox.hidden = state2.loaded > 0;
+    moreBtn.hidden = state2.loaded >= state2.total;
+    countEl.textContent = `(${state2.loaded} / ${state2.total})`;
+  };
+  state2.total = Number(events.toplam ?? (events.kayitlar || []).length);
+  paint(events.kayitlar || [], false);
+
+  const load = async (group, page, append) => {
+    const r = await api(`/trace/${id}/olaylar?limit=${PAGE}&page=${page}${group ? `&grup=${encodeURIComponent(group)}` : ''}`);
+    state2.group = group;
+    state2.page = page;
+    state2.total = Number(r.toplam ?? (r.kayitlar || []).length);
+    paint(r.kayitlar || [], append);
+  };
+
+  const onKey = (e) => { if (e.key === 'Escape') { dlg.remove(); document.removeEventListener('keydown', onKey); } };
+  document.addEventListener('keydown', onKey);
+
   dlg.addEventListener('click', async (e) => {
-    if (e.target.closest('[data-trace-close]')) dlg.remove();
-    const row = e.target.closest('[data-trace-event]');
-    if (row && (row.getAttribute('data-severity') === 'hata' || row.getAttribute('data-severity') === 'kritik')) {
-      const around = await api(`/trace/${id}/olaylar/${row.getAttribute('data-trace-event')}/cevre`);
-      const box = document.getElementById('traceAround');
-      if (box) box.innerHTML = `<h4>Hata çevresi</h4><pre>${escapeHtml((around || []).map((ev) => `${ev.seq_no} ${ev.event_type} ${ev.user_action || ''} ${ev.error_message || ''}`).join('\n'))}</pre>`;
+    if (e.target.closest('[data-trace-close]')) {
+      dlg.remove();
+      document.removeEventListener('keydown', onKey);
+      return;
     }
-  });
-  document.getElementById('traceEventFilter')?.addEventListener('change', async (e) => {
-    const grup = e.target.value;
-    const next = await api(`/trace/${id}/olaylar?limit=100&page=1${grup ? `&grup=${encodeURIComponent(grup)}` : ''}`);
-    const body = document.getElementById('traceEventBody');
-    if (!body) return;
-    body.innerHTML = (next.kayitlar || []).map((ev) => `<tr data-trace-event="${ev.id}" data-severity="${escapeAttr(ev.severity || '')}"><td>${escapeHtml(String(ev.seq_no))}</td><td>${escapeHtml(String(ev.event_at || ''))}</td><td>${escapeHtml(ev.event_type || '')}</td><td>${escapeHtml(ev.user_action || '')}</td><td colspan="14">${escapeHtml(ev.endpoint || ev.sql_command || '')}</td></tr>`).join('');
-  });
-  document.getElementById('traceExportBtn')?.addEventListener('click', async () => {
-    const out = await api(`/trace/${id}/disa-aktar`);
-    toast(`Dışa aktarıldı: ${(out.olaylar || []).length} olay`);
+    const chip = e.target.closest('[data-trace-group]');
+    if (chip) {
+      dlg.querySelectorAll('.trace-chip').forEach((c) => c.classList.toggle('active', c === chip));
+      await load(chip.getAttribute('data-trace-group') || '', 1, false).catch((err) => toast(err.message));
+      return;
+    }
+    if (e.target.closest('#traceMoreBtn')) {
+      await load(state2.group, state2.page + 1, true).catch((err) => toast(err.message));
+      return;
+    }
+    if (e.target.closest('#traceExportBtn')) {
+      const out = await api(`/trace/${id}/disa-aktar`).catch((err) => { toast(err.message); return null; });
+      if (!out) return;
+      const blob = new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${detail.trace_no || 'trace'}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      toast(`Dışa aktarıldı: ${(out.olaylar || []).length} olay`);
+      return;
+    }
+    const aroundBtn = e.target.closest('[data-trace-around]');
+    if (aroundBtn) {
+      const evId = aroundBtn.getAttribute('data-trace-around');
+      const box = aroundBtn.parentElement.querySelector('.trace-around');
+      const around = await api(`/trace/${id}/olaylar/${evId}/cevre`).catch((err) => { toast(err.message); return null; });
+      if (box && around) {
+        box.innerHTML = `<div class="trace-pre-label">Hata çevresi</div><pre>${escapeHtml(around.map((x) => `${x.seq_no}  ${traceFmtTime(x.event_at)}  ${x.event_type}  ${x.user_action || ''}  ${x.error_message || ''}`).join('\n'))}</pre>`;
+      }
+      return;
+    }
+    const row = e.target.closest('tr.trace-ev');
+    if (row) {
+      const next = row.nextElementSibling;
+      if (next && next.classList.contains('trace-ev-open')) {
+        next.remove();
+        row.classList.remove('is-open');
+        return;
+      }
+      const ev = cache.get(row.getAttribute('data-trace-event'));
+      if (!ev) return;
+      const bad = ev.severity === 'hata' || ev.severity === 'kritik';
+      const extra = bad ? `<div><button type="button" class="btn" data-trace-around="${ev.id}">Hata çevresini göster</button><div class="trace-around"></div></div>` : '';
+      row.classList.add('is-open');
+      row.insertAdjacentHTML('afterend', `<tr class="trace-ev-open"><td colspan="7">${traceEventDetail(ev, extra)}</td></tr>`);
+    }
   });
 }
 

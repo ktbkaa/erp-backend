@@ -992,33 +992,31 @@ async function tracePdf() {
   ], [140, 371]);
 
   h2(doc, '4. İnceleme penceresi');
-  p(doc, 'Listede satır seçilip İncele düğmesine basılınca veya satıra çift tıklanınca inceleme penceresi açılır. Pencere başlığında iz numarası ve durum vardır. Pencerenin üstünde iz bilgisi (başlatan, durduran, başlangıç, bitiş, olay ve hata sayıları, sonuç) ile özet ve hata analizi, altında olay kayıtları yer alır.');
+  p(doc, 'Listede satır seçilip İncele düğmesine basılınca veya satıra çift tıklanınca inceleme penceresi açılır. Pencere üç bölümden oluşur: üstte iz bilgisi ve sayaçlar, ortada özet ve hata analizi, altta olay kayıtları. Esc tuşu veya Kapat pencereyi kapatır.');
   shot(doc, 'trace-detay.png', 'Şekil 3. TRC-20261211-2FDE05 kaydının inceleme penceresi.');
-  table(doc, ['Alan', 'Anlamı'], [
-    ['Sıra', 'Olayın iz içindeki sırası'],
-    ['Zaman', 'Olayın zamanı'],
-    ['Tür', 'Kullanıcı işlemi, API, SQL, uyarı veya hata'],
-    ['İşlem', 'Yapılan işlem. Örnek: Trace başlatıldı'],
-    ['Ekran', 'İşlemin yapıldığı ekran'],
-    ['Endpoint', 'Çağrılan adres'],
-    ['Servis', 'İşi yürüten servis veya denetleyici'],
-    ['SQL', 'Çalışan sorgu metni'],
-    ['Parametre', 'Maskelenmiş sorgu parametreleri'],
-    ['Sorgu süresi', 'SQL süresinin milisaniye değeri'],
-    ['Süre', 'İstek süresinin milisaniye değeri'],
-    ['HTTP', 'Yanıt kodu'],
-    ['Hata kodu', 'Hata kodu'],
-    ['Hata', 'Hata metni'],
-    ['Stack', 'Hata yığını'],
-    ['Transaction', 'İşlemin kayıt durumu'],
-    ['Correlation', 'İlişkili işlem anahtarı'],
-    ['Request', 'İstek anahtarı'],
-  ], [120, 391]);
-  p(doc, 'Olay türü listesi tüm kayıtları, kullanıcı işlemlerini, API isteklerini, arka uç işlemlerini, SQL sorgularını, uyarıları, hataları, kritik hataları veya yavaş işlemleri gösterir. Yavaş SQL için 500 ms, yavaş istek için 2000 ms eşiği kullanılır.');
-  p(doc, 'Hata veya kritik hata satırına tıklanınca aynı izin önceki ve sonraki olayları Hata çevresi başlığı altında listelenir.');
+  table(doc, ['Bölüm', 'İçerik'], [
+    ['Başlık', 'İz numarası, hata durumu (Hatasız, Hata var, Kritik hata var, İzleme sürüyor), iz durumu, başlatan kullanıcı ve başlangıç/bitiş zamanı'],
+    ['Sayaçlar', 'Süre, olay sayısı, hata sayısı, kritik hata sayısı ve sonuç'],
+    ['Özet ve hata analizi', 'Renkli özet kutusu ile modül/ekran, hata zamanı, teknik açıklama, muhtemel neden, kullanıcıya etkisi, tamamlanma, transaction, çözüm önerisi ve ilgili hatalar'],
+    ['Olay kayıtları', 'Saat, tür, işlem, ekran, süre ve HTTP kodu. Hata satırları renkli işaretlenir.'],
+  ], [130, 381]);
+  p(doc, 'Olay kayıtları ilk 100 olayla açılır. Daha fazla yükle düğmesi sonraki olayları getirir. Başlığın yanında yüklenen ve toplam olay sayısı görünür.');
+  shot(doc, 'trace-olay-detay.png', 'Şekil 4. Hata filtresi, açılmış olay satırı ve hata çevresi.');
+  table(doc, ['Süzgeç', 'Gösterdiği olaylar'], [
+    ['Tümü', 'Tüm olaylar'],
+    ['Kullanıcı', 'Kullanıcının ekranda yaptığı işlemler'],
+    ['API', 'API istekleri ve yanıtları'],
+    ['Backend', 'Servis ve arka uç işlemleri'],
+    ['SQL', 'Çalışan sorgular'],
+    ['Uyarı', 'Uyarı düzeyindeki olaylar'],
+    ['Hata', 'Hata olayları'],
+    ['Kritik', 'Kritik hata olayları'],
+    ['Yavaş', 'Yavaş SQL (500 ms üstü) ve yavaş istekler (2000 ms üstü)'],
+  ], [130, 381]);
+  p(doc, 'Bir satıra tıklanınca satırın altında ayrıntı açılır. Ayrıntıda tür, önem, ekran, yöntem, adres, servis, tablo, SQL komutu, etkilenen satır, süre, HTTP kodu, hata kodu, transaction, correlation ve istek anahtarı görünür. Varsa hata mesajı, SQL metni, SQL parametreleri ve stack ayrı kutularda gösterilir. Hata satırında Hata çevresini göster düğmesi aynı izin önceki ve sonraki olaylarını listeler. Parametre ve anahtar değerleri maskelenmiş görünür.');
 
-  h2(doc, '5. Özet ve hata analizi');
-  shot(doc, 'trace-analiz.png', 'Şekil 4. Trace özeti ve hata analizi bölümü.');
+  h2(doc, '5. Hata analizi alanları');
+  shot(doc, 'trace-analiz.png', 'Şekil 5. Hata içeren bir izin özeti ve analizi.');
   table(doc, ['Alan', 'Anlamı'], [
     ['Özet', 'İzin kısa sonucu. Hata yoksa işlem akışının kaydedildiği yazılır.'],
     ['Modül / ekran', 'Hatanın veya izlenen işin modülü ve ekranı'],
@@ -1031,10 +1029,10 @@ async function tracePdf() {
     ['Çözüm önerisi', 'Analizin önerdiği kontrol'],
     ['İlgili hatalar', 'İze bağlı hata kodu ve metinleri'],
   ], [130, 381]);
-  p(doc, 'Özet, iz durdurulunca üretilir. Açık izde özet henüz oluşmamış olabilir.');
+  p(doc, 'Özet, iz durdurulunca üretilir. Açık izde özet henüz oluşmamış olabilir. Boş alanlar çizgi ile gösterilir.');
 
   h2(doc, '6. Dışa aktarma, saklama ve yetki');
-  p(doc, 'İnceleme penceresindeki Dışa aktar, iz kaydını indirir. Maskelenmiş değerler dışa aktarımda da maskeli kalır. Liste İncele ile açılır; bu ekranda yeni kayıt formu yoktur.');
+  p(doc, 'İnceleme penceresindeki Dışa aktar, iz kaydını JSON dosyası olarak indirir. Maskelenmiş değerler dışa aktarımda da maskeli kalır. Liste İncele ile açılır; bu ekranda yeni kayıt formu yoktur.');
   p(doc, 'İz kayıtları varsayılan olarak 90 gün tutulur. Süre ortam ayarıyla değiştirilebilir. İz tablolarına yazma işlemi yeniden izlenmez; aksi halde kayıt kendini çoğaltır.');
   p(doc, 'Trace ekranı Sistem modülündedir. İz başlatma ve inceleme oturumdaki kullanıcıya göre yapılır.');
 
@@ -1050,8 +1048,8 @@ async function tracePdf() {
     'Sistem → Trace İzleme ekranını açın.',
     'İz numarası, kullanıcı veya tarih ile kaydı bulun.',
     'Satırı seçip İncele düğmesine basın veya satıra çift tıklayın.',
-    'Olay türü listesinden hata, SQL veya yavaş işlemleri süzün.',
-    'Hata satırına tıklayıp çevresindeki olayları okuyun.',
+    'Olay kayıtlarında Hata, SQL veya Yavaş süzgecini seçin.',
+    'Hata satırına tıklayıp Hata çevresini göster ile çevresindeki olayları okuyun.',
     'Özet, muhtemel neden ve çözüm önerisini kontrol edin.',
     'Gerekirse Dışa aktar ile kaydı indirin.',
   ]);
@@ -1069,7 +1067,7 @@ async function tracePdf() {
   table(doc, ['Durum', 'Ne kontrol edilir'], [
     ['Listede kayıt yok', 'İzin başlatılıp durdurulduğu ve filtrenin boş olduğu'],
     ['Özet henüz oluşmadı', 'İzin durdurulduğu'],
-    ['Olay görünmüyor', 'Olay türü filtresinin Tümü olduğu'],
+    ['Olay görünmüyor', 'Süzgecin Tümü olduğu ve Daha fazla yükle ile sonraki olayların getirildiği'],
     ['Değerler yıldızlı', 'Hassas alanın maskelendiği'],
     ['Trace Durdur görünmüyor', 'Aktif izin olmadığı'],
   ], [170, 341]);
