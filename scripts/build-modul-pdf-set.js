@@ -1146,8 +1146,9 @@ async function kullaniciPdf() {
   ]);
 
   h2(doc, '4. Kullanıcı Takip listesi');
-  p(doc, 'Liste açık oturumları gösterir. Üstteki özet lisans kullanımını ve oturum sayılarını verir: kapasite, kullanılan, boş, oran, aktif, pasif, askıda ve kopuk.');
-  shot(doc, 'takip-liste.png', 'Şekil 6. Kullanıcı Takip listesi ve lisans özeti.');
+  p(doc, 'Liste açık oturumları gösterir. Lisans kullanımı ve oturum sayıları listede değil, sağ üstteki Ayarlar menüsündeki Lisans ve Oturum Durumu penceresinde görünür.');
+  shot(doc, 'takip-liste.png', 'Şekil 6. Kullanıcı Takip listesi.');
+  shot(doc, 'lisans-oturum-durumu.png', 'Şekil 6a. Ayarlar → Lisans ve Oturum Durumu. Kapasite, kullanılan, boş, doluluk, aktif, pasif, askıda ve kopuk sayıları.');
   table(doc, ['Kolon', 'Anlamı'], [
     ['Kullanıcı adı', 'Oturumu açan kullanıcı'],
     ['Sicil', 'Bağlı personel sicili'],
@@ -1255,7 +1256,7 @@ async function kullaniciPdf() {
   h3(doc, 'Oturumu izlemek');
   steps(doc, [
     'Sistem → Kullanıcı Takip ekranını açın.',
-    'Üstteki özette kapasite, kullanılan lisans ve aktif oturum sayısını okuyun.',
+    'Ayarlar → Lisans ve Oturum Durumu penceresinde kapasite, kullanılan lisans ve aktif oturum sayısını okuyun.',
     'Kullanıcı adı, firma veya durum ile süzün.',
     'İncele ile oturumun kullanıcı adını ve durumunu görün.',
     'Satıra sağ tıklayıp oturum bilgisi, oturum geçmişi veya işlem geçmişini açın.',
@@ -1283,7 +1284,7 @@ async function kullaniciPdf() {
   steps(doc, [
     'Sistem Lisansları ekranında geçerli lisansı, kullanıcı sınırını ve bitiş tarihini kontrol edin.',
     'Firma Lisans Atamaları ekranında lisansın firmaya bağlı olduğunu ve koltuk sayısını kontrol edin.',
-    'Yeni giriş reddedilirse Kullanıcı Takip özetindeki kullanılan kapasiteyi kontrol edin.',
+    'Yeni giriş reddedilirse Ayarlar → Lisans ve Oturum Durumu penceresindeki kullanılan kapasiteyi kontrol edin.',
     'Kapanmış oturumların lisansı bıraktığını listeden doğrulayın.',
   ]);
 

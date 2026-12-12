@@ -7789,3 +7789,6 @@ html .screen-view > .action-bar { align-self: start; }
   .trace-kv { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .trace-a-row { grid-template-columns: 7rem minmax(0, 1fr); }
 }
+
+.lic-bar { height: 0.55rem; border-radius: 999px; background: var(--line); overflow: hidden; }
+.lic-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }

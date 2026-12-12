@@ -17119,24 +17119,61 @@ function watchScreenShare(sessionId) {
   }, 2000);
 }
 
-async function renderSessionSummary() {
+async function openLicenseStatusDialog() {
+  let ozet;
   try {
-    const ozet = await api('/kullanici-takip/ozet');
-    let box = document.getElementById('sessionSummary');
-    const host = document.querySelector('#listPane .list-pane-head') || document.getElementById('listPane');
-    if (!box && host) {
-      box = document.createElement('div');
-      box.id = 'sessionSummary';
-      host.appendChild(box);
-    }
-    if (box) {
-      box.textContent = `${ozet.lisans_gosterim} · kapasite ${ozet.lisans_kapasite} · kullanılan ${ozet.lisans_kullanilan} · boş ${ozet.lisans_bos} · oran %${ozet.lisans_oran} · aktif ${ozet.aktif} · pasif ${ozet.pasif} · askıda ${ozet.askida} · kopuk ${ozet.koptu}`;
-    }
-  } catch (_) { /* özet yetkisi yoksa liste yine açılır */ }
+    ozet = await api('/kullanici-takip/ozet');
+  } catch (err) {
+    toast(err.message || 'Lisans ve oturum bilgisi alınamadı.');
+    return;
+  }
+  document.getElementById('licenseStatusDlg')?.remove();
+  const cell = (label, value, tone = '') => `<div class="trace-stat${tone ? ` trace-stat--${tone}` : ''}"><span>${escapeHtml(label)}</span><strong>${escapeHtml(String(value ?? '—'))}</strong></div>`;
+  const doluluk = Math.min(100, Number(ozet.lisans_oran) || 0);
+  const html = `<div id="licenseStatusDlg" class="theme-modal trace-dlg">
+    <div class="theme-modal-backdrop" data-lic-close="1"></div>
+    <div class="trace-card" role="dialog" aria-label="Lisans ve oturum durumu" style="width:min(36rem, calc(100vw - 2rem))">
+      <header class="trace-head">
+        <div class="trace-head-main">
+          <div class="trace-head-title"><span class="trace-no" style="font-family:inherit">Lisans ve oturum durumu</span></div>
+          <div class="trace-head-sub">${escapeHtml(ozet.lisans_gosterim || '')}</div>
+        </div>
+        <div class="trace-head-actions"><button type="button" class="btn" data-lic-close="1">Kapat</button></div>
+      </header>
+      <div class="trace-body">
+        <section class="trace-panel">
+          <h3>Eşzamanlı kullanıcı lisansı</h3>
+          <div class="lic-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${doluluk}"><span style="width:${Math.max(doluluk, 1)}%"></span></div>
+          <div class="trace-stats" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:.7rem">
+            ${cell('Kapasite', ozet.lisans_kapasite)}
+            ${cell('Kullanılan', ozet.lisans_kullanilan)}
+            ${cell('Boş', ozet.lisans_bos)}
+            ${cell('Doluluk', `%${ozet.lisans_oran}`)}
+          </div>
+        </section>
+        <section class="trace-panel">
+          <h3>Açık oturumlar</h3>
+          <div class="trace-stats" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+            ${cell('Aktif', ozet.aktif)}
+            ${cell('Pasif', ozet.pasif)}
+            ${cell('Askıda', ozet.askida)}
+            ${cell('Kopuk', ozet.koptu, Number(ozet.koptu) ? 'bad' : '')}
+          </div>
+          <p class="trace-hint">Ayrıntı ve müdahale için Sistem → Kullanıcı Takip ekranını kullanın.</p>
+        </section>
+      </div>
+    </div>
+  </div>`;
+  document.body.insertAdjacentHTML('beforeend', html);
+  const dlg = document.getElementById('licenseStatusDlg');
+  const onKey = (e) => { if (e.key === 'Escape') { dlg.remove(); document.removeEventListener('keydown', onKey); } };
+  document.addEventListener('keydown', onKey);
+  dlg.addEventListener('click', (e) => {
+    if (e.target.closest('[data-lic-close]')) { dlg.remove(); document.removeEventListener('keydown', onKey); }
+  });
 }
 
 function renderList(screen) {
-  if (screen?.id === 'kullanici-takip') renderSessionSummary();
   const head = $('#dataHead');
   const body = $('#dataBody');
   const cols = listColumns(screen);
@@ -29043,6 +29080,13 @@ function bindUiPrefsEvents() {
         e.stopPropagation();
         applyUiAppearance(appearanceBtn.getAttribute('data-set-appearance'));
         toggleSettingsMenu(false);
+        return;
+      }
+      if (e.target.closest('#btnLicenseStatus')) {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleSettingsMenu(false);
+        openLicenseStatusDialog();
         return;
       }
       if (e.target.closest('#btnOpenThemes')) {
