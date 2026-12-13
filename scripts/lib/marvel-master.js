@@ -285,9 +285,9 @@ async function seedMasterData(client, ctx) {
 
   // Stok tipine göre depo bağları. Yanlış depoya giriş STOK_DEPO_YOK üretmelidir.
   const allowedFor = (it) => {
-    if (it.item_type === 'Mamul') return [wh.mam, wh.svk].filter(Boolean);
-    if (it.item_type === 'YariMamul') return [wh.dok_wip, wh.cnc_wip, wh.hmd].filter(Boolean);
-    return [wh.hmd, wh.dok_wip, wh.cnc_wip].filter(Boolean);
+    if (it.item_type === 'Mamul') return [wh.mam, wh.svk, wh.dok_wip, wh.cnc_wip, wh.ckk].filter(Boolean);
+    if (it.item_type === 'YariMamul') return [wh.dok_wip, wh.cnc_wip, wh.hmd, wh.gkk, wh.ckk, wh.mam].filter(Boolean);
+    return [wh.giris, wh.gkk, wh.hmd, wh.dok_wip, wh.cnc_wip].filter(Boolean);
   };
   const marvelWhIds = [wh.giris, wh.hmd, wh.dok_wip, wh.cnc_wip, wh.mam, wh.gkk, wh.ckk, wh.svk]
     .filter(Boolean)

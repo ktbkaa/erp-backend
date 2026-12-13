@@ -250,6 +250,14 @@ router.post('/:id/onayla', async (req, res) => {
                 const accepted = Number(s.accepted_quantity);
                 if (accepted <= 0) continue;
 
+                // Kalite kontrollü stokta mal kabul stoku Kalitede girer; çıkış o statüden yapılır.
+                const kalitedeBakiye = await client.query(
+                    `SELECT COALESCE(SUM(quantity), 0) AS q FROM stock_balances
+                     WHERE warehouse_id=$1 AND item_id=$2 AND stock_status='Kalitede'
+                       AND ($3::int IS NULL OR lot_id=$3)`,
+                    [belge.source_warehouse_id, s.item_id, s.lot_id || null],
+                );
+                const kalitedenCik = Number(kalitedeBakiye.rows[0].q) + 1e-9 >= accepted;
                 const tr = await transferBetweenWarehouses(client, {
                     kaynakDepoId: belge.source_warehouse_id,
                     hedefDepoId: gkk.id,
@@ -257,7 +265,8 @@ router.post('/:id/onayla', async (req, res) => {
                     stokId: s.item_id,
                     quantity: accepted,
                     uom_code: s.uom_code,
-                    stokStatu: 'Kullanilabilir',
+                    stokStatu: kalitedenCik ? 'Kalitede' : 'Kullanilabilir',
+                    statuCikisIzin: kalitedenCik,
                     partiId: s.lot_id || null,
                     belgeTipi: 'GIRIS_KONTROL',
                     belgeId: Number(req.params.id),
