@@ -2,10 +2,15 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 
 router.get('/', async (req, res, next) => {
   try {
-    const r = await pool.query(`SELECT * FROM account_determination_rules ORDER BY id`);
+    const firmaId = companyIdFromReq(req);
+    const r = await pool.query(
+      `SELECT * FROM account_determination_rules WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id`,
+      [firmaId],
+    );
     res.json(r.rows);
   } catch (err) {
     next(err);
@@ -21,11 +26,12 @@ router.post('/', async (req, res, next) => {
     const r = await pool.query(
       `
       INSERT INTO account_determination_rules
-        (rule_code, document_type, debit_account_code, credit_account_code, description, is_active)
-      VALUES ($1,$2,$3,$4,$5,COALESCE($6,TRUE))
+        (rule_code, document_type, debit_account_code, credit_account_code, description, is_active, company_id)
+      VALUES ($1,$2,$3,$4,$5,COALESCE($6,TRUE),$7)
       RETURNING *
       `,
-      [rule_code, document_type, debit_account_code || null, credit_account_code || null, description || null, is_active]
+      [rule_code, document_type, debit_account_code || null, credit_account_code || null, description || null, is_active,
+        Number(req.body?.company_id) || companyIdFromReq(req) || null]
     );
     res.status(201).json(r.rows[0]);
   } catch (err) {

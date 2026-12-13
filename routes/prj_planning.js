@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 const pool = require('../db');
 
 /** Gantt sürükle-bırak: tarih / süre güncelle */
@@ -51,7 +52,15 @@ router.post('/gantt/reschedule', async (req, res, next) => {
 /** Gantt / timeline veri seti */
 router.get('/gantt', async (req, res, next) => {
   try {
-    const projectId = req.query.project_id;
+    let projectId = req.query.project_id;
+    if (!projectId) {
+      const firmaId = companyIdFromReq(req);
+      const ilk = await pool.query(
+        `SELECT id FROM projects WHERE ($1::int IS NULL OR company_id=$1) AND COALESCE(is_active, TRUE) ORDER BY id DESC LIMIT 1`,
+        [firmaId],
+      );
+      projectId = ilk.rows[0]?.id || null;
+    }
     if (!projectId) {
       return res.json({
         needs_project: true,
@@ -158,26 +167,27 @@ router.get('/calendar', async (req, res, next) => {
 /** Backlog (öncelik / rank) */
 router.get('/backlog', async (req, res, next) => {
   try {
-    const projectId = req.query.project_id;
-    if (!projectId) {
-      // Liste ekranı dizi bekler; proje seçici masterFields'ta
-      return res.json([]);
-    }
+    const projectId = req.query.project_id || null;
+    // Proje seçilmediyse seçili firmanın tüm projelerinin backlog'u listelenir
+    const firmaId = projectId ? null : companyIdFromReq(req);
     const r = await pool.query(
       `
       SELECT w.*, s.status_code, s.status_name, pr.priority_code, pr.rank_no,
              t.type_code, t.type_name
       FROM work_items w
+      JOIN projects p ON p.id = w.project_id
       LEFT JOIN prj_work_item_statuses s ON s.id = w.status_id
       LEFT JOIN prj_work_item_priorities pr ON pr.id = w.priority_id
       LEFT JOIN prj_work_item_types t ON t.id = w.type_id
-      WHERE w.project_id=$1 AND w.is_active=TRUE
+      WHERE ($1::int IS NOT NULL AND w.project_id=$1 OR $1::int IS NULL AND ($2::int IS NULL OR p.company_id=$2))
+        AND w.is_active=TRUE
         AND w.sprint_id IS NULL
         AND COALESCE(s.is_done,FALSE)=FALSE
         AND COALESCE(s.is_cancelled,FALSE)=FALSE
-      ORDER BY w.backlog_rank NULLS LAST, pr.rank_no NULLS LAST, w.id
+      ORDER BY p.id DESC, w.backlog_rank NULLS LAST, pr.rank_no NULLS LAST, w.id
+      LIMIT 500
       `,
-      [projectId]
+      [projectId, firmaId]
     );
     res.json(r.rows);
   } catch (err) {

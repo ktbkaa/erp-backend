@@ -6,6 +6,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { defaultMrpParametre } = require('../src/services/mrpService');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 
 function num(v) {
   const n = Number(v);
@@ -50,11 +51,16 @@ function pushRow(rows, row) {
 
 router.get('/', async (req, res, next) => {
   try {
-    const runIdQ = num(req.query.run_id);
+    let runIdQ = num(req.query.run_id);
     const runNoQ = req.query.run_no ? String(req.query.run_no).trim() : '';
-    // Ekran açılışında boş liste; filtre uygulanınca çalışma no zorunlu
     if (!runIdQ && !runNoQ) {
-      return res.json([]);
+      const firmaId = companyIdFromReq(req) || num(req.query.company_id);
+      const son = await pool.query(
+        `SELECT id FROM mrp_runs WHERE ($1::int IS NULL OR company_id = $1) ORDER BY id DESC LIMIT 1`,
+        [firmaId || null]
+      );
+      if (!son.rows[0]) return res.json([]);
+      runIdQ = Number(son.rows[0].id);
     }
 
     const runRes = runIdQ

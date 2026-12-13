@@ -769,7 +769,7 @@ async function runMonthEnd(ctx) {
 
   if (ctx.cycle >= 4 && !ctx.iadeYapildi) {
     const irs = (await pool.query(
-      `SELECT id FROM delivery_notes WHERE company_id=$1 AND status='Onayli' AND delivery_note_type <> 'IADE'
+      `SELECT id FROM delivery_notes WHERE company_id=$1 AND status IN ('Onayli','FaturayaDonustu') AND delivery_note_type <> 'IADE'
        ORDER BY id DESC LIMIT 1`,
       [firma.id],
     )).rows[0];

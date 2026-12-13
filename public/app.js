@@ -1859,7 +1859,7 @@ const MODULES = [
         crud: false,
         readOnly: true,
         hideActions: true,
-        banner: 'Seçilen stok için tüm hareketleri işlem sırasıyla listeler. Depo ve firma isteğe bağlıdır. Sağ tık → hareket kaynağı.',
+        banner: 'Stok seçilirse o stokun tüm hareketlerini işlem sırasıyla, seçilmezse firmanın son 300 hareketini listeler. Depo ve tarih isteğe bağlıdır. Sağ tık → hareket kaynağı.',
         contextMenu: [
           { id: 'kaynak-belge', label: 'Hareket kaynağına git' },
           { id: 'stok-hareket-ac', label: 'Stok hareketini aç' },
@@ -1873,7 +1873,6 @@ const MODULES = [
             valueKey: 'id',
             labelKey: 'item_name',
             codeKey: 'item_code',
-            required: true,
             queryParam: true,
           },
           {
@@ -4257,7 +4256,7 @@ const MODULES = [
         hideActions: true,
         listExportActions: true,
         reportPdfAction: true,
-        banner: 'MRP çalışma no zorunlu. Tahmin, MPS, bağımsız ihtiyaç, öneri, stok hareketi ve açık SA/IE satırlarını birleştirir. PDF / Excel / Word araç çubuğundan veya sağ tık menüsünden alınır.',
+        banner: 'MRP çalışması seçilmezse firmanın son çalışması gösterilir. Tahmin, MPS, bağımsız ihtiyaç, öneri, stok hareketi ve açık SA/IE satırlarını birleştirir. PDF / Excel / Word araç çubuğundan veya sağ tık menüsünden alınır.',
         filters: [
           {
             key: 'run_id',
@@ -4267,7 +4266,6 @@ const MODULES = [
             valueKey: 'id',
             labelKey: 'description',
             codeKey: 'run_no',
-            required: true,
             queryParam: true,
           },
           {
@@ -6755,10 +6753,11 @@ const MODULES = [
         businessNameEn: 'ReceivablesPayablesAgingReport',
         title: 'Cari Yaşlandırma',
         endpoint: '/finans-yaslandirma',
+        presetFilters: { yon: 'alacak' },
         crud: false,
         codeField: 'partner_code',
         nameField: 'partner_name',
-        listDataKey: 'satirlar',
+        listResponseKey: 'satirlar',
         filters: [
           {
             key: 'yon',
@@ -9756,7 +9755,7 @@ const MODULES = [
       { id: 'doc-klasorler', title: 'Klasör Tanımları', endpoint: '/api/dokuman-klasorleri', crud: true, codeField: 'id', nameField: 'klasor_adi', filters: [{ key: 'klasor_adi', label: 'Klasör' }], columns: [{ key: 'klasor_adi', label: 'Klasör' }, { key: 'klasor_tipi', label: 'Tip' }, { key: 'ust_klasor_id', label: 'Üst klasör' }], masterFields: [{ key: 'klasor_adi', label: 'Klasör adı', required: true }, { key: 'ust_klasor_id', label: 'Üst klasör', type: 'number' }, { key: 'klasor_tipi', label: 'Klasör tipi', type: 'select', options: ['GENEL', 'OZEL_KULLANICI'] }], defaults: { klasor_tipi: 'GENEL' }, detailFields: [], detailKey: null },
       { id: 'doc-kurallar', title: 'Uygulama Doküman Kuralları', endpoint: '/api/uygulama-dokuman-kurallari', crud: true, codeField: 'modul_kodu', nameField: 'modul_kodu', filters: [{ key: 'modul_kodu', label: 'Modül' }], columns: [{ key: 'modul_kodu', label: 'Modül' }, { key: 'ust_modul_kodu', label: 'Üst modül' }, { key: 'ust_baglanti_alani', label: 'Üst alan' }], masterFields: [{ key: 'modul_kodu', label: 'Modül kodu', required: true }, { key: 'izinli_dokuman_tipleri', label: 'İzinli tipler' }, { key: 'ust_modul_kodu', label: 'Üst modül' }, { key: 'ust_baglanti_alani', label: 'Üst bağlantı alanı' }], defaults: {}, detailFields: [], detailKey: null },
       { id: 'doc-dokumanlar', title: 'Doküman Yönetimi', endpoint: '/api/dokumanlar', crud: true, codeField: 'dokuman_no', nameField: 'dosya_adi', filters: [{ key: 'dokuman_no', label: 'Doküman no' }, { key: 'dosya_adi', label: 'Dosya adı' }, { key: 'dokuman_tipi', label: 'Tip' }, { key: 'durum', label: 'Durum', type: 'select', options: ['', 'AKTIF', 'ARSIV', 'COP_KUTUSU', 'SURESI_YAKLASAN'], queryParam: true }, { key: 'q', label: 'Arama', queryParam: true }], columns: [{ key: 'dokuman_no', label: 'Doküman no', mono: true }, { key: 'dosya_adi', label: 'Doküman adı' }, { key: 'dokuman_tipi', label: 'Tip' }, { key: 'firma_kodu', label: 'Firma' }, { key: 'kaynak_modul', label: 'İlgili modül' }, { key: 'kaynak_kodu', label: 'İlgili kayıt' }, { key: 'aktif_revizyon_no', label: 'Revizyon' }, { key: 'olusturan', label: 'Oluşturan' }, { key: 'olusturma_tarihi', label: 'Oluşturma tarihi' }, { key: 'gecerlilik_bitis_tarihi', label: 'Geçerlilik' }, { key: 'ocr_durumu', label: 'OCR' }], masterFields: [{ key: 'dokuman_tipi', label: 'Doküman tipi', required: true }, { key: 'dosya_adi', label: 'Dosya adı' }, { key: 'icerik_base64', label: 'Dosya', type: 'file', required: true }, { key: 'aciklama', label: 'Açıklama' }, { key: 'hashtags', label: 'Hashtag' }, { key: 'etiket_json', label: 'Etiket değerleri' }, { key: 'klasor_id', label: 'Klasör', type: 'number' }, { key: 'kaynak_modul', label: 'ERP modül' }, { key: 'kaynak_id', label: 'ERP kayıt', type: 'number' }, { key: 'kaynak_kodu', label: 'ERP kayıt kodu' }, { key: 'gecerlilik_bitis_tarihi', label: 'Geçerlilik bitiş', type: 'date' }, { key: 'saklama_bitis_tarihi', label: 'Saklama bitiş', type: 'date' }, { key: 'sifre', label: 'Şifre', type: 'password' }, { key: 'zorla_yukle', label: 'Zorla yükle', type: 'checkbox' }, { key: 'dokuman_no', label: 'Doküman no', code: true }, { key: 'aktif_revizyon_no', label: 'Revizyon', readOnly: true }, { key: 'ocr_durumu', label: 'OCR durumu', readOnly: true }], defaults: { dokuman_tipi: 'GEN' }, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel Bilgiler', kind: 'fields', fields: null }, { id: 'etiketler', label: 'Etiketler', kind: 'grid', key: 'etiket_satirlari', slots: 4, fields: [{ key: 'etiket_kodu', label: 'Etiket' }, { key: 'deger', label: 'Değer' }] }, { id: 'revizyonlar', label: 'Revizyonlar', kind: 'grid', key: 'revizyonlar', slots: 4, fields: [{ key: 'revizyon_no', label: 'Revizyon', readOnly: true }, { key: 'dosya_adi', label: 'Dosya', readOnly: true }, { key: 'onay_durumu', label: 'Onay', readOnly: true }, { key: 'gecerli_mi', label: 'Geçerli', type: 'checkbox', readOnly: true }] }, { id: 'onaylar', label: 'Onay Süreci', kind: 'grid', key: 'onaylar', slots: 4, fields: [{ key: 'kullanici_id', label: 'Kullanıcı', readOnly: true }, { key: 'durum', label: 'Durum', readOnly: true }, { key: 'yorum', label: 'Yorum', readOnly: true }] }, { id: 'gorevler', label: 'Görevler', kind: 'grid', key: 'gorevler', slots: 4, fields: [{ key: 'gorev_no', label: 'Görev no', readOnly: true }, { key: 'gorev_adi', label: 'Görev', readOnly: true }, { key: 'gorev_turu', label: 'Tür', readOnly: true }] }, { id: 'iliskili', label: 'İlişkili Dokümanlar', kind: 'grid', key: 'iliskili', slots: 4, fields: [{ key: 'dokuman_no', label: 'Doküman', readOnly: true }, { key: 'dosya_adi', label: 'Ad', readOnly: true }] }, { id: 'baglantilar', label: 'ERP Bağlantıları', kind: 'grid', key: 'baglantilar', slots: 4, fields: [{ key: 'kaynak_modul', label: 'Modül', readOnly: true }, { key: 'kaynak_kodu', label: 'Kayıt', readOnly: true }] }, { id: 'notlar', label: 'Notlar', kind: 'grid', key: 'notlar', slots: 4, fields: [{ key: 'not_metni', label: 'Not', readOnly: true }, { key: 'olusturan', label: 'Kullanıcı', readOnly: true }] }, { id: 'tarihce', label: 'Tarihçe', kind: 'grid', key: 'tarihce', slots: 4, fields: [{ key: 'islem_tipi', label: 'İşlem', readOnly: true }, { key: 'detay', label: 'Detay', readOnly: true }, { key: 'islem_tarihi', label: 'Tarih', readOnly: true }] }] },
-      { id: 'doc-bildirimler', title: 'Doküman Bildirimleri', endpoint: '/api/dokuman-bildirimleri', crud: false, readOnly: true, codeField: 'dokuman_no', nameField: 'revizyon_no', filters: [], columns: [{ key: 'dokuman_no', label: 'Doküman' }, { key: 'revizyon_no', label: 'Revizyon' }, { key: 'durum', label: 'Durum' }], masterFields: [], detailFields: [], detailKey: null },
+      { id: 'doc-bildirimler', title: 'Doküman Bildirimleri', endpoint: '/api/dokuman-bildirimleri?duz=1', crud: false, readOnly: true, codeField: 'dokuman_no', nameField: 'aciklama', filters: [{ key: 'tur', label: 'Tür' }, { key: 'durum', label: 'Durum' }], columns: [{ key: 'dokuman_no', label: 'Doküman', mono: true }, { key: 'revizyon_no', label: 'Revizyon' }, { key: 'tur', label: 'Tür' }, { key: 'durum', label: 'Durum' }, { key: 'son_tarih', label: 'Son tarih' }, { key: 'aciklama', label: 'Açıklama' }], masterFields: [], detailFields: [], detailKey: null },
     ],
   },
   {
@@ -23561,7 +23560,8 @@ async function renderEkBelgeler(screen) {
       ? `<table><thead><tr><th>No</th><th>Ad</th><th></th></tr></thead><tbody>${list.map((d) => `<tr><td>${escAttr(d.dokuman_no)}</td><td>${escAttr(d.dosya_adi)}</td><td><a href="/api/dokumanlar/${d.id}/indir" target="_blank">İndir</a> <a href="/api/dokumanlar/${d.id}/indir?onizleme=1" target="_blank">Görüntüle</a> <button type="button" data-doc-unlink="${d.baglanti_id || ''}" data-doc-id="${d.id}">İlişkiyi kaldır</button></td></tr>`).join('')}</tbody></table>`
       : '<p>Bağlı belge yok.</p>';
   } catch (err) {
-    box.querySelector('.ek-belge-list').textContent = err.message || 'Belgeler alınamadı.';
+    if (/başka firmaya/.test(err.message || '')) box.remove();
+    else box.querySelector('.ek-belge-list').textContent = err.message || 'Belgeler alınamadı.';
   }
 }
 

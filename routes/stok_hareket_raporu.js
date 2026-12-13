@@ -1,6 +1,6 @@
 /**
  * Stok hareket raporu — satır düzeyinde, işlem sırasıyla.
- * Filtre: item_id (zorunlu), warehouse_id / company_id / tarih (opsiyonel).
+ * Filtre: item_id (verilmezse firmanın son 300 hareketi), warehouse_id / company_id / tarih (opsiyonel).
  */
 const express = require('express');
 const router = express.Router();
@@ -10,12 +10,14 @@ const { companyIdFromReq } = require('../src/utils/firmaScope');
 router.get('/', async (req, res, next) => {
   try {
     const itemId = req.query.item_id ? Number(req.query.item_id) : null;
-    if (!itemId || !Number.isFinite(itemId)) {
-      return res.json([]);
-    }
+    const tekStok = Boolean(itemId && Number.isFinite(itemId));
 
-    const params = [itemId];
-    const where = ['s.item_id = $1'];
+    const params = [];
+    const where = ['TRUE'];
+    if (tekStok) {
+      params.push(itemId);
+      where.push('s.item_id = $1');
+    }
 
     const warehouseId = req.query.warehouse_id ? Number(req.query.warehouse_id) : null;
     if (warehouseId && Number.isFinite(warehouseId)) {
@@ -102,22 +104,24 @@ router.get('/', async (req, res, next) => {
       LEFT JOIN item_lots p ON p.id = s.lot_id
       WHERE ${where.join(' AND ')}
       ORDER BY
-        COALESCE(h.movement_date, h.physical_date, h.created_at::date) ASC,
-        h.id ASC,
-        s.id ASC
-      LIMIT 5000
+        COALESCE(h.movement_date, h.physical_date, h.created_at::date) ${tekStok ? 'ASC' : 'DESC'},
+        h.id ${tekStok ? 'ASC' : 'DESC'},
+        s.id ${tekStok ? 'ASC' : 'DESC'}
+      LIMIT ${tekStok ? 5000 : 300}
     `;
 
     const r = await pool.query(sql, params);
-    let running = 0;
-    const rows = r.rows.map((row, idx) => {
+    const kaynak = tekStok ? r.rows : r.rows.slice().reverse();
+    const running = new Map();
+    const rows = kaynak.map((row, idx) => {
       const signed = Number(row.quantity_signed) || 0;
-      running += signed;
+      const toplam = (running.get(row.item_id) || 0) + signed;
+      running.set(row.item_id, toplam);
       return {
         ...row,
         sira: idx + 1,
         quantity_signed: signed,
-        bakiye: Number(running.toFixed(6)),
+        bakiye: Number(toplam.toFixed(6)),
         kaynak_etiket: kaynakEtiket(row),
       };
     });

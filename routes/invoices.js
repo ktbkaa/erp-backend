@@ -202,7 +202,7 @@ router.post('/', async (req, res, next) => {
       if (!req.body.due_date) {
         let gun = Number(extras.payment_due_days || 0);
         if (extras.payment_term_code) {
-          const vade = await client.query(`SELECT due_days FROM payment_terms WHERE term_code=$1 LIMIT 1`, [extras.payment_term_code]);
+          const vade = await client.query(`SELECT due_days FROM payment_terms WHERE term_code=$1 ORDER BY (company_id IS NOT DISTINCT FROM $2::int) DESC LIMIT 1`, [extras.payment_term_code, Number(req.body.company_id) || companyIdFromReq(req) || null]);
           if (vade.rows[0]) gun = Number(vade.rows[0].due_days || 0);
         }
         const base = extras.invoice_date ? new Date(extras.invoice_date) : new Date();

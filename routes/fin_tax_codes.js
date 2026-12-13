@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 
 async function getTax(id) {
   const r = await pool.query(`SELECT * FROM fin_tax_codes WHERE id=$1`, [id]);
@@ -83,12 +84,13 @@ router.post('/', async (req, res, next) => {
       const ins = await client.query(
         `INSERT INTO fin_tax_codes (
            country_code, tax_code, tax_name, tax_type,
-           input_tax_account_code, output_tax_account_code, is_active
-         ) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,TRUE))
+           input_tax_account_code, output_tax_account_code, is_active, company_id
+         ) VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,TRUE),$8)
          RETURNING id`,
         [
           country, b.tax_code, b.tax_name, b.tax_type || 'KDV',
           b.input_tax_account_code || null, b.output_tax_account_code || null, b.is_active,
+          Number(b.company_id) || companyIdFromReq(req) || null,
         ],
       );
       const taxId = ins.rows[0].id;

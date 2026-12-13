@@ -66,7 +66,7 @@ router.get('/', async (req, res) => {
       yon: alisMi ? 'borc' : 'alacak',
       company_id: firmaId,
       as_of: new Date().toISOString().slice(0, 10),
-      satirlar: r.rows,
+      satirlar: r.rows.map((row) => ({ ...row, yon: alisMi ? 'borc' : 'alacak' })),
     });
   } catch (err) {
     sendRouteError(res, err);

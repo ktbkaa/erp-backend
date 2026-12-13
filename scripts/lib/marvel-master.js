@@ -352,6 +352,19 @@ async function seedMasterData(client, ctx) {
     ).catch((err) => log(`  rezervasyon: ${err.message}`));
   }
 
+  // Maliyet kartı: son alış maliyetleri (hammadde) ve standart birim maliyetler (yarı mamul / mamul)
+  const maliyet = {
+    'MM-ZN-AL': 175, 'MM-AL-6061': 92, 'MM-EPOXY': 118, 'MM-PAK-KUTU': 82, 'MM-BOYA': 215, 'MM-BOYA-MAT': 205,
+    'MM-YM-DOK-GOVDE': 510, 'MM-YM-CNC-GOVDE': 620,
+    'MM-MAM-IRONMAN': 3150, 'MM-MAM-THOR': 2900, 'MM-MAM-HULK': 3350, 'MM-MAM-SPIDER': 3900, 'MM-MAM-PANTHER': 3800, 'MM-MAM-CAP': 3600,
+  };
+  for (const [kod, tutar] of Object.entries(maliyet)) {
+    await client.query(
+      `UPDATE items SET last_cost=$3 WHERE item_code=$1 AND company_id=$2`,
+      [kod, firma.id, tutar],
+    ).catch(() => null);
+  }
+
   log(`Master data: ${Object.keys(items).length} stok, ${Object.keys(partners).length} cari, 2 BOM, 2 rota`);
   return {
     partners,

@@ -7,6 +7,19 @@ const pool = require('../../db');
 const { withTransaction } = require('./withTransaction');
 const { nextSequenceCode } = require('./kodUretici');
 const { parametreAl } = require('./yetki');
+const { companyIdFromReq } = require('./firmaScope');
+
+const companyColumnCache = new Map();
+async function hasCompanyColumn(table) {
+  if (companyColumnCache.has(table)) return companyColumnCache.get(table);
+  const r = await pool.query(
+    `SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name=$1 AND column_name='company_id'`,
+    [table],
+  );
+  const has = r.rows.length > 0;
+  companyColumnCache.set(table, has);
+  return has;
+}
 
 function trimOrNull(v) {
   if (v === undefined || v === null) return null;
@@ -77,6 +90,7 @@ function createDefinitionRouter(opts) {
       const row = await withTransaction(pool, async (client) => {
         const kod = trimOrNull(req.body[codeCol]) || (await nextSequenceCode(client, seriKodu));
         const cols = [codeCol, nameCol, ...extraCols, 'is_active'];
+        const firmaId = (await hasCompanyColumn(table)) ? (Number(req.body.company_id) || companyIdFromReq(req) || null) : null;
         const vals = [
           kod,
           name,
@@ -88,6 +102,10 @@ function createDefinitionRouter(opts) {
           }),
           typeof req.body.is_active === 'boolean' ? req.body.is_active : true,
         ];
+        if (firmaId) {
+          cols.push('company_id');
+          vals.push(firmaId);
+        }
         const ph = cols.map((_, i) => `$${i + 1}`).join(',');
         const ins = await client.query(
           `INSERT INTO ${table} (${cols.join(',')}) VALUES (${ph}) RETURNING *`,

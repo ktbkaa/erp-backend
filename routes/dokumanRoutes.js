@@ -26,6 +26,7 @@ async function companyRow(req) {
 router.get('/dokuman-tipleri', async (req, res) => {
   try {
     const company = await companyRow(req);
+    if (company) await svc.ensureTypeSeed(pool, company);
     const r = await pool.query(
       `SELECT id, company_id, firma_kodu, tip_kodu, aciklama, numara_oneki, son_numara, revizyon_aktif_mi, revizyon_hane_sayisi,
               varsayilan_onay_tipi, varsayilan_onay_grubu_kodu, sifreleme_modu, sifre_goster, sifre_indir, sifre_paylas,
@@ -36,6 +37,30 @@ router.get('/dokuman-tipleri', async (req, res) => {
     res.json(r.rows);
   } catch (err) { c.sendErr(res, err); }
 });
+
+const TEK_KAYIT = [
+  ['dokuman-tipleri', 'dokuman_tipleri', true],
+  ['dokuman-etiketleri', 'dokuman_etiket_tanimlari', false],
+  ['dokuman-tipi-etiketleri', 'dokuman_tipi_etiketleri', false],
+  ['dokuman-tipi-yetkileri', 'dokuman_tipi_yetkileri', false],
+  ['dokuman-klasorleri', 'dokuman_klasorleri', true],
+  ['uygulama-dokuman-kurallari', 'uygulama_dokuman_kurallari', true],
+];
+
+for (const [yol, tablo, firmali] of TEK_KAYIT) {
+  router.get(`/${yol}/:id`, async (req, res) => {
+    try {
+      if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ hata: 'Kayıt bulunamadı.', kod: 'DOKUMAN_YOK' });
+      const company = await companyRow(req);
+      const r = await pool.query(`SELECT * FROM ${tablo} WHERE id=$1`, [req.params.id]);
+      const row = r.rows[0];
+      if (!row || (firmali && company && row.company_id && Number(row.company_id) !== Number(company.id))) {
+        return res.status(404).json({ hata: 'Kayıt bulunamadı.', kod: 'DOKUMAN_YOK' });
+      }
+      return res.json(row);
+    } catch (err) { return c.sendErr(res, err); }
+  });
+}
 
 router.post('/dokuman-tipleri', async (req, res) => {
   try {
@@ -210,6 +235,7 @@ router.delete('/dokuman-klasorleri/:id', async (req, res) => {
 router.get('/uygulama-dokuman-kurallari', async (req, res) => {
   try {
     const company = await companyRow(req);
+    if (company) await svc.ensureTypeSeed(pool, company);
     const r = await pool.query(
       'SELECT * FROM uygulama_dokuman_kurallari WHERE ($1::int IS NULL OR company_id=$1) ORDER BY modul_kodu',
       [company?.id || null],
