@@ -16,7 +16,7 @@ describe('sim partial fix (PR #129)', () => {
     ({ app, pool } = createApp());
     const c = await pool.query(`SELECT id FROM companies ORDER BY id LIMIT 1`);
     companyId = c.rows[0]?.id;
-    const u = await pool.query(`SELECT user_code FROM users WHERE is_active LIMIT 1`);
+    const u = await pool.query(`SELECT user_code FROM users WHERE is_active ORDER BY (user_code = 'owner') DESC, id LIMIT 1`);
     headers = {
       'X-Firma-Id': String(companyId || ''),
       'X-Kullanici-Kodu': u.rows[0]?.user_code || 'owner',

@@ -693,7 +693,8 @@ async function runMonthEnd(ctx) {
   const docs = { tahsilat: 0, odeme: 0 };
 
   const acik = (await pool.query(
-    `SELECT i.id, i.partner_id, i.invoice_type, COALESCE(i.total_amount, 0) AS tutar
+    `SELECT i.id, i.partner_id, i.invoice_type, COALESCE(i.total_amount, 0) AS tutar,
+            to_char(i.invoice_date, 'YYYY-MM-DD') AS fatura_tarihi
        FROM invoices i
       WHERE i.company_id=$1 AND i.invoice_type IN ('Satis','Alis')
         AND NOT EXISTS (SELECT 1 FROM receipts_payments r WHERE r.invoice_id = i.id)
@@ -709,7 +710,7 @@ async function runMonthEnd(ctx) {
       amount: Number(inv.tutar),
       currency_code: 'TRY',
       payment_method: 'Havale',
-      document_date: DATES.w3End,
+      document_date: (inv.fatura_tarihi && inv.fatura_tarihi > DATES.w3End) ? inv.fatura_tarihi : DATES.w3End,
       description: `[${tag}] ${tahsilat ? 'tahsilat' : 'ödeme'} fatura #${inv.id}`,
     }, firma.id).catch(() => null);
     if (kayit?.id) {
@@ -768,7 +769,7 @@ async function runMonthEnd(ctx) {
 
   if (ctx.cycle >= 4 && !ctx.iadeYapildi) {
     const irs = (await pool.query(
-      `SELECT id FROM delivery_notes WHERE company_id=$1 AND status='Onayli' AND delivery_note_type <> 'IADE'
+      `SELECT id FROM delivery_notes WHERE company_id=$1 AND status IN ('Onayli','FaturayaDonustu') AND delivery_note_type <> 'IADE'
        ORDER BY id DESC LIMIT 1`,
       [firma.id],
     )).rows[0];

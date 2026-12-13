@@ -290,40 +290,46 @@ async function canFillOrderDetails(client, emirId) {
 
 async function recordCostVariance(client, emirId) {
     const emir = await client.query(
-        `SELECT id, company_id, planned_quantity, produced_quantity, item_id FROM production_orders WHERE id=$1`,
+        `SELECT id, company_id, planned_quantity, produced_quantity FROM production_orders WHERE id=$1`,
         [emirId],
     );
     const row = emir.rows[0];
     if (!row || !row.company_id) return;
-    const mat = await client.query(
-        `SELECT COALESCE(SUM(COALESCE(consumed_quantity, 0) * COALESCE(unit_cost, 0)), 0)::numeric AS tutar
-         FROM production_order_components WHERE order_id=$1`,
+    const maliyet = await client.query(
+        `SELECT COALESCE(SUM(COALESCE(c.consumed_quantity, 0) * COALESCE(i.last_cost, 0)), 0)::numeric AS gercek,
+                COALESCE(SUM(COALESCE(c.planned_quantity, 0) * COALESCE(i.last_cost, 0)), 0)::numeric AS standart
+         FROM production_order_components c
+         JOIN items i ON i.id = c.item_id
+         WHERE c.order_id=$1`,
         [emirId],
-    ).catch(() => ({ rows: [{ tutar: 0 }] }));
+    );
     const ops = await client.query(
         `SELECT COALESCE(SUM(
-            (COALESCE(o.produced_quantity, 0) * COALESCE(wc.run_time_per_unit_minutes, 0)
-             + COALESCE(wc.setup_time_minutes, 0)) / 60.0
-            * (COALESCE(wc.labor_cost_per_hour, 0) + COALESCE(wc.machine_cost_per_hour, 0) + COALESCE(wc.overhead_cost_per_hour, 0))
-         ), 0)::numeric AS tutar
+                    (COALESCE(o.produced_quantity, 0) * COALESCE(wc.run_time_per_unit_minutes, 0)
+                     + COALESCE(wc.setup_time_minutes, 0)) / 60.0 * tarife.saat_ucreti
+                ), 0)::numeric AS gercek,
+                COALESCE(SUM(
+                    (COALESCE(o.planned_quantity, 0) * COALESCE(wc.run_time_per_unit_minutes, 0)
+                     + COALESCE(wc.setup_time_minutes, 0)) / 60.0 * tarife.saat_ucreti
+                ), 0)::numeric AS standart
          FROM production_order_operations o
          LEFT JOIN work_centers wc ON wc.id = o.work_center_id
+         CROSS JOIN LATERAL (
+             SELECT COALESCE(wc.labor_cost_per_hour, 0) + COALESCE(wc.machine_cost_per_hour, 0)
+                    + COALESCE(wc.overhead_cost_per_hour, 0) AS saat_ucreti
+         ) tarife
          WHERE o.order_id=$1`,
         [emirId],
-    ).catch(() => ({ rows: [{ tutar: 0 }] }));
-    const std = await client.query(
-        `SELECT COALESCE(standard_cost, 0)::numeric AS standard_cost FROM items WHERE id=$1`,
-        [row.item_id],
-    ).catch(() => ({ rows: [{ standard_cost: 0 }] }));
-    const standard = Number(std.rows[0]?.standard_cost || 0) * Number(row.produced_quantity || row.planned_quantity || 0);
-    const material = Number(mat.rows[0]?.tutar || 0);
-    const operation = Number(ops.rows[0]?.tutar || 0);
+    );
+    const material = Number(maliyet.rows[0]?.gercek || 0);
+    const operation = Number(ops.rows[0]?.gercek || 0);
+    const standard = Number(maliyet.rows[0]?.standart || 0) + Number(ops.rows[0]?.standart || 0);
     await client.query(
         `INSERT INTO production_cost_variances
             (company_id, production_order_id, standard_cost, actual_material_cost, actual_operation_cost, variance_amount)
          VALUES ($1,$2,$3,$4,$5,$6)`,
         [row.company_id, row.id, standard.toFixed(2), material.toFixed(2), operation.toFixed(2), (material + operation - standard).toFixed(2)],
-    ).catch(() => {});
+    );
 }
 
 async function createOrder(client, opts) {

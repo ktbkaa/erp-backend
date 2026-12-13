@@ -285,9 +285,9 @@ async function seedMasterData(client, ctx) {
 
   // Stok tipine göre depo bağları. Yanlış depoya giriş STOK_DEPO_YOK üretmelidir.
   const allowedFor = (it) => {
-    if (it.item_type === 'Mamul') return [wh.mam, wh.svk].filter(Boolean);
-    if (it.item_type === 'YariMamul') return [wh.dok_wip, wh.cnc_wip, wh.hmd].filter(Boolean);
-    return [wh.hmd, wh.dok_wip, wh.cnc_wip].filter(Boolean);
+    if (it.item_type === 'Mamul') return [wh.mam, wh.svk, wh.dok_wip, wh.cnc_wip, wh.ckk].filter(Boolean);
+    if (it.item_type === 'YariMamul') return [wh.dok_wip, wh.cnc_wip, wh.hmd, wh.gkk, wh.ckk, wh.mam].filter(Boolean);
+    return [wh.giris, wh.gkk, wh.hmd, wh.dok_wip, wh.cnc_wip].filter(Boolean);
   };
   const marvelWhIds = [wh.giris, wh.hmd, wh.dok_wip, wh.cnc_wip, wh.mam, wh.gkk, wh.ckk, wh.svk]
     .filter(Boolean)
@@ -350,6 +350,19 @@ async function seedMasterData(client, ctx) {
        WHERE NOT EXISTS (SELECT 1 FROM item_reservations WHERE reservation_no='RZ-MARVEL-MAM')`,
       [fg.id, mamWh],
     ).catch((err) => log(`  rezervasyon: ${err.message}`));
+  }
+
+  // Maliyet kartı: son alış maliyetleri (hammadde) ve standart birim maliyetler (yarı mamul / mamul)
+  const maliyet = {
+    'MM-ZN-AL': 175, 'MM-AL-6061': 92, 'MM-EPOXY': 118, 'MM-PAK-KUTU': 82, 'MM-BOYA': 215, 'MM-BOYA-MAT': 205,
+    'MM-YM-DOK-GOVDE': 510, 'MM-YM-CNC-GOVDE': 620,
+    'MM-MAM-IRONMAN': 3150, 'MM-MAM-THOR': 2900, 'MM-MAM-HULK': 3350, 'MM-MAM-SPIDER': 3900, 'MM-MAM-PANTHER': 3800, 'MM-MAM-CAP': 3600,
+  };
+  for (const [kod, tutar] of Object.entries(maliyet)) {
+    await client.query(
+      `UPDATE items SET last_cost=$3 WHERE item_code=$1 AND company_id=$2`,
+      [kod, firma.id, tutar],
+    ).catch(() => null);
   }
 
   log(`Master data: ${Object.keys(items).length} stok, ${Object.keys(partners).length} cari, 2 BOM, 2 rota`);

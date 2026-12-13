@@ -191,6 +191,27 @@ async function ensureTypeSeed(client, company) {
      WHERE NOT EXISTS (SELECT 1 FROM dokuman_tipleri d WHERE d.company_id=$1 AND d.tip_kodu=t.tip)`,
     [company.id, company.company_code],
   );
+  await client.query(
+    `INSERT INTO uygulama_dokuman_kurallari (company_id, firma_kodu, modul_kodu, izinli_dokuman_tipleri, ust_modul_kodu, ust_baglanti_alani)
+     SELECT $1, $2, m.modul, m.tipler, m.ust, m.alan
+     FROM (VALUES
+       ('CARI', ARRAY['GEN','FIN','SAL','SOZLESME']::text[], NULL, NULL),
+       ('STOK', ARRAY['GEN','INV','PRD']::text[], NULL, NULL),
+       ('FATURA', ARRAY['GEN','FIN','SAL','PUR']::text[], 'CARI', 'partner_id'),
+       ('SIPARIS', ARRAY['GEN','SAL','SOZLESME']::text[], 'CARI', 'partner_id'),
+       ('SATINALMA', ARRAY['GEN','PUR']::text[], 'CARI', 'partner_id'),
+       ('URETIM_EMRI', ARRAY['GEN','PRD']::text[], 'STOK', 'item_id'),
+       ('BAKIM_EMRI', ARRAY['GEN','MNT']::text[], 'EKIPMAN', 'equipment_id'),
+       ('PERSONEL', ARRAY['GEN','IK']::text[], NULL, NULL),
+       ('KALITE', ARRAY['GEN','KALITE']::text[], NULL, NULL),
+       ('IS_YERI', ARRAY['GEN']::text[], 'FIRMA', 'company_id'),
+       ('FIRMA', ARRAY['GEN','SOZLESME']::text[], NULL, NULL),
+       ('EKIPMAN', ARRAY['GEN','MNT']::text[], 'LOKASYON', NULL),
+       ('LOKASYON', ARRAY['GEN','MNT']::text[], NULL, NULL)
+     ) AS m(modul, tipler, ust, alan)
+     WHERE NOT EXISTS (SELECT 1 FROM uygulama_dokuman_kurallari k WHERE k.company_id=$1 AND k.modul_kodu=m.modul)`,
+    [company.id, company.company_code],
+  );
 }
 
 function decodeFile(item) {
@@ -472,7 +493,14 @@ async function addRevision(client, req, id, body) {
       [id, revNo, original, original, kind.ext, key, buffer.length, hash, ocr.text || null, body.revizyon_aciklamasi || null,
         onayTipi, onayTipi === 'ONAYSIZ' ? 'ONAYLANDI' : 'BEKLIYOR', userCode(req)],
     );
-    const approvers = Array.isArray(body.onayci_idler) ? body.onayci_idler : [];
+    let approvers = Array.isArray(body.onayci_idler) ? body.onayci_idler : [];
+    if (!approvers.length && onayTipi !== 'ONAYSIZ' && type.varsayilan_onay_grubu_kodu) {
+      const grup = await client.query(
+        `SELECT id FROM users WHERE group_code=$1 AND COALESCE(is_active, TRUE)=TRUE`,
+        [type.varsayilan_onay_grubu_kodu],
+      );
+      approvers = grup.rows.map((x) => x.id);
+    }
     if (approvers.length) await approval.assignApprovers(client, ins.rows[0].id, approvers, type.varsayilan_onay_grubu_kodu);
     if (onayTipi === 'ONAYSIZ') await publishRevision(client, req, id, ins.rows[0].id);
     await history(client, id, 'REVIZYON', revNo, req.user?.id || null);
@@ -709,6 +737,7 @@ module.exports = {
   publicDoc,
   companyOf,
   createDocument,
+  ensureTypeSeed,
   listDocuments,
   detail,
   downloadDocument,

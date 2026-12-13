@@ -278,6 +278,7 @@ async function purgeCompany(client, companyId, tables, log) {
     'item_plants', 'item_warehouses', 'item_barcodes', 'item_uom_conversions',
     'item_languages', 'item_details', 'item_substitutes',
     'item_reservations', 'item_serials', 'item_cost_movements',
+    'transfer_order_lines', 'inventory_count_lines', 'stock_movement_lines',
   ]) {
     await deleteWhere(client, child,
       `item_id IN (SELECT id FROM items WHERE company_id=$1)`, p, log);
@@ -290,6 +291,16 @@ async function purgeCompany(client, companyId, tables, log) {
     `work_center_id IN (SELECT id FROM work_centers WHERE plant_id IN (SELECT id FROM plants WHERE company_id=$1))`, p, log);
   await deleteWhere(client, 'work_centers',
     `plant_id IN (SELECT id FROM plants WHERE company_id=$1)`, p, log);
+
+  // Stok bakiyeleri ve fasoncu emanet depoları (cariye bağlı depo cariden önce silinmeli)
+  await deleteWhere(client, 'stock_balances',
+    `company_id=$1 OR item_id IN (SELECT id FROM items WHERE company_id=$1)`, p, log);
+  await deleteWhere(client, 'warehouse_bins',
+    `warehouse_id IN (SELECT id FROM warehouses WHERE partner_id IN (SELECT id FROM partners WHERE company_id=$1))`, p, log);
+  await deleteWhere(client, 'item_warehouses',
+    `warehouse_id IN (SELECT id FROM warehouses WHERE partner_id IN (SELECT id FROM partners WHERE company_id=$1))`, p, log);
+  await deleteWhere(client, 'warehouses',
+    `partner_id IN (SELECT id FROM partners WHERE company_id=$1)`, p, log);
 
   // Cari çocukları
   await deleteWhere(client, 'partner_ledger_entries',

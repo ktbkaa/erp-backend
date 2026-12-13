@@ -464,6 +464,26 @@ router.get('/toplu-ariza', async (req, res) => {
   } catch (err) { sendErr(res, err); }
 });
 
+router.get('/toplu-ariza/:id', async (req, res) => {
+  try {
+    if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ hata: 'Toplu arıza bildirimi bulunamadı.' });
+    const companyId = companyOf(req);
+    const b = await pool.query('SELECT * FROM mnt_fault_batches WHERE id=$1', [req.params.id]);
+    if (!b.rows[0] || (companyId && Number(b.rows[0].company_id) !== Number(companyId))) {
+      return res.status(404).json({ hata: 'Toplu arıza bildirimi bulunamadı.', kod: 'FIRMA_KAPSAM' });
+    }
+    const lines = await pool.query(
+      `SELECT l.*, e.equipment_code, e.equipment_name, lo.location_name
+       FROM mnt_fault_batch_lines l
+       LEFT JOIN mnt_equipment e ON e.id = l.equipment_id
+       LEFT JOIN mnt_locations lo ON lo.id = l.location_id
+       WHERE l.batch_id=$1 ORDER BY l.id`,
+      [req.params.id],
+    );
+    res.json({ ...b.rows[0], kalemler: lines.rows });
+  } catch (err) { sendErr(res, err); }
+});
+
 router.post('/olcum-kayitlari', async (req, res) => {
   try {
     const result = await withTx((client) => svc.recordReading(client, req.body || {}, 'MANUEL'));

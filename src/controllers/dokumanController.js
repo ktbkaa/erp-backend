@@ -285,9 +285,28 @@ async function notifications(req, res) {
       [uid],
     );
     const notes = await pool.query(
-      `SELECT * FROM dokuman_bildirimleri WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id DESC LIMIT 200`,
+      `SELECT b.*, d.dokuman_no, d.gecerlilik_bitis_tarihi AS son_tarih
+       FROM dokuman_bildirimleri b JOIN dokumanlar d ON d.id = b.dokuman_id
+       WHERE ($1::int IS NULL OR b.company_id=$1) ORDER BY b.id DESC LIMIT 200`,
       [Number(req.headers['x-firma-id']) || null],
     );
+    if (req.query.duz === '1' || req.query.duz === 'true') {
+      const etiket = { OKUMA: 'Okuma görevi', KONTROL: 'Kontrol görevi', GUNCELLEME: 'Güncelleme görevi' };
+      const satirlar = [
+        ...tasks.rows.map((t) => ({
+          id: `g${t.id}`, dokuman_no: t.dokuman_no, revizyon_no: null, tur: etiket[t.gorev_turu] || 'Görev', durum: 'Bekliyor', son_tarih: t.son_tarih, aciklama: t.gorev_adi,
+        })),
+        ...approvals.rows.map((a) => ({
+          id: `o${a.id}`, dokuman_no: a.dokuman_no, revizyon_no: a.revizyon_no, tur: 'Revizyon onayı', durum: 'Onay bekliyor', son_tarih: null, aciklama: 'Revizyon onayınızı bekliyor',
+        })),
+        ...notes.rows.map((n) => ({
+          id: `b${n.id}`, dokuman_no: n.dokuman_no || n.dokuman_id, revizyon_no: n.revizyon_no || null,
+          tur: n.bildirim_turu === 'SURESI_DOLDU' ? 'Geçerlilik doldu' : (n.bildirim_turu === 'SURESI_YAKLASAN' ? 'Geçerlilik yaklaşıyor' : n.bildirim_turu),
+          durum: n.okundu_mu ? 'Okundu' : 'Yeni', son_tarih: n.son_tarih || null, aciklama: n.mesaj || null,
+        })),
+      ];
+      return res.json(satirlar);
+    }
     res.json({
       okuma: tasks.rows.filter((t) => t.gorev_turu === 'OKUMA'),
       kontrol: tasks.rows.filter((t) => t.gorev_turu === 'KONTROL'),

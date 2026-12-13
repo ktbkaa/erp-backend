@@ -516,7 +516,7 @@ async function loadIndependentDemand(pool, {
                    s.delivery_date, s.order_date,
                    sd.item_id,
                    SUM(GREATEST(
-                     COALESCE(sd.pending_quantity, sd.quantity - COALESCE(sd.shipped_quantity,0) - COALESCE(sd.delivered_quantity_x,0)),
+                     COALESCE(sd.pending_quantity, sd.quantity - COALESCE(sd.shipped_quantity,0) - COALESCE(sd.delivered_quantity,0)),
                      0
                    ))::numeric AS kalan,
                    MIN(COALESCE(sd.delivery_date, s.delivery_date, s.order_date)) AS requirement_date

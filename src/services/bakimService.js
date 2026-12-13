@@ -374,7 +374,7 @@ async function issuePart(client, orderId, lineId, approved, by) {
   const policy = item.rows[0]?.lot_policy || 'Takipsiz';
   if (policy !== 'Takipsiz' && !line.rows[0].lot_no) throw fail('Parti takipli stok için parti kodu zorunlu.');
   const moved = await createStockMovement(client, {
-    hareketTipi: 'Cikis',
+    hareketTipi: 'STOK_CIKIS',
     isYeriId: order.rows[0].plant_id,
     depoId: line.rows[0].warehouse_id,
     belgeTipi: 'BAKIM_IS_EMRI',

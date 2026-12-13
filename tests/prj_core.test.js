@@ -10,7 +10,7 @@ describe('prj core', () => {
     const c = await pool.query(`SELECT id FROM companies ORDER BY id LIMIT 1`);
     assert.ok(c.rows[0], 'en az bir firma gerekli');
     companyId = c.rows[0].id;
-    const u = await pool.query(`SELECT id, user_code FROM users WHERE is_active LIMIT 1`);
+    const u = await pool.query(`SELECT id, user_code FROM users WHERE is_active ORDER BY (user_code = 'owner') DESC, id LIMIT 1`);
     assert.ok(u.rows[0], 'en az bir kullanıcı gerekli');
     userId = u.rows[0].id;
     headers = {

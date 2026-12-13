@@ -64,7 +64,10 @@
     "kilavuz:audit": "node scripts/sinama-full-audit.js",
     "kilavuz:shots": "node scripts/capture-kilavuz-shots.js",
     "kilavuz:pdf": "node scripts/build-sistem-kilavuz-pdf.js",
-    "kilavuz:all": "npm run kilavuz:audit && npm run kilavuz:shots && npm run kilavuz:pdf"
+    "kilavuz:all": "npm run kilavuz:audit && npm run kilavuz:shots && npm run kilavuz:pdf",
+    "demo:marvel-4ay": "node scripts/demo-marvel-4ay.js",
+    "qa:ekran-denetim": "node scripts/audit-ekran-veri.js",
+    "qa:marvel-tarama": "node scripts/qa-marvel-ekran-tarama.js"
   },
   "keywords": [
     "erp",
