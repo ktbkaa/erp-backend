@@ -155,15 +155,9 @@ Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süre
 - `HOST=0.0.0.0` + IPv6 `localhost` bağlantı reddi (yukarıda).
 - Eski özellik dalları remote’ta duruyor; **silinmedi** (aşağıda liste). Yeni iş `main` üzerinden.
 
-## Eski / ölü dallar (silinmedi — yalnızca liste)
+## Eski / ölü dallar
 
-Remote’ta ~150 `cursor/*` dalı var; birleştirme kampanyası sonrası açık PR yok. Örnekler (tam liste: `git ls-remote --heads origin`):
-
-- `cursor/erp-is-emri-form-dalga1-4f63` ve önceki yığın dalları
-- `cursor/erp-kisa-ekran-liste-duzen-4f63` … `cursor/erp-infra-a1-4f63`
-- Paralel yığın: `cursor/erp-mesaj-zorunlu-sorgu-4f63`, `cursor/erp-p2-derinlestirme-4f63`, …
-
-İçerik `main`’e alındı veya üstü kapandı; yeni ajan bu dallardan değil **`main`**’den başlasın.
+2026-12-13 itibarıyla remote’taki tüm `cursor/*` dallar silindi (içerikleri `main`’de). Açık PR yok. Yeni iş **`main`** üzerinden `cursor/<konu>-4f63` dalı açılarak başlar.
 
 ## Project’te yeni ajan — tek adım
 
