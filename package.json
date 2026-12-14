@@ -69,7 +69,8 @@
     "qa:ekran-denetim": "node scripts/audit-ekran-veri.js",
     "qa:marvel-tarama": "node scripts/qa-marvel-ekran-tarama.js",
     "qa:yuk": "node scripts/qa-yuk-sayfalama.js",
-    "test:firma-temizle": "node scripts/test-firma-temizle.js --uygula"
+    "test:firma-temizle": "node scripts/test-firma-temizle.js --uygula",
+    "qa:yerlesim": "node scripts/qa-ekran-yerlesim.js"
   },
   "keywords": [
     "erp",

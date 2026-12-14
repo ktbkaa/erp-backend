@@ -6,9 +6,19 @@ const OPERATORS = [
   { id: 'arasinda', label: 'Arasında' },
 ];
 
-/** Boş operatör satırı = filtresiz; değer kutusu gizlenir */
-function filterOpHidesValues(op) {
-  return !op;
+/** Değer kutuları her zaman görünür; boş operatör + girilmiş değer = alan türüne göre varsayılan operatör uygulanır. */
+function filterOpHidesValues(_op) {
+  return false;
+}
+
+/** Boş operatörle değer girilince kullanılacak operatör: açılır/tarih/sayı → Eşit, metin → İçerir. */
+function defaultFilterOp(f) {
+  if (!f) return 'icerir';
+  if (f.type === 'lookup' || f.type === 'select' || f.type === 'bool' || f.type === 'checkbox'
+      || f.type === 'date' || f.type === 'number' || f.key === 'is_active' || (Array.isArray(f.options) && f.options.length)) {
+    return 'esit';
+  }
+  return 'icerir';
 }
 
 function filterOpNeedsBetween(op) {
@@ -3957,11 +3967,11 @@ const MODULES = [
         nameField: 'description',
         banner: 'Mamul/ağaç + miktar ile çok seviyeli patlatma (yarı mamul ağaçları dahil, seviye yolu + toplam ihtiyaç). Fire % satırdan uygulanır.',
         filters: [
-          { key: 'bom_code', label: 'Ağaç kodu' },
-          { key: 'finished_good_item_id', label: 'Mamul stok', type: 'lookup', lookup: 'items-mamul', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'agac_id', label: 'Ağaç', type: 'lookup', lookup: 'urun-agaclari', valueKey: 'id', labelKey: 'bom_name', codeKey: 'bom_code' },
-          { key: 'quantity', label: 'Mamul miktar', type: 'number' },
-          { key: 'item_code', label: 'Bileşen stok' },
+          { key: 'bom_code', label: 'Ağaç no', type: 'lookup', lookup: 'urun-agaclari', valueKey: 'bom_code', labelKey: 'bom_name', codeKey: 'bom_code', queryParam: true },
+          { key: 'finished_good_item_id', label: 'Mamul stok', type: 'lookup', lookup: 'items-mamul', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', queryParam: true },
+          { key: 'agac_id', label: 'Ağaç', type: 'lookup', lookup: 'urun-agaclari', valueKey: 'id', labelKey: 'bom_name', codeKey: 'bom_code', queryParam: true },
+          { key: 'quantity', label: 'Mamul miktarı', type: 'number', queryParam: true },
+          { key: 'item_code', label: 'Bileşen stok', type: 'lookup', lookup: 'items', valueKey: 'item_code', labelKey: 'item_name', codeKey: 'item_code' },
         ],
         columns: [
           { key: 'level', label: 'Sev.' },
@@ -13584,6 +13594,7 @@ function showView(name) {
     undockFiltersFromSidebar();
   }
 
+  if (name !== 'form') document.getElementById('ek-belgeler')?.remove();
   home.hidden = name !== 'home';
   screen.hidden = name !== 'screen';
   form.hidden = name !== 'form';
@@ -16288,11 +16299,10 @@ function readFilterState(screen) {
       if (aEl.type === 'checkbox') a = aEl.checked ? 'evet' : '';
       else a = aEl.value || '';
     }
-    next[f.key] = {
-      op: document.querySelector(`[data-filter-op="${f.key}"]`)?.value || '',
-      a,
-      b: document.querySelector(`[data-filter-b="${f.key}"]`)?.value || '',
-    };
+    const b = document.querySelector(`[data-filter-b="${f.key}"]`)?.value || '';
+    let op = document.querySelector(`[data-filter-op="${f.key}"]`)?.value || '';
+    if (!op && (a || b)) op = defaultFilterOp(f);
+    next[f.key] = { op, a, b };
   });
   state.filterState = next;
 }
@@ -16511,6 +16521,22 @@ function renderFilterPane(screen) {
   grid.querySelectorAll('[data-filter-op]').forEach((el) => {
     el.addEventListener('change', () => syncBetweenInputs(screen));
   });
+  // Operatör seçilmeden değer girilirse operatörü kendiliğinden doldur (kullanıcı değeri neden uygulanmadı diye şaşırmasın)
+  const doldur = (e) => {
+    const alan = e.target.closest?.('[data-filter-a], [data-filter-b]');
+    if (!alan) return;
+    const key = alan.getAttribute('data-filter-a') || alan.getAttribute('data-filter-b');
+    const opEl = grid.querySelector(`[data-filter-op="${key}"]`);
+    if (!opEl || opEl.value || !alan.value) return;
+    const f = (screen.filters || []).find((x) => x.key === key);
+    const varsayilan = defaultFilterOp(f);
+    if ([...opEl.options].some((o) => o.value === varsayilan)) {
+      opEl.value = varsayilan;
+      syncBetweenInputs(screen);
+    }
+  };
+  grid.addEventListener('change', doldur);
+  grid.addEventListener('input', doldur);
   syncBetweenInputs(screen);
 }
 
@@ -17832,6 +17858,8 @@ function approvalResultMessage(result, fallback) {
 }
 
 async function openScreen(id, opts = {}) {
+  // Başka ekrana geçerken açık kalan trace inceleme penceresi yeni ekranın üstünde kalmasın
+  document.getElementById('traceDetailDlg')?.remove();
   if (state.screenId && state.screenId !== id) sendTraceUi(`Ekran kapatma: ${state.screenId}`);
   sendTraceUi(`Ekran açma: ${id}`);
   try {
@@ -21315,6 +21343,9 @@ function renderMrpWorkspacePane(rec) {
     return `<option value="${escapeHtml(String(s.id))}" ${String(s.id) === String(selectedId) ? 'selected' : ''}>${escapeHtml(label)}</option>`;
   }).join('');
   const hasSet = Boolean(selectedId);
+  const wsTab = ['param', 'kapsam', 'sonuc'].includes(state.mrpWsTab)
+    ? state.mrpWsTab
+    : ((Array.isArray(rec?.sonuclar) && rec.sonuclar.length) ? 'sonuc' : 'param');
   return `
   <section class="mrp-console mrp-console--workspace" data-mrp-pane="workspace">
     <div class="mrp-console-head mrp-console-head--pick">
@@ -21331,10 +21362,14 @@ function renderMrpWorkspacePane(rec) {
       </div>
     </div>
     ${hasSet ? `
+      <div class="mrp-ws-tabs" role="tablist" aria-label="MRP konsol bölümleri">
+        ${[['param', 'Parametreler'], ['kapsam', 'Kapsam'], ['sonuc', `Sonuçlar${Array.isArray(rec?.sonuclar) && rec.sonuclar.length ? ` (${rec.sonuclar.length})` : ''}`]]
+          .map(([id, label]) => `<button type="button" role="tab" class="mrp-ws-tab${wsTab === id ? ' is-active' : ''}" data-mrp-ws-tab="${id}" aria-selected="${wsTab === id}">${escapeHtml(label)}</button>`).join('')}
+      </div>
       <div class="mrp-workspace-body">
-        ${renderMrpParametrePane(rec, { forceReadonly: true, showRun: false })}
-        ${renderMrpKapsamPane(rec, { forceReadonly: true })}
-        ${renderMrpSonucPane(rec)}
+        <div class="mrp-ws-panel" data-mrp-ws-panel="param" ${wsTab === 'param' ? '' : 'hidden'}>${renderMrpParametrePane(rec, { forceReadonly: true, showRun: false })}</div>
+        <div class="mrp-ws-panel" data-mrp-ws-panel="kapsam" ${wsTab === 'kapsam' ? '' : 'hidden'}>${renderMrpKapsamPane(rec, { forceReadonly: true })}</div>
+        <div class="mrp-ws-panel" data-mrp-ws-panel="sonuc" ${wsTab === 'sonuc' ? '' : 'hidden'}>${renderMrpSonucPane(rec)}</div>
       </div>
     ` : `
       <div class="detail-empty mrp-workspace-empty">
@@ -21464,6 +21499,34 @@ async function ensureMrpKapsamCache() {
   return state.mrpKapsamCache;
 }
 
+/** MRP parametre bölümlerini (Stok, Satınalma, Satış, Üretim, ...) alt sekmeler olarak gösterir; her sekme tek başlıklı sayfadır. */
+function mrpBolumSekmeleriKur() {
+  document.querySelectorAll('[data-mrp-pane="param"]').forEach((pane) => {
+    const bolumler = [...pane.querySelectorAll(':scope > details.mrp-section')];
+    if (bolumler.length < 2 || pane.querySelector(':scope > .mrp-sec-tabs')) return;
+    const baslik = (d) => (d.querySelector('summary')?.textContent || '').trim();
+    const aktif = Math.min(Number(state.mrpSecTab) || 0, bolumler.length - 1);
+    const bar = document.createElement('div');
+    bar.className = 'mrp-sec-tabs';
+    bar.setAttribute('role', 'tablist');
+    bar.innerHTML = bolumler.map((d, i) => `<button type="button" role="tab" class="mrp-sec-tab${i === aktif ? ' is-active' : ''}" data-mrp-sec-tab="${i}">${escapeHtml(baslik(d))}</button>`).join('');
+    bolumler[0].before(bar);
+    bolumler.forEach((d, i) => {
+      d.open = true;
+      d.hidden = i !== aktif;
+      d.classList.add('mrp-section--tabbed');
+    });
+    bar.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-mrp-sec-tab]');
+      if (!b) return;
+      const idx = Number(b.getAttribute('data-mrp-sec-tab'));
+      state.mrpSecTab = idx;
+      bar.querySelectorAll('.mrp-sec-tab').forEach((x, i) => x.classList.toggle('is-active', i === idx));
+      bolumler.forEach((d, i) => { d.hidden = i !== idx; });
+    });
+  });
+}
+
 async function bindMrpKonsolEvents() {
   const screen = findScreen(state.screenId);
   if (!screen?.mrpKonsol) return;
@@ -21479,6 +21542,23 @@ async function bindMrpKonsolEvents() {
     if (pane && !pane.querySelector('[data-mrp-pane="workspace"]')) {
       pane.innerHTML = renderMrpWorkspacePane(state.formRecord || {});
     }
+  }
+  if (!window.__mrpWsTabBound) {
+    window.__mrpWsTabBound = true;
+    document.addEventListener('click', (e) => {
+      const btn = e.target.closest?.('[data-mrp-ws-tab]');
+      if (!btn) return;
+      const hedef = btn.getAttribute('data-mrp-ws-tab');
+      state.mrpWsTab = hedef;
+      const kok = btn.closest('.mrp-console--workspace');
+      if (!kok) return;
+      kok.querySelectorAll('[data-mrp-ws-tab]').forEach((b) => {
+        const aktif = b.getAttribute('data-mrp-ws-tab') === hedef;
+        b.classList.toggle('is-active', aktif);
+        b.setAttribute('aria-selected', String(aktif));
+      });
+      kok.querySelectorAll('[data-mrp-ws-panel]').forEach((p) => { p.hidden = p.getAttribute('data-mrp-ws-panel') !== hedef; });
+    });
   }
   $('#mrpWorkspaceParamSelect')?.addEventListener('change', (e) => {
     const id = e.target.value;
@@ -21547,6 +21627,7 @@ async function bindMrpKonsolEvents() {
       bindMrpKonsolEvents().catch(() => {});
     }
   });
+  mrpBolumSekmeleriKur();
 }
 
 async function openMrpRaporWindow() {
@@ -21800,13 +21881,48 @@ function renderGroupedFieldCards(fields, rec, attrName = 'data-master', opts = {
       <div class="${gridCls}">${list.map(renderCell).join('')}</div>
     </div>`;
   }
-  return `<div class="erp-balanced">
+  // Çok bölümlü sayfalar (4+ başlık) tek uzun sayfa yerine başlık sekmeleriyle gösterilir; aktif bölüm hatırlanır.
+  const sekmeli = clusters.length >= 4;
+  const imza = clusters.map((c) => c.id).join('|');
+  state.formSecTab = state.formSecTab || {};
+  const aktifId = clusters.some((c) => c.id === state.formSecTab[imza]) ? state.formSecTab[imza] : clusters[0].id;
+  return `<div class="erp-balanced${sekmeli ? ' erp-balanced--sectabs' : ''}" ${sekmeli ? `data-sec-sig="${escAttr(imza)}"` : ''}>
+    ${sekmeli ? `<div class="erp-sec-tabs" role="tablist">${clusters.map((c) => `<button type="button" role="tab" class="erp-sec-tab${c.id === aktifId ? ' is-active' : ''}" data-sec-tab="${escAttr(c.id)}" aria-selected="${c.id === aktifId}">${escAttr(c.title)}</button>`).join('')}</div>` : ''}
     ${clusters.map((c) => `
-      <section class="erp-section" data-group="${escAttr(c.id)}">
+      <section class="erp-section" data-group="${escAttr(c.id)}" ${sekmeli && c.id !== aktifId ? 'hidden' : ''}>
         <h3 class="erp-section-title">${escAttr(c.title)}</h3>
         <div class="erp-section-grid">${c.fields.map(renderCell).join('')}</div>
       </section>`).join('')}
   </div>`;
+}
+
+/** Bölüm sekmesini etkinleştirir (tıklama veya zorunlu alan uyarısı için). */
+function activateFormSection(balanced, groupId) {
+  if (!balanced || !groupId) return;
+  const sig = balanced.getAttribute('data-sec-sig');
+  if (sig) { state.formSecTab = state.formSecTab || {}; state.formSecTab[sig] = groupId; }
+  balanced.querySelectorAll(':scope > .erp-sec-tabs [data-sec-tab]').forEach((b) => {
+    const on = b.getAttribute('data-sec-tab') === groupId;
+    b.classList.toggle('is-active', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  balanced.querySelectorAll(':scope > .erp-section').forEach((sec) => { sec.hidden = sec.getAttribute('data-group') !== groupId; });
+}
+
+/** Gizli bölümdeki bir alanı göstermek için ilgili bölüm sekmesini açar. */
+function revealFormField(el) {
+  const sec = el?.closest?.('.erp-section[hidden]');
+  if (!sec) return;
+  activateFormSection(sec.closest('.erp-balanced'), sec.getAttribute('data-group'));
+}
+
+if (!window.__formSecTabBound) {
+  window.__formSecTabBound = true;
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest?.('[data-sec-tab]');
+    if (!b) return;
+    activateFormSection(b.closest('.erp-balanced'), b.getAttribute('data-sec-tab'));
+  });
 }
 
 function isBinarySelectField(field) {
@@ -23606,7 +23722,8 @@ async function renderEkBelgeler(screen) {
     document.getElementById('ek-belgeler')?.remove();
     return;
   }
-  const host = document.querySelector('.form-page, .form-shell, main') || document.body;
+  const host = document.querySelector('#viewForm .form-tab-body') || document.querySelector('#viewForm');
+  if (!host) return;
   document.getElementById('ek-belgeler')?.remove();
   const box = document.createElement('section');
   box.id = 'ek-belgeler';
@@ -27433,6 +27550,7 @@ function validateRequired(screen, payload) {
     if (v === undefined || v === null || (typeof v === 'string' && !String(v).trim())) {
       const shell = document.querySelector(`.field[data-field-key="${CSS.escape(f.key)}"]`);
       if (shell) {
+        revealFormField(shell);
         shell.classList.add('is-required-empty', 'is-required-miss');
         try { shell.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (_) { /* ignore */ }
       }

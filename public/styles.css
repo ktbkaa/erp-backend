@@ -1,3 +1,6 @@
+/* hidden niteliği, bileşenlerin kendi display tanımı (flex/grid) tarafından ezilmesin (hayalet kutu/alan önlemi) */
+[hidden] { display: none !important; }
+
 :root {
   /* Enlink-inspired tokens (themenate CRM) — Görünüm 2 (classic) tabanı */
   --ink: #2a2a2a;
@@ -1493,7 +1496,7 @@ body:not(.doc-tabs-open) .doc-tabs-dock {
 }
 .filter-col--main {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 0.4rem 0.75rem;
   align-items: center;
 }
@@ -1502,7 +1505,7 @@ body:not(.doc-tabs-open) .doc-tabs-dock {
 /* Tek satır: etiket | op | değer — yüksek form yok */
 .filter-field {
   display: grid;
-  grid-template-columns: 3.6rem minmax(0, 1fr);
+  grid-template-columns: minmax(3.6rem, 7rem) minmax(0, 1fr);
   gap: 0.3rem 0.4rem;
   align-items: center;
   padding: 0;
@@ -1515,7 +1518,8 @@ body:not(.doc-tabs-open) .doc-tabs-dock {
   font-weight: 600;
   color: var(--muted);
   line-height: 1.15;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .filter-controls {
   display: grid;
@@ -6119,6 +6123,20 @@ html[data-theme="yellow"] {
   position: sticky; top: 0; z-index: 2;
   background: var(--panel, #fff); padding-top: 0.25rem;
 }
+.mrp-ws-tabs {
+  display: flex; flex-wrap: wrap; gap: 0.25rem; margin: 0.5rem 0 0.75rem;
+  border-bottom: 1px solid var(--line, #dfe6ef);
+}
+.mrp-ws-tab {
+  appearance: none; border: 1px solid transparent; border-bottom: 0; background: transparent;
+  padding: 0.45rem 0.95rem; border-radius: 0.5rem 0.5rem 0 0; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--muted, #5b6b7a);
+}
+.mrp-ws-tab:hover { background: rgba(63, 135, 245, 0.08); color: var(--ink, #1a2330); }
+.mrp-ws-tab.is-active {
+  color: var(--accent, #3f87f5); background: var(--panel, #fff);
+  border-color: var(--line, #dfe6ef); margin-bottom: -1px; box-shadow: inset 0 2px 0 var(--accent, #3f87f5);
+}
 .mrp-workspace-body {
   display: flex; flex-direction: column; gap: 1rem;
 }
@@ -7792,3 +7810,126 @@ html .screen-view > .action-bar { align-self: start; }
 
 .lic-bar { height: 0.55rem; border-radius: 999px; background: var(--line); overflow: hidden; }
 .lic-bar > span { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+
+/* MRP parametre bölümleri alt sekmeleri */
+.mrp-sec-tabs { display: flex; flex-wrap: wrap; gap: 0.3rem; margin: 0.25rem 0 0.6rem; }
+.mrp-sec-tab {
+  appearance: none; border: 1px solid var(--line, #dfe6ef); background: var(--panel, #fff);
+  padding: 0.3rem 0.8rem; border-radius: 999px; cursor: pointer; font: inherit; font-size: 0.82rem; color: var(--muted, #5b6b7a);
+}
+.mrp-sec-tab:hover { border-color: var(--accent, #3f87f5); color: var(--ink, #1a2330); }
+.mrp-sec-tab.is-active { background: var(--accent, #3f87f5); border-color: var(--accent, #3f87f5); color: #fff; }
+.mrp-section--tabbed > summary { display: none; }
+
+/* Dar pencere: form sekme şeridi yatay olur; içerik sekmelerin üstüne binmez (grid alanları tek sütuna uyarlanır) */
+@media (max-width: 900px) {
+  .form-tabs-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-template-rows: auto minmax(0, 1fr) !important;
+    grid-template-areas: "nav" "body" !important;
+  }
+  .form-tabs-layout:has(#formCompactMaster:not([hidden])) {
+    grid-template-rows: auto auto minmax(0, 1fr) !important;
+    grid-template-areas: "compact" "nav" "body" !important;
+  }
+  .form-tab-nav {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+    padding: 0.3rem 0.45rem;
+  }
+  .form-tab-nav .form-tab-btn { white-space: nowrap; flex: 0 0 auto; }
+}
+
+/* Üst bar: ekran başlığı firma adının üstüne binmez; önce başlık, sonra firma adı kısaltılır */
+.workspace-bar .bar-left { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+.workspace-bar .firma-picker { flex: 0 1 auto; min-width: 7.5rem; }
+.workspace-bar .firma-profile { max-width: 100%; min-width: 0; }
+.workspace-bar .firma-profile-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.workspace-bar .firma-picker-btn { max-width: 100%; min-width: 0; }
+.workspace-bar .firma-picker-name { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.workspace-bar .screen-title { flex: 0 100 auto; min-width: 0; max-width: 28rem; }
+
+/* Süzgeç sol sütunu: firma / iş yeri değeri okunabilir genişlikte */
+.filter-col--scope { min-width: 20rem; max-width: 24rem; }
+
+/* Çok bölümlü form sayfaları: bölüm başlıkları sekme olarak */
+.erp-sec-tabs {
+  display: flex; flex-wrap: wrap; gap: 0.25rem; margin: -0.1rem 0 0.35rem;
+  border-bottom: 1px solid var(--line, #dfe6ef);
+}
+.erp-sec-tab {
+  appearance: none; border: 1px solid transparent; border-bottom: 0; background: transparent; cursor: pointer;
+  padding: 0.38rem 0.85rem; border-radius: 0.45rem 0.45rem 0 0; font: inherit; font-size: 0.8rem; font-weight: 600; color: var(--muted, #5b6b7a);
+}
+.erp-sec-tab:hover { background: rgba(63, 135, 245, 0.08); color: var(--ink, #1a2330); }
+.erp-sec-tab.is-active {
+  color: var(--accent, #3f87f5); background: #fff; border-color: var(--line, #dfe6ef);
+  margin-bottom: -1px; box-shadow: inset 0 2px 0 var(--accent, #3f87f5);
+}
+.erp-balanced--sectabs .erp-section-title { display: none; }
+.erp-balanced--sectabs > .erp-section { border-top: 0 !important; padding-top: 0.5rem; }
+
+/* Onay kutusu etiketleri uzunsa satır kırılır; yan alana taşıp üst üste binmez */
+.erp-section-grid .field--check { min-width: 0; align-items: flex-start; }
+.erp-section-grid .field--check label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  flex: 1 1 auto;
+  line-height: 1.25;
+}
+.erp-section-grid .field--check input[type="checkbox"] { margin-top: 0.1rem; }
+
+/* Kısa pencere: belge başlığı küçük bir kaydırma kutusuna sıkışmaz; form bütün olarak kayar */
+@media (max-height: 720px) {
+  .form-compact-master { max-height: none; overflow: visible; }
+  .form-tabs-layout { overflow-y: auto; }
+  .form-tabs-layout:has(#formCompactMaster:not([hidden])) {
+    grid-template-rows: auto auto minmax(16rem, auto) !important;
+  }
+  body.form-solo .form-tabs-layout:has(#formCompactMaster:not([hidden])) {
+    grid-template-rows: auto auto minmax(16rem, auto) !important;
+  }
+}
+
+/* Ek Belgeler paneli: form içinde kart görünümü */
+#ek-belgeler {
+  margin: 0.75rem 1rem 1rem;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line, #dfe6ef);
+  border-radius: 8px;
+  background: #fff;
+}
+#ek-belgeler h3 { margin: 0 0 0.4rem; font-size: 0.8rem; font-weight: 650; color: #4a5a68; }
+#ek-belgeler table { width: 100%; border-collapse: collapse; font-size: 0.8rem; }
+#ek-belgeler th, #ek-belgeler td { padding: 0.25rem 0.4rem; text-align: left; border-bottom: 1px solid var(--line, #dfe6ef); }
+#ek-belgeler p { margin: 0; color: var(--muted, #5b6b7a); font-size: 0.8rem; }
+
+/* Sayfa Sorguları: başlık, süzgeç çubuğu ve gövde ayrı satırlarda; üst üste binmez */
+#viewPageQuery.page-query-view:not([hidden]) { grid-template-rows: auto auto minmax(0, 1fr); }
+.page-query-filter {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem;
+  padding: 0.45rem 0.85rem; border-bottom: 1px solid var(--line, #dfe6ef); background: #fff;
+}
+.page-query-filter label { font-size: 0.78rem; font-weight: 650; color: var(--muted, #5b6b7a); }
+.page-query-filter select { flex: 1 1 16rem; min-width: 0; }
+.page-query-filter input[type="search"] { flex: 1 1 12rem; min-width: 0; }
+
+/* Orta/kısa yükseklik: süzgeç kutusu sabit yüksekliğe sıkışıp içeriğini listenin üstüne taşırmaz; sayfa kayar */
+@media (min-height: 561px) and (max-height: 720px), (min-height: 561px) and (max-width: 720px) {
+  html .screen-view .filter-pane { max-height: none !important; overflow: visible !important; }
+}
+/* Liste görünümü satırları: banner | aksiyon çubuğu | süzgeç | liste. Aksiyon çubuğu dar pencerede birkaç satıra sarılır;
+   'auto' satır bu yüksekliği hesaba katmayıp süzgecin altına gömüyordu, bu yüzden max-content kullanılır. */
+html #viewScreen.screen-view:not(.filter-docked) {
+  grid-template-rows: auto max-content max-content minmax(12rem, 1fr) !important;
+}
+
+/* Onay kutusu süzgeci: etiket ("Açık") dar sütunda harf harf kırılmaz */
+.filter-field--check .filter-check { white-space: nowrap; flex-wrap: nowrap; min-width: 0; }
+.filter-field--check .filter-check span { white-space: nowrap; }
