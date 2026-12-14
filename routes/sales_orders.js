@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { sinir, baslik } = require('../src/utils/listeSiniri');
 const { withTransaction } = require('../src/utils/withTransaction');
 const {
     submitForApproval, assertNotPending, assertManualStatusChange,
@@ -67,18 +68,18 @@ async function checkAtp(clientOrPool, kalemler, { sert = null, depoId = null } =
   return uyari;
 }
 
-async function getOrder(id) {
-    const s = await pool.query(
+async function getOrders(ids) {
+    if (!ids.length) return [];
+    const bas = await pool.query(
         `
         SELECT sp.*, c.partner_code AS cari_kodu_ref, c.partner_name AS cari_adi_ref
         FROM sales_orders sp
         LEFT JOIN partners c ON c.id = sp.partner_id
-        WHERE sp.id = $1
+        WHERE sp.id = ANY($1::int[])
         `,
-        [id]
+        [ids]
     );
-    if (!s.rows[0]) return null;
-    const kalemler = await pool.query(
+    const kal = await pool.query(
         `
         SELECT sd.*, st.item_code AS stok_kodu_ref, st.item_name AS stok_adi_ref,
                GREATEST(0, COALESCE(sd.quantity,0) - COALESCE(sd.shipped_quantity,0)) AS kalan_sevk_miktar,
@@ -86,12 +87,25 @@ async function getOrder(id) {
                GREATEST(0, COALESCE(sd.quantity,0) - COALESCE(sd.invoiced_quantity,0)) AS kalan_fatura_miktar
         FROM sales_order_lines sd
         LEFT JOIN items st ON st.id = sd.item_id
-        WHERE sd.sales_order_id = $1
-        ORDER BY sd.id
+        WHERE sd.sales_order_id = ANY($1::int[])
+        ORDER BY sd.sales_order_id, sd.id
         `,
-        [id]
+        [ids]
     );
-    return { ...s.rows[0], kalemler: kalemler.rows, satirlar: kalemler.rows };
+    const harita = new Map();
+    for (const k of kal.rows) {
+        if (!harita.has(k.sales_order_id)) harita.set(k.sales_order_id, []);
+        harita.get(k.sales_order_id).push(k);
+    }
+    const basMap = new Map(bas.rows.map((r) => [r.id, r]));
+    return ids.filter((id) => basMap.has(id)).map((id) => {
+        const kalemler = harita.get(id) || [];
+        return { ...basMap.get(id), kalemler, satirlar: kalemler };
+    });
+}
+
+async function getOrder(id) {
+    return (await getOrders([Number(id)]))[0] || null;
 }
 
 router.get('/', async (req, res) => {
@@ -117,13 +131,13 @@ router.get('/', async (req, res) => {
             where.push(`(order_type ILIKE '%satis%' OR order_type ILIKE '%satış%' OR order_type = 'SatisSiparis' OR order_type = 'AlinanSiparis')`);
         }
         const sql = `
-            SELECT id FROM sales_orders
+            SELECT id, COUNT(*) OVER() AS _toplam FROM sales_orders
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-            ORDER BY id DESC
+            ORDER BY id DESC${sinir(req).tail}
         `;
         const liste = await pool.query(sql, params);
-        const sales_orders = [];
-        for (const r of liste.rows) sales_orders.push(await getOrder(r.id));
+        const sales_orders = await getOrders(liste.rows.map((r) => r.id));
+        baslik(res, liste.rows);
         res.json(sales_orders);
     } catch (err) {
         console.error('Sipariş listeleme hatası:', err);

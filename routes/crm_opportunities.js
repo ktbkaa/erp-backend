@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { sinir, baslik } = require('../src/utils/listeSiniri');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
@@ -136,14 +137,15 @@ router.get('/', async (req, res) => {
         }
         const liste = await pool.query(
             `
-            SELECT f.id FROM crm_opportunities f
+            SELECT f.id, COUNT(*) OVER() AS _toplam FROM crm_opportunities f
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-            ORDER BY f.id DESC
+            ORDER BY f.id DESC${sinir(req).tail}
             `,
             params
         );
         const result = [];
         for (const r of liste.rows) result.push(await getOpportunity(r.id));
+        baslik(res, liste.rows);
         res.json(result);
     } catch (err) {
         if (err.code === '23503') {

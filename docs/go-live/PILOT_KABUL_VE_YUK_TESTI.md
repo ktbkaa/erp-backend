@@ -13,11 +13,12 @@ npm run qa:yuk -- --firma=8 --istek=60 --es=10
 - 14 ana liste ucuna 10 eşzamanlı istekle toplam 60 GET gönderir.
 - Geçme ölçütü: her uçta **p95 ≤ 1500 ms**, **hata 0**, **yanıt ≤ 5 MB**. İhlalde çıkış kodu 1.
 - Çıktı: `docs/metal-marvel/evidence/yuk-testi.json`.
-- Bilinen sınır: liste uçlarının çoğu sayfalama parametresi almaz, SPA sayfalamayı istemci tarafında yapar. Yalnız
-  `/stok-hareketleri` `limit` (vars. 500, en çok 2000) ve `offset` destekler. Veri hacmi büyüdüğünde en büyük yanıtlar
-  ilk darboğazdır; test bu boyutu raporlar ve eşiği aşan ucu işaretler. Sunucu tarafı sayfalama eşik aşıldığında
-  ilk iş olarak planlanmalıdır.
-- Geçmiş bulgu: ilk koşuda `/stok-hareketleri` p95 1.719 ms idi (her hareket için ayrı sorgu); toplu yüklemeyle 305 ms'ye indi.
+- Ölçek testi: `scripts/sql/olcek-veri.sql` ayrı veritabanına 200.000 stok hareketi, 60.000 fatura, 30.000 sipariş,
+  15.000 üretim emri, 300.000 denetim kaydı vb. ekler; sonuç `docs/metal-marvel/evidence/yuk-testi-olcek.json`
+  (14 uç, ihlal 0). Büyük liste uçları en yeni 1500 kayıtla sınırlıdır (`limit`/`offset`, `X-Total-Count`); süzgeçler
+  istemci tarafında olduğundan çok eski kayıtlar için sunucu tarafı süzgeç ileride gerekir.
+- Geçmiş bulgular: `/stok-hareketleri` p95 1.719 → 305 ms; ölçekte `/invoices` 45 sn → 0,5 sn, `/sales_orders` 67 sn → 0,3 sn,
+  `/uretim-emirleri` 148 sn → 0,4 sn (sınırsız liste + kayıt başına sorgu giderildi).
 
 ## 2. Yedekten geri dönüş tatbikatı (RPO / RTO)
 

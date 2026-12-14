@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { sinir, baslik } = require('../src/utils/listeSiniri');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 const {
@@ -318,14 +319,15 @@ router.get('/', async (req, res) => {
 
         const liste = await pool.query(
             `
-            SELECT id FROM partners
+            SELECT id, COUNT(*) OVER() AS _toplam FROM partners
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-            ORDER BY id DESC
+            ORDER BY id DESC${sinir(req).tail}
             `,
             params
         );
         const result = [];
         for (const r of liste.rows) result.push(await getPartner(r.id));
+        baslik(res, liste.rows);
         res.json(result);
     } catch (err) {
         if (err.code === '23503') {

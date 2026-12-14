@@ -104,18 +104,31 @@ router.get('/', async (req, res, next) => {
       where.push(`f.company_id = $${params.length}`);
     }
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
-    // N+1 giderimi: tek sorguda başlık + satır sayısı
+    // Üst sınır: varsayılan 1500 (en yeni), limit/offset ile sayfalanır; toplam X-Total-Count başlığında.
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 1500, 1), 20000);
+    const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    const toplam = await pool.query(
+      `SELECT COUNT(*)::int AS n FROM invoices f ${whereSql}`,
+      params
+    );
+    // Sayfayı önce kes, satır sayısını yalnız o sayfa için hesapla
     const liste = await pool.query(
       `
-      SELECT f.*, c.partner_code, c.partner_name,
-             (SELECT COUNT(*)::int FROM invoice_lines fd WHERE fd.invoice_id = f.id) AS kalem_sayisi
-      FROM invoices f
-      JOIN partners c ON f.partner_id = c.id
-      ${whereSql}
-      ORDER BY f.id DESC
+      WITH s AS (
+        SELECT f.*, c.partner_code, c.partner_name
+        FROM invoices f
+        JOIN partners c ON f.partner_id = c.id
+        ${whereSql}
+        ORDER BY f.id DESC
+        LIMIT ${limit} OFFSET ${offset}
+      )
+      SELECT s.*, (SELECT COUNT(*)::int FROM invoice_lines fd WHERE fd.invoice_id = s.id) AS kalem_sayisi
+      FROM s ORDER BY s.id DESC
       `,
       params
     );
+    res.setHeader('X-Total-Count', String(toplam.rows[0].n));
+    res.setHeader('Access-Control-Expose-Headers', 'X-Total-Count');
     // Detayları ihtiyaç halinde tek tek değil; liste için satırlar opsiyonel
     const withLines = String(req.query.detay || '').toLowerCase() === '1'
       || String(req.query.detay || '').toLowerCase() === 'true';

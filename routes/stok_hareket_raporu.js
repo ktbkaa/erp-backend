@@ -45,7 +45,20 @@ router.get('/', async (req, res, next) => {
       where.push(`COALESCE(h.movement_date, h.physical_date, h.created_at::date) <= $${params.length}::date`);
     }
 
+    let sonCte = '';
+    let sonJoin = '';
+    if (!tekStok) {
+      // Stok seçilmediğinde yalnız son 300 satırı işle: kimlikleri önce dar bir sorguyla seç (planlayıcı tüm tabloyu
+      // birleştirip sonradan süzmesin diye MATERIALIZED), sonra ayrıntıyı bu kimliklere birleştir.
+      const dar = where.map((w) => w.replace(/\bh\./g, 'h2.')).join(' AND ');
+      sonCte = `WITH son AS MATERIALIZED (
+        SELECT s2.id FROM stock_movement_lines s2 JOIN stock_movements h2 ON h2.id = s2.movement_id
+         WHERE ${dar} ORDER BY s2.id DESC LIMIT 300)`;
+      sonJoin = 'JOIN son ON son.id = s.id';
+    }
+
     const sql = `
+      ${sonCte}
       SELECT
         s.id,
         s.id AS line_id,
@@ -95,6 +108,7 @@ router.get('/', async (req, res, next) => {
         s.uom_cost,
         s.amount_cost
       FROM stock_movement_lines s
+      ${sonJoin}
       JOIN stock_movements h ON h.id = s.movement_id
       JOIN items st ON st.id = s.item_id
       LEFT JOIN companies f ON f.id = h.company_id

@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { sinir, baslik } = require('../src/utils/listeSiniri');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
@@ -111,16 +112,17 @@ async function insertRequisitionLine(client, talepId, s, sira) {
 router.get('/', async (req, res) => {
   try {
     const params = [];
-    let sql = 'SELECT id FROM purchase_requisitions';
+    let sql = 'SELECT id, COUNT(*) OVER() AS _toplam FROM purchase_requisitions';
     const firmaId = companyIdFromReq(req);
     if (firmaId) {
       params.push(firmaId);
       sql += ` WHERE company_id = $${params.length}`;
     }
-    sql += ' ORDER BY id DESC';
+    sql += ' ORDER BY id DESC' + sinir(req).tail;
     const liste = await pool.query(sql, params);
     const result = [];
     for (const r of liste.rows) result.push(await getRequisition(r.id));
+    baslik(res, liste.rows);
     res.json(result);
   } catch (err) {
     if (err.code === '23503') {

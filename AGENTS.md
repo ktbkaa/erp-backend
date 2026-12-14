@@ -107,6 +107,7 @@ node scripts/marvel-stok-10000.js
 | `npm run test:ci` | CI test kapısı: yalnız `scripts/ci/known-test-failures.json` dışındaki hatalar kırar |
 | `npm run db:backup` / `db:restore` / `db:drill` | Yedek (+offsite) / geri yükleme / geri yükleme tatbikatı |
 | `npm run qa:smoke` | API duman (sunucu ayakta olmalı) |
+| `npm run test:firma-temizle` | Testlerin bıraktığı `TSTUE*/TSTSAT*/TSTONAY*/FXT*/EBT*` firmalarını siler (gerçek/demo firmalara dokunmaz) |
 | `npm run qa:yuk` | Yük/yanıt boyutu duman testi (14 ana liste ucu; p95 ≤ 1,5 sn, hata 0, yanıt ≤ 5 MB) |
 | `npm run qa:db` | DB bütünlük denetimi |
 | `npm run qa:all` | QA paketi (seed + inventory + smoke + …) |
@@ -116,7 +117,7 @@ node scripts/marvel-stok-10000.js
 
 Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süreci, tarama sonuçları, canlıya geçiş kontrol listesi).
 
-`npm test` şu an tamamı yeşil (433/433). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
+`npm test` şu an tamamı yeşil (438/438). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
 
 ## Alan kuralları (kritik)
 
@@ -137,6 +138,12 @@ Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süre
 - Semantik SPA `screenPermission` ile aynıdır: ADMIN grubu / Yönetici rolü / modül `*` → tam yetki; `user_screen_permissions` satırı varsa yalnız bayraklar (POST kök=yeni, PUT=duzelt, DELETE=sil, POST alt yol=yeni|duzelt); satır yoksa grup `module_permissions`.
 - Yönetici gerektiren işler (kullanıcı/grup/sistem parametresi yazma, numaratör yapısı, audit-log, sistem güncelleme, `force=1`) `requireAdmin` ile korunur; modül `*` yönetici sayılmaz. Route içi ek kontrol için `requireScreenPermission` / `requireModulePermission` kullanın.
 - `ERP_RBAC_MODE=audit` ekran/modül reddini yalnız loglar (geçiş dönemi); yönetici kontrolleri her modda zorunlu. Yönetici kalmazsa: `YETKI_ADMIN_PAROLA=... npm run yetki:admin-ata -- <user_code>`.
+
+## Liste uçları ve hacim
+
+- Büyük liste uçları **güvenli üst sınırla** çalışır (`src/utils/listeSiniri.js`): varsayılan en yeni 1500 kayıt, `?limit=` (en çok 20000) ve `?offset=`; toplam kayıt `X-Total-Count` başlığında, arayüz kesilmeyi bildirir. Yeni liste ucunda kayıt başına sorgu atma (N+1); başlık/satırları `= ANY($1)` ile toplu yükle (örnek: `getOrders`, `getQcOrders`, `getStockMovements`).
+- Tüm GET dizi yanıtlarında genel sayfalama: `?page_size=N&page=M` (`src/middleware/sayfalama.js`); yanıt dilimlenir, başlıklar eklenir.
+- Hacim testi: `scripts/sql/olcek-veri.sql` ayrı bir veritabanında sentetik hacim üretir; `npm run qa:yuk -- --taban=... --cikti=...` eşikleri doğrular (p95 ≤ 1,5 sn, hata 0, yanıt ≤ 5 MB).
 
 ## Hesap güvenliği ve kimlik
 

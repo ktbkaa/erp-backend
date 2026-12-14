@@ -3,7 +3,7 @@
 /**
  * Yük ve yanıt boyutu duman testi (bağımlılıksız). Sunucu ayakta olmalı.
  *
- *   node scripts/qa-yuk-sayfalama.js [--firma=8] [--istek=60] [--es=10] [--taban=http://127.0.0.1:3000]
+ *   node scripts/qa-yuk-sayfalama.js [--firma=8] [--istek=60] [--es=10] [--taban=http://127.0.0.1:3000] [--cikti=dosya.json]
  *
  * Her uç için --es eşzamanlı istekle toplam --istek GET gönderir; p50/p95/maks gecikme, hata sayısı ve
  * yanıt boyutunu raporlar. Sonuç docs/metal-marvel/evidence/yuk-testi.json dosyasına yazılır.
@@ -23,6 +23,7 @@ const ISTEK = Number(arg('istek', 60));
 const ES = Number(arg('es', 10));
 const P95_ESIK_MS = Number(arg('p95', 1500));
 const BOYUT_ESIK_BAYT = Number(arg('boyut', 5 * 1024 * 1024));
+const CIKTI = arg('cikti', path.join(__dirname, '..', 'docs', 'metal-marvel', 'evidence', 'yuk-testi.json'));
 
 const UCLAR = [
   '/items', '/partners', '/stok-bakiyeleri', '/stok-hareketleri', '/invoices', '/sales_orders',
@@ -89,7 +90,7 @@ async function uc(url) {
     esikler: { p95_ms: P95_ESIK_MS, yanit_bayt: BOYUT_ESIK_BAYT }, sonuclar: rapor,
     ihlal_sayisi: rapor.filter((r) => r.ihlal.length).length,
   };
-  const out = path.join(__dirname, '..', 'docs', 'metal-marvel', 'evidence', 'yuk-testi.json');
+  const out = CIKTI;
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify(ozet, null, 2));
   console.log(`\n${rapor.length} uç · ihlal ${ozet.ihlal_sayisi} · ${out}`);

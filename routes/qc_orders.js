@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { sinir, baslik } = require('../src/utils/listeSiniri');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { assertPermission, reqUserCode } = require('../src/utils/yetki');
@@ -45,15 +46,16 @@ router.get('/', async (req, res) => {
         }
         const ids = await pool.query(
             `
-            SELECT e.id FROM qc_orders e
+            SELECT e.id, COUNT(*) OVER() AS _toplam FROM qc_orders e
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
             ORDER BY e.id DESC
-            LIMIT 500
+            ${sinir(req, 300).tail}
             `,
             params
         );
         const out = [];
         for (const r of ids.rows) out.push(await getQcOrder(pool, r.id));
+        baslik(res, ids.rows);
         res.json(out);
     } catch (err) {
         if (err.code === '23503') {
