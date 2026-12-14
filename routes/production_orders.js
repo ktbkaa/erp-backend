@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { sinir, baslik } = require('../src/utils/listeSiniri');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const {
@@ -516,8 +517,10 @@ async function createOrder(client, opts) {
     return emirId;
 }
 
-async function getQcOrder(id) {
-    const e = await pool.query(
+/** Birden çok üretim emrini sabit sayıda sorguyla (başlık, operasyon, bileşen, parti kaynağı, malzeme) yükler. */
+async function getQcOrders(ids) {
+    if (!ids.length) return [];
+    const bas = await pool.query(
         `
         SELECT ue.*, s.item_code, s.item_name, s.item_type,
                hd.warehouse_code AS hammadde_depo_kodu,
@@ -536,12 +539,10 @@ async function getQcOrder(id) {
         LEFT JOIN routings r ON r.id = ue.route_id
         LEFT JOIN production_order_types type ON type.id = ue.order_type_id
         LEFT JOIN sales_orders sp ON sp.id = ue.sales_order_id
-        WHERE ue.id = $1
+        WHERE ue.id = ANY($1::int[])
         `,
-        [id]
+        [ids]
     );
-    if (!e.rows[0]) return null;
-
     const ops = await pool.query(
         `
         SELECT o.*,
@@ -551,73 +552,33 @@ async function getQcOrder(id) {
         FROM production_order_operations o
         LEFT JOIN work_centers m ON m.id = o.work_center_id
         LEFT JOIN items cs ON cs.id = o.output_item_id
-        WHERE o.order_id = $1
-        ORDER BY o.line_no
+        WHERE o.order_id = ANY($1::int[])
+        ORDER BY o.order_id, o.line_no
         `,
-        [id]
+        [ids]
     );
-
-    const operasyonlar = [];
-    for (const op of ops.rows) {
-        const bilesenler = await pool.query(
-            `
-            SELECT b.*, st.item_code, st.item_name, st.item_type
-            FROM production_order_operation_components b
-            JOIN items st ON st.id = b.item_id
-            WHERE b.operation_id = $1
-            ORDER BY b.id
-            `,
-            [op.id]
-        );
-        const sonraki = ops.rows.find((x) => x.line_no === op.next_line_no);
-        operasyonlar.push({
-            ...op,
-            bilesenler: bilesenler.rows,
-            sonraki_operasyon: sonraki
-                ? {
-                      line_no: sonraki.line_no,
-                      operation_code: sonraki.operation_code,
-                      operation_name: sonraki.operation_name,
-                      status: sonraki.status,
-                  }
-                : null,
-        });
-    }
-
+    const opIds = ops.rows.map((o) => o.id);
+    const bil = opIds.length ? await pool.query(
+        `
+        SELECT b.*, st.item_code, st.item_name, st.item_type
+        FROM production_order_operation_components b
+        JOIN items st ON st.id = b.item_id
+        WHERE b.operation_id = ANY($1::int[])
+        ORDER BY b.operation_id, b.id
+        `,
+        [opIds]
+    ) : { rows: [] };
     const receiptLots = await pool.query(
         `
         SELECT r.operation_id, string_agg(DISTINCT m.lot_source, ' | ') AS lot_source
         FROM production_receipts r
         JOIN production_receipt_materials m ON m.receipt_id = r.id
-        WHERE r.order_id = $1 AND r.operation_id IS NOT NULL
+        WHERE r.order_id = ANY($1::int[]) AND r.operation_id IS NOT NULL
           AND COALESCE(m.is_byproduct, FALSE) = FALSE AND m.lot_source IS NOT NULL
         GROUP BY r.operation_id
         `,
-        [id],
+        [ids],
     ).catch(() => ({ rows: [] }));
-    const lotSourceByOp = new Map(receiptLots.rows.map((r) => [Number(r.operation_id), r.lot_source]));
-
-    const is_active = operasyonlar.find((o) => o.status === 'Hazir') || null;
-    const minSira = operasyonlar.length ? Math.min(...operasyonlar.map((o) => Number(o.line_no) || 0)) : null;
-    const maxSira = operasyonlar.length ? Math.max(...operasyonlar.map((o) => Number(o.line_no) || 0)) : null;
-    const opsEnrich = operasyonlar.map((o) => {
-        const planned = Number(o.planned_quantity) || 0;
-        const produced = Number(o.produced_quantity) || 0;
-        const transferred = Number(o.transferred_quantity) || 0;
-        return {
-            ...o,
-            transferred_quantity: transferred,
-            lot_source: lotSourceByOp.get(Number(o.id))
-                || [...new Set((o.bilesenler || []).map((b) => b.lot_source).filter(Boolean))].join(' | ')
-                || null,
-            remaining_quantity: Math.max(0, planned - produced),
-            ilk_operasyon: minSira != null && Number(o.line_no) === minSira,
-            son_operasyon: maxSira != null && Number(o.line_no) === maxSira,
-            is_merkezi_kodu: o.center_code || null,
-            is_merkezi_adi: o.center_name || null,
-        };
-    });
-
     const malz = await pool.query(
         `
         SELECT b.*, st.item_code, st.item_name, st.item_type,
@@ -625,27 +586,84 @@ async function getQcOrder(id) {
         FROM production_order_components b
         JOIN items st ON st.id = b.item_id
         LEFT JOIN warehouses d ON d.id = b.warehouse_id
-        WHERE b.order_id = $1
-        ORDER BY COALESCE(b.line_no, 0), b.id
+        WHERE b.order_id = ANY($1::int[])
+        ORDER BY b.order_id, COALESCE(b.line_no, 0), b.id
         `,
-        [id],
+        [ids],
     );
-    const malzemeler = malz.rows.map((m) => {
-        const planned = Number(m.planned_quantity) || 0;
-        const consumed = Number(m.consumed_quantity) || 0;
+
+    const lotSourceByOp = new Map(receiptLots.rows.map((r) => [Number(r.operation_id), r.lot_source]));
+    const bilByOp = new Map();
+    for (const b of bil.rows) {
+        if (!bilByOp.has(b.operation_id)) bilByOp.set(b.operation_id, []);
+        bilByOp.get(b.operation_id).push(b);
+    }
+    const opsByOrder = new Map();
+    for (const o of ops.rows) {
+        if (!opsByOrder.has(o.order_id)) opsByOrder.set(o.order_id, []);
+        opsByOrder.get(o.order_id).push(o);
+    }
+    const malzByOrder = new Map();
+    for (const m of malz.rows) {
+        if (!malzByOrder.has(m.order_id)) malzByOrder.set(m.order_id, []);
+        malzByOrder.get(m.order_id).push(m);
+    }
+    const basMap = new Map(bas.rows.map((r) => [r.id, r]));
+
+    return ids.filter((id) => basMap.has(id)).map((id) => {
+        const opRows = opsByOrder.get(id) || [];
+        const operasyonlar = opRows.map((op) => {
+            const sonraki = opRows.find((x) => x.line_no === op.next_line_no);
+            return {
+                ...op,
+                bilesenler: bilByOp.get(op.id) || [],
+                sonraki_operasyon: sonraki
+                    ? {
+                          line_no: sonraki.line_no,
+                          operation_code: sonraki.operation_code,
+                          operation_name: sonraki.operation_name,
+                          status: sonraki.status,
+                      }
+                    : null,
+            };
+        });
+        const is_active = operasyonlar.find((o) => o.status === 'Hazir') || null;
+        const minSira = operasyonlar.length ? Math.min(...operasyonlar.map((o) => Number(o.line_no) || 0)) : null;
+        const maxSira = operasyonlar.length ? Math.max(...operasyonlar.map((o) => Number(o.line_no) || 0)) : null;
+        const opsEnrich = operasyonlar.map((o) => {
+            const planned = Number(o.planned_quantity) || 0;
+            const produced = Number(o.produced_quantity) || 0;
+            const transferred = Number(o.transferred_quantity) || 0;
+            return {
+                ...o,
+                transferred_quantity: transferred,
+                lot_source: lotSourceByOp.get(Number(o.id))
+                    || [...new Set((o.bilesenler || []).map((b) => b.lot_source).filter(Boolean))].join(' | ')
+                    || null,
+                remaining_quantity: Math.max(0, planned - produced),
+                ilk_operasyon: minSira != null && Number(o.line_no) === minSira,
+                son_operasyon: maxSira != null && Number(o.line_no) === maxSira,
+                is_merkezi_kodu: o.center_code || null,
+                is_merkezi_adi: o.center_name || null,
+            };
+        });
+        const malzemeler = (malzByOrder.get(id) || []).map((m) => {
+            const planned = Number(m.planned_quantity) || 0;
+            const consumed = Number(m.consumed_quantity) || 0;
+            return { ...m, remaining_quantity: Math.max(0, planned - consumed) };
+        });
         return {
-            ...m,
-            remaining_quantity: Math.max(0, planned - consumed),
+            ...basMap.get(id),
+            operasyonlar: opsEnrich,
+            malzemeler,
+            bilesenler: malzemeler,
+            aktif_operasyon: is_active,
         };
     });
+}
 
-    return {
-        ...e.rows[0],
-        operasyonlar: opsEnrich,
-        malzemeler,
-        bilesenler: malzemeler,
-        aktif_operasyon: is_active,
-    };
+async function getQcOrder(id) {
+    return (await getQcOrders([Number(id)]))[0] || null;
 }
 
 /** company_id boş kalan emirleri iş yerinden / stok-firma bağından onar */
@@ -677,15 +695,15 @@ router.get('/', async (req, res) => {
         await healNullCompanyOrders().catch(() => {});
         const firmaId = companyIdFromReq(req);
         const params = [];
-        let sql = 'SELECT id FROM production_orders';
+        let sql = 'SELECT id, COUNT(*) OVER() AS _toplam FROM production_orders';
         if (firmaId) {
             params.push(firmaId);
             sql += ` WHERE company_id = $${params.length}`;
         }
-        sql += ' ORDER BY id DESC';
+        sql += ' ORDER BY id DESC' + sinir(req).tail;
         const liste = await pool.query(sql, params);
-        const result = [];
-        for (const r of liste.rows) result.push(await getQcOrder(r.id));
+        const result = await getQcOrders(liste.rows.map((r) => r.id));
+        baslik(res, liste.rows);
         res.json(result);
     } catch (err) {
         if (err.code === '23503') {

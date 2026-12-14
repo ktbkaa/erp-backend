@@ -249,7 +249,7 @@ async function sistemRaporu(d) {
     'Ödeme koşulu ve vergi kodu tekilliği firma bazlı oldu; mevcut firmaların eski kayıtları ilk firmada kalmıştır. Yeni firma açılırken standart KDV/ödeme koşulu setinin kopyalanması önerilir.',
     'e_document_events tablosu değiştirilemez olduğundan firma temizliği bu tablodaki olayları silemez; Marvel temizliğinde bu olaylar kalır.',
     'İzin bakiyesi olmayan personelin izni reddedilir (3 ret); bakiye tahakkuku için dönem başı tahakkuk çalıştırılmalıdır.',
-    'Liste uçları genel olarak sayfalama parametresi almaz (yalnız /stok-hareketleri limit/offset destekler); veri hacmi büyüdüğünde en büyük yanıtlar için sunucu tarafı sayfalama planlanmalıdır (npm run qa:yuk eşik ihlalini gösterir).',
+    'Büyük liste uçları en yeni 1.500 kayıtla sınırlıdır (limit/offset ile sayfalanır, toplam X-Total-Count başlığında; arayüz kesilmeyi bildirir). Süzgeçler istemci tarafında olduğundan çok eski kayıtlar için sunucu tarafı süzgeç ileride gerekir.',
     'Yaşlandırma vade kovaları fatura vadesine göre hesaplanır; kısmi tahsilat bakiyeden düşer, ancak tahsilat-fatura eşleştirmesi manuel yapılan ödemelerde kullanıcıya bağlıdır.',
   ]);
   const out = path.join(OUT_DIR, 'KTB_ERP_Sistem_Raporu.pdf');

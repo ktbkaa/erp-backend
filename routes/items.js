@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { sinir, baslik } = require('../src/utils/listeSiniri');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode, itemTypeFromSeriesCode } = require('../src/utils/kodUretici');
 const { companyIdFromReq, andItemCompany, assertItemCompanyRecord } = require('../src/utils/firmaScope');
@@ -610,11 +611,12 @@ router.get('/', async (req, res) => {
         const companyClause = andItemCompany('items', firmaId, params);
         if (companyClause) where.push(companyClause.replace(/^\s*AND\s+/i, ''));
         const ids = await pool.query(
-            `SELECT id FROM items ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY item_code`,
+            `SELECT id, COUNT(*) OVER() AS _toplam FROM items ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY item_code${sinir(req).tail}`,
             params
         );
         const items = [];
         for (const r of ids.rows) items.push(await getItemById(r.id));
+        baslik(res, ids.rows);
         res.json(items);
     } catch (err) {
         if (err.code === '23503') {

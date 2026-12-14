@@ -1,0 +1,168 @@
+{
+  "tarih": "2026-12-14T07:10:59.180Z",
+  "taban": "http://127.0.0.1:3100",
+  "firma": "8",
+  "istek_basina_uc": 30,
+  "eszamanli": 10,
+  "esikler": {
+    "p95_ms": 1500,
+    "yanit_bayt": 5242880
+  },
+  "sonuclar": [
+    {
+      "uc": "/items",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 282,
+      "p95_ms": 410,
+      "maks_ms": 410,
+      "yanit_bayt": 62946,
+      "ihlal": []
+    },
+    {
+      "uc": "/partners",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 431,
+      "p95_ms": 450,
+      "maks_ms": 455,
+      "yanit_bayt": 198728,
+      "ihlal": []
+    },
+    {
+      "uc": "/stok-bakiyeleri",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 21,
+      "p95_ms": 26,
+      "maks_ms": 29,
+      "yanit_bayt": 40238,
+      "ihlal": []
+    },
+    {
+      "uc": "/stok-hareketleri",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 197,
+      "p95_ms": 258,
+      "maks_ms": 277,
+      "yanit_bayt": 1273251,
+      "ihlal": []
+    },
+    {
+      "uc": "/invoices",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 476,
+      "p95_ms": 771,
+      "maks_ms": 877,
+      "yanit_bayt": 4309501,
+      "ihlal": []
+    },
+    {
+      "uc": "/sales_orders",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 285,
+      "p95_ms": 417,
+      "maks_ms": 418,
+      "yanit_bayt": 1905001,
+      "ihlal": []
+    },
+    {
+      "uc": "/uretim-emirleri",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 246,
+      "p95_ms": 361,
+      "maks_ms": 413,
+      "yanit_bayt": 1762501,
+      "ihlal": []
+    },
+    {
+      "uc": "/finans-yaslandirma?yon=alacak",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 175,
+      "p95_ms": 280,
+      "maks_ms": 373,
+      "yanit_bayt": 928,
+      "ihlal": []
+    },
+    {
+      "uc": "/mizan",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 28,
+      "p95_ms": 45,
+      "maks_ms": 46,
+      "yanit_bayt": 6556,
+      "ihlal": []
+    },
+    {
+      "uc": "/stok-hareket-raporu",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 69,
+      "p95_ms": 89,
+      "maks_ms": 100,
+      "yanit_bayt": 339924,
+      "ihlal": []
+    },
+    {
+      "uc": "/kk-emirleri",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 1257,
+      "p95_ms": 1351,
+      "maks_ms": 1359,
+      "yanit_bayt": 239401,
+      "ihlal": []
+    },
+    {
+      "uc": "/bakim-emirleri",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 30,
+      "p95_ms": 38,
+      "maks_ms": 38,
+      "yanit_bayt": 60413,
+      "ihlal": []
+    },
+    {
+      "uc": "/hr-personel",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 46,
+      "p95_ms": 64,
+      "maks_ms": 70,
+      "yanit_bayt": 234428,
+      "ihlal": []
+    },
+    {
+      "uc": "/audit-log",
+      "istek": 30,
+      "es": 10,
+      "hata": 0,
+      "p50_ms": 20,
+      "p95_ms": 29,
+      "maks_ms": 32,
+      "yanit_bayt": 24901,
+      "ihlal": []
+    }
+  ],
+  "ihlal_sayisi": 0
+}

@@ -13049,6 +13049,15 @@ async function api(path, options = {}) {
     );
     throw err;
   }
+  const toplamKayit = Number(res.headers.get('X-Total-Count'));
+  if (Array.isArray(data) && toplamKayit > data.length && !String(path).includes('page_size=')) {
+    const anahtar = String(path).split('?')[0];
+    window.__listeKesildiUyari = window.__listeKesildiUyari || {};
+    if (!window.__listeKesildiUyari[anahtar]) {
+      window.__listeKesildiUyari[anahtar] = true;
+      toast(`Liste en yeni ${data.length} kayıtla sınırlı (toplam ${toplamKayit}). Daha eskisi için süzgeç kullanın.`);
+    }
+  }
   return data;
 }
 

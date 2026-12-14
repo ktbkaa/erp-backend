@@ -186,6 +186,14 @@ async function main() {
     r.table(['Uç', 'p50 (ms)', 'p95 (ms)', 'Yanıt (KB)', 'Durum'], yuk.sonuclar.map((x) => [x.uc, x.p50_ms, x.p95_ms, Math.round(x.yanit_bayt / 1024), x.ihlal.length ? x.ihlal.join(', ') : 'Geçti']), [190, 60, 60, 80, 121], { size: 8 });
     r.p(`Yük testi: ${yuk.istek_basina_uc} istek / uç, ${yuk.eszamanli} eşzamanlı; eşik p95 ≤ ${yuk.esikler.p95_ms} ms, hata 0. İlk koşuda /stok-hareketleri p95 1.719 ms ile eşiği aştı: her hareket için ayrı sorgu atılıyordu (N+1). İki sorguda toplu yükleme ile p95 305 ms'ye indi ve limit/offset eklendi.`);
   }
+  const olcekDosya = path.join(EV, 'yuk-testi-olcek.json');
+  if (fs.existsSync(olcekDosya)) {
+    const o = JSON.parse(fs.readFileSync(olcekDosya, 'utf8'));
+    r.h3('Ölçek testi (sentetik hacim)');
+    r.p('Ayrı bir veritabanına 200.000 stok hareketi (+ satır), 60.000 fatura, 30.000 satış siparişi, 15.000 üretim emri, 30.000 kalite emri, 60.000 fiş (+120.000 satır), 80.000 cari hareket ve 300.000 denetim kaydı eklendi (scripts/sql/olcek-veri.sql). İlk koşuda dört uç eşiği aştı: /invoices 45 sn ve 168 MB, /sales_orders 67 sn ve 37 MB, /uretim-emirleri 148 sn ve 17 MB (sınırsız liste + kayıt başına sorgu), /stok-hareket-raporu p95 2,3 sn (planlayıcı tüm tabloyu birleştirip sonradan süzüyordu). Düzeltmeler: liste uçlarına güvenli üst sınır (en yeni 1.500; limit/offset; toplam X-Total-Count; arayüz kesilmeyi bildirir), sipariş ve üretim emri listeleri için toplu yükleme, rapor sorgusunda önce dar kimlik seçimi.');
+    r.table(['Uç', 'p50 (ms)', 'p95 (ms)', 'Yanıt (KB)', 'Durum'], o.sonuclar.map((x) => [x.uc, x.p50_ms, x.p95_ms, Math.round(x.yanit_bayt / 1024), x.ihlal.length ? x.ihlal.join(', ') : 'Geçti']), [190, 60, 60, 80, 121], { size: 8 });
+    r.p(`Ölçek koşusu: ${o.istek_basina_uc} istek / uç, ${o.eszamanli} eşzamanlı kullanıcı; ihlal ${o.ihlal_sayisi}.`);
+  }
   if (drill) {
     r.p(`Geri yükleme tatbikatı: ${drill.ok ? 'başarılı' : 'BAŞARISIZ'} · ${tr(drill.verify.tables_checked)} tablo · ${tr(drill.verify.rows_actual)} / ${tr(drill.verify.rows_expected)} satır eşit · tahmini RTO ${drill.rto_estimate_s} sn (hedef ≤ 3600 sn). Bu değer yerel veri hacmindedir; canlı veri hacminde yeniden ölçülmelidir.`);
   }
@@ -193,7 +201,7 @@ async function main() {
   r.bullets([
     'Pilot kullanıcı kabul testi (10 senaryo, docs/go-live/PILOT_KABUL_VE_YUK_TESTI.md) gerçek kullanıcılarla yapılmalı ve imzalanmalı.',
     'RPO/RTO hedefleri işletmeyle onaylanmalı; tatbikat canlı veri hacminde ve ayrı sunucuda tekrarlanmalı.',
-    'Liste uçlarının çoğu sayfalama almıyor (yalnız /stok-hareketleri limit/offset destekliyor). Veri büyüdüğünde sunucu tarafı sayfalama gerekecek; npm run qa:yuk eşiği aşan ucu gösterir.',
+    'Büyük liste uçları güvenli üst sınırla (en yeni 1.500, limit/offset) çalışır ve arayüz kesilmeyi bildirir; tüm uçlarda genel sayfalama için page_size/page parametresi vardır. Süzgeçler henüz istemci tarafındadır: çok eski kayıtlara ulaşmak için sunucu tarafı süzgeç ileride gerekir.',
     'Örnek veri tek bir firma ve 17 haftalıktır; üretim ölçeğinde (yıllar, yüz binlerce hareket) performans ayrıca ölçülmelidir.',
     'Bu rapor bir mali müşavir görüşü, sızma testi veya bağımsız denetim sertifikası değildir.',
   ]);

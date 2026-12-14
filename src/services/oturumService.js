@@ -194,7 +194,9 @@ async function sessionForRequest(req) {
   }
   if (req.user?.id) {
     const r = await pool.query(
-      `SELECT * FROM user_sessions WHERE user_id=$1 ORDER BY id DESC LIMIT 1`,
+      // Oturum kimliği/jetonu taşımayan istek (yerel/soft kimlik, betik): yalnız hâlâ açık oturuma bağlanır.
+      // Kapanmış/atılmış eski oturum, kimliği açık olan yeni istekleri engellememeli.
+      `SELECT * FROM user_sessions WHERE user_id=$1 AND status NOT IN ('Kapali','Atildi') ORDER BY id DESC LIMIT 1`,
       [req.user.id],
     );
     return r.rows[0] || null;

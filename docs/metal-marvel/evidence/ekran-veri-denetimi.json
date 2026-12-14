@@ -1,6 +1,6 @@
 {
   "firma": 8,
-  "tarih": "2026-12-14T06:30:34.571Z",
+  "tarih": "2026-12-14T07:17:56.237Z",
   "ozet": {
     "dolu": 217,
     "nesne": 9,
@@ -125,7 +125,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 71,
+      "adet": 73,
       "durum": "dolu"
     },
     {
@@ -235,7 +235,7 @@
       "menude": true,
       "salt_okunur": true,
       "http": 200,
-      "adet": 44,
+      "adet": 46,
       "durum": "dolu"
     },
     {
@@ -345,7 +345,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 657,
+      "adet": 603,
       "durum": "dolu"
     },
     {
@@ -631,7 +631,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 14,
+      "adet": 8,
       "durum": "dolu"
     },
     {
@@ -1082,7 +1082,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 55,
+      "adet": 57,
       "durum": "dolu"
     },
     {
@@ -1148,7 +1148,7 @@
       "menude": true,
       "salt_okunur": true,
       "http": 200,
-      "adet": 60,
+      "adet": 62,
       "durum": "dolu"
     },
     {
@@ -1247,7 +1247,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 784,
+      "adet": 804,
       "durum": "dolu"
     },
     {
@@ -1291,7 +1291,7 @@
       "menude": false,
       "salt_okunur": false,
       "http": 200,
-      "adet": 55,
+      "adet": 57,
       "durum": "dolu"
     },
     {
@@ -1544,7 +1544,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 91,
+      "adet": 95,
       "durum": "dolu"
     },
     {
@@ -1588,7 +1588,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 54,
+      "adet": 56,
       "durum": "dolu"
     },
     {
@@ -1786,7 +1786,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 42,
+      "adet": 44,
       "durum": "dolu"
     },
     {
@@ -2281,7 +2281,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 12,
+      "adet": 14,
       "durum": "dolu"
     },
     {
@@ -2391,7 +2391,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 69,
+      "adet": 73,
       "durum": "dolu"
     },
     {
@@ -2402,7 +2402,7 @@
       "menude": true,
       "salt_okunur": false,
       "http": 200,
-      "adet": 33,
+      "adet": 37,
       "durum": "dolu"
     },
     {
