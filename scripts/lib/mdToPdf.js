@@ -66,7 +66,7 @@ async function mdToPdf(mdFile, outFile, title, kicker = 'KTB ERP') {
       const n = headers.length;
       const longest = headers.map((h, c) => Math.max(h.length, ...rows.map((r) => String((r[c] || '')).length)));
       const total = longest.reduce((a, b) => a + Math.min(b, 60) + 4, 0);
-      const widths = longest.map((l) => Math.max(34, Math.floor((WIDTH * (Math.min(l, 60) + 4)) / total)));
+      const widths = longest.map((l) => Math.max(48, Math.floor((WIDTH * (Math.min(l, 60) + 4)) / total)));
       const sum = widths.reduce((a, b) => a + b, 0);
       const scaled = widths.map((w) => (w * WIDTH) / sum);
       rep.table(headers, rows.map((r) => {
