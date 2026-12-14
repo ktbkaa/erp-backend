@@ -7,6 +7,7 @@ const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { getUser, reqUserCode } = require('../src/utils/yetki');
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { annualLeaveEntitlementDays } = require('../src/services/hrPayrollService');
 
 function gunFarki(start, end) {
   const a = new Date(start);
@@ -463,6 +464,69 @@ router.post('/bakiyeler/accrue', async (req, res) => {
             }
     sendRouteError(res, err);
   }
+});
+
+/**
+ * Yıllık izin hak edişini toplu hesaplar (4857 md.53). Yıl sonuna kadar 1 yıl dolduran personel için
+ * hizmet yılına göre gün sayısı yazılır (idempotent: tekrar çalıştırmak hak edişi üst üste eklemez);
+ * önceki yılın kalan bakiyesi devreden olarak açılışa alınır.
+ */
+router.post('/bakiyeler/hakedis-hesapla', async (req, res) => {
+  try {
+    const b = req.body || {};
+    const firmaId = companyIdFromReq(req) || b.company_id;
+    const yil = Number(b.year_no);
+    if (!firmaId || !yil) return res.status(400).json({ hata: 'company_id ve year_no zorunlu.' });
+    const out = await withTransaction(pool, async (client) => {
+      const tip = (await client.query(
+        `SELECT id FROM hr_leave_types WHERE leave_code=COALESCE($1,'YILLIK') AND (company_id IS NULL OR company_id=$2) ORDER BY company_id NULLS LAST LIMIT 1`,
+        [b.leave_code || null, firmaId],
+      )).rows[0];
+      if (!tip) { const e = new Error('Yıllık izin türü bulunamadı.'); e.status = 404; throw e; }
+      const emps = (await client.query(
+        `SELECT id, hire_date, birth_date, termination_date FROM hr_employees
+         WHERE company_id=$1 AND is_active=TRUE AND hire_date <= $2::date AND (termination_date IS NULL OR termination_date >= $3::date)`,
+        [firmaId, `${yil}-12-31`, `${yil}-01-01`],
+      )).rows;
+      let yazilan = 0;
+      let atlanan = 0;
+      for (const e of emps) {
+        const yilSonu = new Date(`${yil}-12-31T12:00:00Z`);
+        const hizmet = (yilSonu - new Date(`${String(e.hire_date).slice(0, 10)}T12:00:00Z`)) / (365.25 * 24 * 3600 * 1000);
+        if (hizmet < 1) { atlanan += 1; continue; }
+        const yas = e.birth_date ? Math.floor((yilSonu - new Date(`${String(e.birth_date).slice(0, 10)}T12:00:00Z`)) / (365.25 * 24 * 3600 * 1000)) : null;
+        const gun = annualLeaveEntitlementDays({ serviceYears: Math.floor(hizmet), age: yas, underground: false });
+        const onceki = (await client.query(
+          `SELECT closing_balance FROM hr_leave_balances WHERE employee_id=$1 AND leave_type_id=$2 AND year_no=$3`, [e.id, tip.id, yil - 1],
+        )).rows[0];
+        const mevcut = (await client.query(
+          `SELECT * FROM hr_leave_balances WHERE employee_id=$1 AND leave_type_id=$2 AND year_no=$3 FOR UPDATE`, [e.id, tip.id, yil],
+        )).rows[0];
+        let bal;
+        let delta = gun;
+        if (mevcut) {
+          delta = gun - Number(mevcut.accrued);
+          const closing = Number(mevcut.opening_balance) + gun + Number(mevcut.adjusted) - Number(mevcut.used);
+          bal = (await client.query(`UPDATE hr_leave_balances SET accrued=$2, closing_balance=$3 WHERE id=$1 RETURNING *`, [mevcut.id, gun, closing])).rows[0];
+        } else {
+          const acilis = Math.max(0, Number(onceki?.closing_balance || 0));
+          bal = (await client.query(
+            `INSERT INTO hr_leave_balances (employee_id, company_id, leave_type_id, year_no, opening_balance, accrued, closing_balance)
+             VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING *`, [e.id, firmaId, tip.id, yil, acilis, gun, acilis + gun],
+          )).rows[0];
+        }
+        if (delta !== 0) {
+          await client.query(
+            `INSERT INTO hr_leave_balance_movements (balance_id, employee_id, movement_type, quantity, description) VALUES ($1,$2,'Hakedis',$3,$4)`,
+            [bal.id, e.id, delta, `Otomatik hak ediş ${yil} (${Math.floor(hizmet)} yıl hizmet)`],
+          );
+        }
+        yazilan += 1;
+      }
+      return { year_no: yil, hesaplanan: yazilan, bir_yil_dolmayan: atlanan };
+    });
+    res.json(out);
+  } catch (err) { sendRouteError(res, err); }
 });
 
 registerIdCrud(router, pool, {

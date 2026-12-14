@@ -91,6 +91,8 @@ function createApp() {
   app.use('/hr-bordro', require('../../routes/hr_payroll'));
   app.use('/hr-bordro', require('../../routes/hr_bordro_ek'));
   app.use('/hr-ise-alim', require('../../routes/hr_recruitment'));
+  app.use('/hr-puantaj', require('../../routes/hr_attendance'));
+  app.use('/hr-izin', require('../../routes/hr_leave'));
   app.use('/kk-stok-planlari', require('../../routes/qc_item_plans'));
   app.use('/uretim-emirleri', require('../../routes/production_orders'));
   app.use(auditMiddleware(pool));

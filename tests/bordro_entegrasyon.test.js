@@ -81,6 +81,10 @@ describe('Bordro entegrasyonu (sentetik firma)', () => {
     await del(`DELETE FROM hr_payroll_periods WHERE company_id=$1`);
     await del(`DELETE FROM hr_attendance_days WHERE company_id=$1`);
     await del(`DELETE FROM hr_leave_requests WHERE company_id=$1`);
+    await del(`DELETE FROM hr_leave_balance_movements WHERE employee_id IN (SELECT id FROM hr_employees WHERE company_id=$1)`);
+    await del(`DELETE FROM hr_leave_balances WHERE company_id=$1`);
+    await del(`DELETE FROM hr_shifts WHERE company_id=$1`);
+    await del(`DELETE FROM hr_attendance_raw WHERE company_id=$1`);
     await del(`DELETE FROM hr_terminations WHERE company_id=$1`);
     await del(`DELETE FROM hr_employment_history WHERE company_id=$1`);
     await del(`DELETE FROM hr_employee_salaries WHERE company_id=$1`);
@@ -546,6 +550,53 @@ describe('Bordro entegrasyonu (sentetik firma)', () => {
     assert.equal(Number(cikis.severance_amount), 0);
     assert.equal(Number(cikis.notice_amount), 0, 'istifada ihbar tazminatı işverenden ödenmez');
     assert.equal(cikis.calc_version, 'tazminat/2');
+  });
+
+
+  it('yıllık izin hak edişi otomatik hesaplanır, tekrar çalıştırmak üst üste eklemez, kalan bakiye devreder', async () => {
+    await emp('B1', { hire: '2010-05-01', salary: 50000 });
+    const a = ok(await api('POST', '/hr-izin/bakiyeler/hakedis-hesapla', { year_no: 2026 }));
+    assert.ok(a.hesaplanan >= 10);
+    const bal = async (k, y) => (await pool.query(`SELECT * FROM hr_leave_balances WHERE employee_id=$1 AND year_no=$2`, [E[k], y])).rows[0];
+    assert.equal(Number((await bal('A1', 2026)).accrued), 14, '2 yıl 11 ay hizmet → 14 gün');
+    assert.equal(Number((await bal('B1', 2026)).accrued), 26, '15+ yıl hizmet → 26 gün');
+    ok(await api('POST', '/hr-izin/bakiyeler/hakedis-hesapla', { year_no: 2026 }));
+    assert.equal(Number((await bal('A1', 2026)).accrued), 14);
+    const hareket = (await pool.query(`SELECT COUNT(*)::int n FROM hr_leave_balance_movements m JOIN hr_leave_balances b ON b.id=m.balance_id WHERE b.employee_id=$1 AND b.year_no=2026`, [E.A1])).rows[0].n;
+    assert.equal(hareket, 1, 'ikinci çalıştırma hareket üretmez');
+    await pool.query(`UPDATE hr_leave_balances SET used=4, closing_balance=opening_balance+accrued+adjusted-4 WHERE employee_id=$1 AND year_no=2026`, [E.A1]);
+    ok(await api('POST', '/hr-izin/bakiyeler/hakedis-hesapla', { year_no: 2027 }));
+    const b27 = await bal('A1', 2027);
+    assert.equal(Number(b27.opening_balance), 10, 'devreden = 14 − 4');
+    assert.equal(Number(b27.accrued), 14, '3 yıl hizmet → 14 gün');
+  });
+
+  it('puantaj: vardiyaya göre geç kalma ve erken çıkış dakikası hesaplanır', async () => {
+    const sh = (await pool.query(`INSERT INTO hr_shifts (company_id, shift_code, shift_name, start_time, end_time, break_minutes) VALUES ($1,$2,'Gündüz','08:00','17:00',60) RETURNING id`, [F, `ZBS${SFX}`])).rows[0].id;
+    await pool.query(`UPDATE hr_employees SET shift_id=$2 WHERE id=$1`, [E.A1, sh]);
+    await pool.query(`INSERT INTO hr_attendance_raw (company_id, employee_id, event_time, event_type) VALUES ($1,$2,'2026-04-16 08:25:00','Giris'), ($1,$2,'2026-04-16 16:30:00','Cikis')`, [F, E.A1]);
+    const r = ok(await api('POST', '/hr-puantaj/isle', { employee_id: E.A1, work_date: '2026-04-16' }));
+    assert.equal(r.late_minutes, 25);
+    assert.equal(r.early_leave_minutes, 30);
+    assert.equal(r.actual_minutes, 425);
+    await pool.query(`UPDATE hr_employees SET shift_id=NULL WHERE id=$1`, [E.A1]);
+    await pool.query(`DELETE FROM hr_shifts WHERE id=$1`, [sh]);
+  });
+
+  it('banka ödeme dosyası (CSV) toplamı bordro net toplamına eşittir', async () => {
+    const http = require('http');
+    const server = http.createServer(app);
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      const res = await fetch(`http://127.0.0.1:${server.address().port}/hr-bordro/odeme-listeleri/csv?run_id=${run1.id}`, { headers: hdr() });
+      assert.equal(res.status, 200);
+      const txt = await res.text();
+      const satirlar = txt.replace('\ufeff', '').trim().split('\n');
+      assert.equal(satirlar[0], 'liste_no;sicil;ad_soyad;iban;banka;tutar;para_birimi');
+      const toplam = satirlar.slice(1).reduce((s, l) => s + Number(l.split(';')[5]), 0);
+      const net = (await pool.query(`SELECT SUM(net_wage) n FROM hr_payroll_lines WHERE run_id=$1 AND net_wage>0`, [run1.id])).rows[0].n;
+      assert.equal(round2(toplam), round2(net));
+    } finally { await new Promise((r) => server.close(r)); }
   });
 
   it('dönem iptali: aktif çalışması olan dönem iptal edilemez', async () => {

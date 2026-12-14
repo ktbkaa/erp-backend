@@ -448,6 +448,30 @@ router.get('/odeme-listeleri', async (req, res) => {
     res.json(gor ? r.rows : r.rows.map((x) => ({ ...x, iban: maskeleIban(x.iban) })));
   } catch (err) { sendRouteError(res, err); }
 });
+router.get('/odeme-listeleri/csv', async (req, res) => {
+  try {
+    const f = zorunluFirma(req, res);
+    if (!f) return undefined;
+    if (!req.query.run_id && !req.query.batch) return bad(res, 'run_id veya batch zorunlu.');
+    const params = [f];
+    let w = ` WHERE pm.company_id=$1 AND pm.status<>'Iptal'`;
+    if (req.query.run_id) { params.push(req.query.run_id); w += ` AND pm.run_id=$${params.length}`; }
+    if (req.query.batch) { params.push(req.query.batch); w += ` AND pm.payment_batch_no=$${params.length}`; }
+    w += andKapsam(await personelKapsami(req, f), 'e', params);
+    const gor = await hassasGorebilir(req);
+    if (!gor) return res.status(403).json({ hata: 'Banka ödeme dosyası için İK hassas veri yetkisi gerekir.', kod: 'YETKI_YOK' });
+    const r = await pool.query(
+      `SELECT pm.payment_batch_no, e.employee_no, e.first_name, e.last_name, pm.iban, pm.bank_name, pm.amount, pm.currency_code
+       FROM hr_payroll_payments pm JOIN hr_employees e ON e.id=pm.employee_id ${w} ORDER BY e.employee_no`, params,
+    );
+    const esc = (v) => { const t = v == null ? '' : String(v); return /[";\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+    const satirlar = ['liste_no;sicil;ad_soyad;iban;banka;tutar;para_birimi',
+      ...r.rows.map((x) => [x.payment_batch_no, x.employee_no, `${x.first_name} ${x.last_name}`, x.iban, x.bank_name, Number(x.amount).toFixed(2), x.currency_code].map(esc).join(';'))];
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="maas-odeme-listesi.csv"');
+    res.send(`\ufeff${satirlar.join('\n')}\n`);
+  } catch (err) { sendRouteError(res, err); }
+});
 router.get('/odeme-listeleri/toplam', async (req, res) => {
   try {
     const f = zorunluFirma(req, res);

@@ -190,8 +190,18 @@ router.post('/isle', async (req, res) => {
         missing = true;
       }
       const overtime = Math.max(0, actual - planned);
-      const late = 0;
-      const early = 0;
+      let late = 0;
+      let early = 0;
+      if (emp.rows[0].shift_id && giris && cikis && planned > 0) {
+        const sh = (await client.query(`SELECT start_time, end_time, crosses_midnight FROM hr_shifts WHERE id=$1`, [emp.rows[0].shift_id])).rows[0];
+        if (sh && !sh.crosses_midnight) {
+          const dk = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+          const girisDk = new Date(giris.event_time).getHours() * 60 + new Date(giris.event_time).getMinutes();
+          const cikisDk = new Date(cikis.event_time).getHours() * 60 + new Date(cikis.event_time).getMinutes();
+          late = Math.max(0, girisDk - dk(sh.start_time));
+          early = Math.max(0, dk(sh.end_time) - cikisDk);
+        }
+      }
 
       const existing = await client.query(
         `SELECT id FROM hr_attendance_days WHERE employee_id=$1 AND work_date=$2`,

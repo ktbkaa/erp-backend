@@ -382,6 +382,13 @@ router.post('/cikislar', async (req, res) => {
         err.status = 404;
         throw err;
       }
+      if (b.unused_leave_days == null) {
+        const kalan = (await client.query(
+          `SELECT COALESCE(SUM(b.closing_balance),0) AS n FROM hr_leave_balances b JOIN hr_leave_types t ON t.id=b.leave_type_id
+           WHERE b.employee_id=$1 AND b.year_no=$2 AND t.leave_code LIKE '%YILLIK'`, [b.employee_id, Number(String(b.termination_date).slice(0, 4))],
+        )).rows[0].n;
+        b.unused_leave_days = Math.max(0, Number(kalan));
+      }
       const calc = await hesaplaTazminatDb(client, { emp: emp.rows[0], body: b });
       const reason = b.reason_code;
       const severanceEligible = calc.severance.eligible;
