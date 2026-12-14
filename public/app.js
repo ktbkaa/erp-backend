@@ -8368,9 +8368,19 @@ const MODULES = [
         screenIds: ['hr-izin-turleri', 'hr-izin-talepleri', 'hr-izin-bakiyeleri'],
       },
       {
+        id: 'bordro-hazirlik',
+        title: 'Ücret ve Bordro Hazırlık',
+        screenIds: ['hr-ucretler', 'hr-ucret-gecmisi', 'hr-bordro-bilesenler', 'hr-personel-bilesenleri', 'hr-bordro-ek-kalemler', 'hr-puantaj-ozet', 'hr-avanslar', 'hr-borclar', 'hr-devir-matrah'],
+      },
+      {
         id: 'bordro',
-        title: 'Ücret ve Bordro',
-        screenIds: ['hr-ucretler', 'hr-avanslar', 'hr-bordro-parametreleri', 'hr-bordro-donemleri', 'hr-bordro-calismalari'],
+        title: 'Bordro Süreci',
+        screenIds: ['hr-bordro-parametreleri', 'hr-bordro-parametre-onay', 'hr-bordro-donemleri', 'hr-bordro-calismalari', 'hr-bordro-onay', 'hr-bordro-kesinlestirme', 'hr-bordro-odeme', 'hr-odeme-listeleri', 'hr-bordro-muhasebe', 'hr-muhasebe-eslesme', 'hr-bordro-pusula'],
+      },
+      {
+        id: 'bordro-rapor',
+        title: 'Bordro Raporları ve Güvenlik',
+        screenIds: ['hr-rapor-isveren-maliyet', 'hr-rapor-sgk-vergi', 'hr-rapor-karsilastirma', 'hr-kidem-ihbar', 'hr-hassas-veri'],
       },
       {
         id: 'ise-alim',
@@ -8453,6 +8463,10 @@ const MODULES = [
           { key: 'bank_name', label: 'Banka', group: 'ucret' },
           { key: 'social_security_no', label: 'SGK sicil', group: 'ucret' },
           { key: 'payroll_group_code', label: 'Bordro grubu', group: 'ucret' },
+          { key: 'insured_type', label: 'Sigortalılık türü', type: 'select', options: ['Normal', 'EmekliSGDP'], group: 'ucret' },
+          { key: 'sgk_workplace_code', label: 'SGK iş yeri kodu', group: 'ucret' },
+          { key: 'sgk_incentive_code', label: 'SGK teşvik kodu (boş=IND5, YOK=teşviksiz)', group: 'ucret' },
+          { key: 'work_type', label: 'Çalışma şekli', type: 'select', options: ['TamZamanli', 'KismiZamanli', 'Cagri', 'Uzaktan'], group: 'ucret' },
           { key: 'is_active', label: 'Aktif', type: 'checkbox', group: 'status' },
           { key: 'description', label: 'Açıklama', group: 'status' },
         ],
@@ -8762,24 +8776,35 @@ const MODULES = [
         title: 'Ücret Tanımları',
         endpoint: '/hr-bordro/ucretler',
         crud: true,
+        banner: 'Yeni ücret kaydı eskisini bir gün önceye kapatır; geçmiş bordrolar değişmez. Ücret yalnızca ileri tarihli eklenir.',
+        filters: [
+          { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true },
+          { key: 'wage_type', label: 'Ücret tipi', queryParam: true },
+        ],
         columns: [
           { key: 'employee_no', label: 'Sicil', mono: true },
           { key: 'first_name', label: 'Ad' },
           { key: 'last_name', label: 'Soyad' },
           { key: 'effective_from', label: 'Geçerlilik' },
-          { key: 'wage_type', label: 'Tür' },
-          { key: 'gross_amount', label: 'Brüt' },
+          { key: 'effective_to', label: 'Bitiş' },
+          { key: 'wage_type', label: 'Tip' },
+          { key: 'wage_basis', label: 'Esas' },
+          { key: 'gross_amount', label: 'Tutar' },
           { key: 'currency_code', label: 'PB' },
+          { key: 'change_reason', label: 'Değişiklik nedeni' },
         ],
         masterFields: [
           { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', required: true },
           { key: 'effective_from', label: 'Geçerlilik başı', type: 'date', required: true },
           { key: 'effective_to', label: 'Geçerlilik sonu', type: 'date' },
-          { key: 'wage_type', label: 'Ücret türü', type: 'select', options: ['Aylik', 'Gunluk', 'Saatlik'] },
-          { key: 'gross_amount', label: 'Brüt tutar', type: 'number', required: true },
+          { key: 'wage_type', label: 'Ücret tipi', type: 'select', options: ['Aylik', 'Gunluk', 'Saatlik', 'ParcaBasi'] },
+          { key: 'wage_basis', label: 'Brüt / Net esaslı', type: 'select', options: ['Brut', 'Net'] },
+          { key: 'gross_amount', label: 'Tutar (birim ücret)', type: 'number', required: true },
           { key: 'currency_code', label: 'Para birimi' },
+          { key: 'change_reason', label: 'Değişiklik nedeni' },
           { key: 'description', label: 'Açıklama' },
         ],
+        defaults: { wage_type: 'Aylik', wage_basis: 'Brut', currency_code: 'TRY' },
       },
       {
         id: 'hr-avanslar',
@@ -8807,10 +8832,12 @@ const MODULES = [
           { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', required: true },
           { key: 'request_date', label: 'Talep tarihi', type: 'date' },
           { key: 'amount', label: 'Tutar', type: 'number', required: true },
+          { key: 'installment_count', label: 'Taksit sayısı', type: 'number' },
           { key: 'currency_code', label: 'PB' },
           { key: 'status', label: 'Durum' },
           { key: 'description', label: 'Açıklama' },
         ],
+        defaults: { installment_count: 1 },
       },
       {
         id: 'hr-bordro-parametreleri',
@@ -8831,7 +8858,14 @@ const MODULES = [
           { key: 'country_code', label: 'Ülke' },
           { key: 'effective_from', label: 'Başlangıç' },
           { key: 'effective_to', label: 'Bitiş' },
-          { key: 'is_active', label: 'Aktif' },
+          { key: 'status', label: 'Durum' },
+          { key: 'version_no', label: 'Sürüm' },
+          { key: 'verified_at', label: 'Doğrulama' },
+          { key: 'used_by_runs', label: 'Kullanan bordro' },
+        ],
+        extraActions: [
+          { label: 'Yeni sürüm (kopyala)', path: '/hr-bordro/parametreler/{id}/kopyala', dialog: 'parametre-kopya', reload: false, goList: true },
+          { label: 'Onaya sun / Onayla', path: '/hr-bordro/parametreler/{id}/onayla', when: ['Taslak'], reload: true, permission: 'hr-bordro-parametre-onay' },
         ],
         masterFields: [
           { key: 'set_code', label: 'Set kodu', code: true, required: true, editableOnNew: true },
@@ -8840,7 +8874,11 @@ const MODULES = [
           { key: 'effective_from', label: 'Geçerlilik başı', type: 'date', required: true },
           { key: 'effective_to', label: 'Geçerlilik sonu', type: 'date' },
           { key: 'source_url', label: 'Kaynak URL' },
-          { key: 'source_note', label: 'Kaynak notu' },
+          { key: 'source_note', label: 'Kaynak notu', size: 'wide' },
+          { key: 'legal_basis', label: 'Yasal dayanak', size: 'wide' },
+          { key: 'status', label: 'Durum', readOnly: true },
+          { key: 'verified_at', label: 'Doğrulama tarihi', type: 'date', readOnly: true },
+          { key: 'verified_by', label: 'Doğrulayan', readOnly: true },
           { key: 'is_active', label: 'Aktif', type: 'checkbox' },
         ],
         detailKey: 'param_values',
@@ -8851,10 +8889,14 @@ const MODULES = [
             label: 'Parametre değerleri',
             kind: 'grid',
             key: 'param_values',
-            slots: 10,
+            slots: 30,
             fields: [
               { key: 'param_key', label: 'Anahtar', required: true },
               { key: 'param_value', label: 'Değer', type: 'number', required: true },
+              { key: 'valid_from', label: 'Geçerli başı', type: 'date' },
+              { key: 'valid_to', label: 'Geçerli sonu', type: 'date' },
+              { key: 'source_ref', label: 'Kaynak / dayanak' },
+              { key: 'verified_at', label: 'Doğrulama', type: 'date' },
               { key: 'description', label: 'Açıklama' },
             ],
           },
@@ -8882,6 +8924,7 @@ const MODULES = [
         endpoint: '/hr-bordro/donemler',
         crud: true,
         codeField: 'period_code',
+        banner: 'Akış: Dönem aç → puantaj özeti üret → kontrol et → onayla → bordro çalışması aç → hesapla. Puantaj onaylanmadan bordro hesaplanmaz.',
         columns: [
           { key: 'period_code', label: 'Dönem', mono: true },
           { key: 'year_no', label: 'Yıl' },
@@ -8889,7 +8932,15 @@ const MODULES = [
           { key: 'start_date', label: 'Başlangıç' },
           { key: 'end_date', label: 'Bitiş' },
           { key: 'status', label: 'Durum' },
-          { key: 'country_code', label: 'Ülke' },
+          { key: 'timesheet_policy', label: 'Puantaj' },
+          { key: 'timesheet_approved', label: 'Onaylı puantaj' },
+          { key: 'run_no', label: 'Çalışma' },
+        ],
+        extraActions: [
+          { label: 'Puantaj özeti üret', path: '/hr-bordro/puantaj-ozet/uret', body: { period_id: '{id}' }, when: ['Hazirlaniyor', 'PuantajBekliyor', 'Hesaplandi', 'KontrolBekliyor'], reload: true, permission: 'hr-puantaj-ozet' },
+          { label: 'Puantajı onayla', path: '/hr-bordro/puantaj-ozet/onayla', body: { period_id: '{id}' }, when: ['Hazirlaniyor', 'PuantajBekliyor', 'Hesaplandi', 'KontrolBekliyor'], reload: true, permission: 'hr-puantaj-ozet' },
+          { label: 'Bordro çalışması aç', path: '/hr-bordro/calismalar', body: { period_id: '{id}' }, when: ['Hazirlaniyor', 'PuantajBekliyor'], reload: true, permission: 'hr-bordro-calismalari' },
+          { label: 'Dönemi iptal et', path: '/hr-bordro/donemler/{id}/iptal', dialog: 'gerekce', when: ['Hazirlaniyor', 'PuantajBekliyor'], reload: true },
         ],
         masterFields: [
           { key: 'period_code', label: 'Dönem kodu', code: true },
@@ -8898,8 +8949,10 @@ const MODULES = [
           { key: 'start_date', label: 'Başlangıç', type: 'date' },
           { key: 'end_date', label: 'Bitiş', type: 'date' },
           { key: 'country_code', label: 'Ülke' },
-          { key: 'status', label: 'Durum' },
+          { key: 'timesheet_policy', label: 'Puantaj politikası', type: 'select', options: ['Zorunlu', 'Otomatik'] },
+          { key: 'status', label: 'Durum', readOnly: true },
         ],
+        defaults: { country_code: 'TR', timesheet_policy: 'Zorunlu' },
       },
       {
         id: 'hr-bordro-calismalari',
@@ -8910,27 +8963,808 @@ const MODULES = [
         crud: true,
         numeratorSeri: 'HR_PAYROLL_RUN',
         codeField: 'run_no',
-        approveAction: { label: 'Onayla', path: '/hr-bordro/calismalar/{id}/onayla' },
-        convertAction: { label: 'Kesinleştir', path: '/hr-bordro/calismalar/{id}/kesinlestir' },
-        secondaryAction: { label: 'Hesapla', path: '/hr-bordro/calismalar/{id}/hesapla' },
+        banner: 'Durumlar: Hazırlanıyor → (Puantaj bekliyor) → Hesaplandı → Kontrol bekliyor → Onaylandı → Kesinleşti → Ödemeye aktarıldı → Muhasebeleştirildi. Kesinleşen bordro değiştirilemez; iptal veya fark bordrosu kullanılır.',
+        filters: [
+          { key: 'status', label: 'Durum', queryParam: true },
+          { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', codeKey: 'period_code', queryParam: true },
+        ],
         columns: [
           { key: 'run_no', label: 'No', mono: true },
           { key: 'period_code', label: 'Dönem' },
+          { key: 'run_type', label: 'Tür' },
           { key: 'status', label: 'Durum' },
           { key: 'employee_count', label: 'Kişi' },
           { key: 'total_gross', label: 'Toplam brüt' },
           { key: 'total_net', label: 'Toplam net' },
           { key: 'total_employer_cost', label: 'İşveren maliyeti' },
         ],
+        extraActions: [
+          { label: 'Hesapla', path: '/hr-bordro/calismalar/{id}/hesapla', when: ['Hazirlaniyor', 'PuantajBekliyor', 'Hesaplandi', 'KontrolBekliyor'], reload: true },
+          { label: 'Kontrol listesi', path: '/hr-bordro/calismalar/{id}/kontrol', method: 'GET', when: ['Hesaplandi', 'KontrolBekliyor', 'Onaylandi'], reload: false },
+          { label: 'Kontrole gönder', path: '/hr-bordro/calismalar/{id}/kontrol-gonder', when: ['Hesaplandi'], reload: true },
+          { label: 'Onayla', path: '/hr-bordro/calismalar/{id}/onayla', when: ['Hesaplandi', 'KontrolBekliyor'], reload: true, permission: 'hr-bordro-onay' },
+          { label: 'Geri al', path: '/hr-bordro/calismalar/{id}/geri-al', dialog: 'gerekce', when: ['KontrolBekliyor', 'Onaylandi'], reload: true, permission: 'hr-bordro-onay' },
+          { label: 'Kesinleştir', path: '/hr-bordro/calismalar/{id}/kesinlestir', when: ['Onaylandi'], reload: true, permission: 'hr-bordro-kesinlestirme' },
+          { label: 'Ödeme listesi oluştur', path: '/hr-bordro/calismalar/{id}/odeme-listesi', when: ['Kesin', 'Muhasebelesti'], reload: true, permission: 'hr-bordro-odeme' },
+          { label: 'Ödemeyi tamamla', path: '/hr-bordro/calismalar/{id}/odeme-tamamla', when: ['OdemeAktarildi', 'Muhasebelesti'], reload: true, permission: 'hr-bordro-odeme' },
+          { label: 'Muhasebeleştir', path: '/hr-bordro/calismalar/{id}/muhasebelestir', when: ['Kesin', 'OdemeAktarildi'], reload: true, permission: 'hr-bordro-muhasebe' },
+          { label: 'Mutabakat', path: '/hr-bordro/rapor/mutabakat/{id}', method: 'GET', reload: false },
+          { label: 'Fark bordrosu aç', path: '/hr-bordro/calismalar/{id}/fark-bordrosu', when: ['Kesin', 'OdemeAktarildi', 'Muhasebelesti'], reload: false, permission: 'hr-bordro-kesinlestirme' },
+          { label: 'İptal et', path: '/hr-bordro/calismalar/{id}/iptal', dialog: 'gerekce', when: ['Hazirlaniyor', 'PuantajBekliyor', 'Hesaplandi', 'KontrolBekliyor', 'Onaylandi', 'Kesin', 'OdemeAktarildi', 'Muhasebelesti'], reload: true, permission: 'hr-bordro-kesinlestirme' },
+        ],
         masterFields: [
           { key: 'run_no', label: 'Çalışma no', code: true },
           { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', required: true },
-          { key: 'status', label: 'Durum' },
-          { key: 'employee_count', label: 'Personel sayısı', type: 'number' },
-          { key: 'total_gross', label: 'Toplam brüt', type: 'number' },
-          { key: 'total_net', label: 'Toplam net', type: 'number' },
-          { key: 'total_employer_cost', label: 'İşveren maliyeti', type: 'number' },
+          { key: 'run_type', label: 'Tür', readOnly: true },
+          { key: 'status', label: 'Durum', readOnly: true },
+          { key: 'employee_count', label: 'Personel sayısı', type: 'number', readOnly: true },
+          { key: 'total_gross', label: 'Toplam brüt', type: 'number', readOnly: true },
+          { key: 'total_net', label: 'Toplam net', type: 'number', readOnly: true },
+          { key: 'total_employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+          { key: 'param_set_code', label: 'Parametre seti', readOnly: true },
+          { key: 'approved_by', label: 'Onaylayan', readOnly: true },
           { key: 'description', label: 'Açıklama' },
+        ],
+        detailFields: [
+          { key: 'employee_no', label: 'Sicil', readOnly: true },
+          { key: 'first_name', label: 'Ad', readOnly: true },
+          { key: 'last_name', label: 'Soyad', readOnly: true },
+          { key: 'pay_days', label: 'Gün', type: 'number', readOnly: true },
+          { key: 'gross_wage', label: 'Brüt toplam', type: 'number', readOnly: true },
+          { key: 'sgk_base', label: 'SGK matrahı', type: 'number', readOnly: true },
+          { key: 'social_security_employee', label: 'SGK işçi', type: 'number', readOnly: true },
+          { key: 'unemployment_employee', label: 'İşsizlik işçi', type: 'number', readOnly: true },
+          { key: 'income_tax_base', label: 'GV matrahı', type: 'number', readOnly: true },
+          { key: 'income_tax', label: 'Gelir vergisi', type: 'number', readOnly: true },
+          { key: 'stamp_tax', label: 'Damga', type: 'number', readOnly: true },
+          { key: 'total_personal_deductions', label: 'Kişisel kesinti', type: 'number', readOnly: true },
+          { key: 'net_wage', label: 'Net ödenecek', type: 'number', readOnly: true },
+          { key: 'employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+        ],
+        detailKey: 'lines',
+        detailSlots: 1,
+      },
+      {
+        id: 'hr-bordro-onay',
+        techId: 'HR-PRA-SCR-001',
+        businessNameEn: 'PayrollApprovalScreen',
+        title: 'Bordro Onay Bekleyenler',
+        endpoint: '/hr-bordro/onay-bekleyenler',
+        crud: true,
+        listActions: ['incele'],
+        readOnly: true,
+        codeField: 'run_no',
+        banner: 'Hesaplanmış bordroları kontrol edip onaylayın. Engelleyen bulgu varsa onay verilmez.',
+        columns: [
+          { key: 'run_no', label: 'No', mono: true },
+          { key: 'period_code', label: 'Dönem' },
+          { key: 'run_type', label: 'Tür' },
+          { key: 'status', label: 'Durum' },
+          { key: 'employee_count', label: 'Kişi' },
+          { key: 'total_gross', label: 'Toplam brüt' },
+          { key: 'total_net', label: 'Toplam net' },
+          { key: 'total_employer_cost', label: 'İşveren maliyeti' },
+        ],
+        extraActions: [
+          { label: 'Kontrol listesi', path: '/hr-bordro/calismalar/{id}/kontrol', method: 'GET', when: ['Hesaplandi', 'KontrolBekliyor', 'Onaylandi'], reload: false },
+          { label: 'Kontrole gönder', path: '/hr-bordro/calismalar/{id}/kontrol-gonder', when: ['Hesaplandi'], reload: true },
+          { label: 'Onayla', path: '/hr-bordro/calismalar/{id}/onayla', when: ['Hesaplandi', 'KontrolBekliyor'], reload: true, permission: 'hr-bordro-onay' },
+          { label: 'Geri al', path: '/hr-bordro/calismalar/{id}/geri-al', dialog: 'gerekce', when: ['KontrolBekliyor', 'Onaylandi'], reload: true, permission: 'hr-bordro-onay' },
+        ],
+        masterFields: [
+          { key: 'run_no', label: 'Çalışma no', code: true },
+          { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', required: true },
+          { key: 'run_type', label: 'Tür', readOnly: true },
+          { key: 'status', label: 'Durum', readOnly: true },
+          { key: 'employee_count', label: 'Personel sayısı', type: 'number', readOnly: true },
+          { key: 'total_gross', label: 'Toplam brüt', type: 'number', readOnly: true },
+          { key: 'total_net', label: 'Toplam net', type: 'number', readOnly: true },
+          { key: 'total_employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+          { key: 'param_set_code', label: 'Parametre seti', readOnly: true },
+          { key: 'approved_by', label: 'Onaylayan', readOnly: true },
+          { key: 'description', label: 'Açıklama' },
+        ],
+        detailFields: [
+          { key: 'employee_no', label: 'Sicil', readOnly: true },
+          { key: 'first_name', label: 'Ad', readOnly: true },
+          { key: 'last_name', label: 'Soyad', readOnly: true },
+          { key: 'pay_days', label: 'Gün', type: 'number', readOnly: true },
+          { key: 'gross_wage', label: 'Brüt toplam', type: 'number', readOnly: true },
+          { key: 'sgk_base', label: 'SGK matrahı', type: 'number', readOnly: true },
+          { key: 'social_security_employee', label: 'SGK işçi', type: 'number', readOnly: true },
+          { key: 'unemployment_employee', label: 'İşsizlik işçi', type: 'number', readOnly: true },
+          { key: 'income_tax_base', label: 'GV matrahı', type: 'number', readOnly: true },
+          { key: 'income_tax', label: 'Gelir vergisi', type: 'number', readOnly: true },
+          { key: 'stamp_tax', label: 'Damga', type: 'number', readOnly: true },
+          { key: 'total_personal_deductions', label: 'Kişisel kesinti', type: 'number', readOnly: true },
+          { key: 'net_wage', label: 'Net ödenecek', type: 'number', readOnly: true },
+          { key: 'employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+        ],
+        detailKey: 'lines',
+        detailSlots: 1,
+      },
+      {
+        id: 'hr-bordro-kesinlestirme',
+        techId: 'HR-PRF-SCR-001',
+        businessNameEn: 'PayrollFinalizeScreen',
+        title: 'Bordro Kesinleştirme',
+        endpoint: '/hr-bordro/kesinlestirme-bekleyenler',
+        crud: true,
+        listActions: ['incele'],
+        readOnly: true,
+        codeField: 'run_no',
+        banner: 'Onaylı bordroyu kesinleştirir: avans/borç mahsupları işlenir, satırlar kilitlenir.',
+        columns: [
+          { key: 'run_no', label: 'No', mono: true },
+          { key: 'period_code', label: 'Dönem' },
+          { key: 'run_type', label: 'Tür' },
+          { key: 'status', label: 'Durum' },
+          { key: 'employee_count', label: 'Kişi' },
+          { key: 'total_gross', label: 'Toplam brüt' },
+          { key: 'total_net', label: 'Toplam net' },
+          { key: 'total_employer_cost', label: 'İşveren maliyeti' },
+        ],
+        extraActions: [
+          { label: 'Geri al', path: '/hr-bordro/calismalar/{id}/geri-al', dialog: 'gerekce', when: ['KontrolBekliyor', 'Onaylandi'], reload: true, permission: 'hr-bordro-onay' },
+          { label: 'Kesinleştir', path: '/hr-bordro/calismalar/{id}/kesinlestir', when: ['Onaylandi'], reload: true, permission: 'hr-bordro-kesinlestirme' },
+          { label: 'İptal et', path: '/hr-bordro/calismalar/{id}/iptal', dialog: 'gerekce', when: ['Hazirlaniyor', 'PuantajBekliyor', 'Hesaplandi', 'KontrolBekliyor', 'Onaylandi', 'Kesin', 'OdemeAktarildi', 'Muhasebelesti'], reload: true, permission: 'hr-bordro-kesinlestirme' },
+        ],
+        masterFields: [
+          { key: 'run_no', label: 'Çalışma no', code: true },
+          { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', required: true },
+          { key: 'run_type', label: 'Tür', readOnly: true },
+          { key: 'status', label: 'Durum', readOnly: true },
+          { key: 'employee_count', label: 'Personel sayısı', type: 'number', readOnly: true },
+          { key: 'total_gross', label: 'Toplam brüt', type: 'number', readOnly: true },
+          { key: 'total_net', label: 'Toplam net', type: 'number', readOnly: true },
+          { key: 'total_employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+          { key: 'param_set_code', label: 'Parametre seti', readOnly: true },
+          { key: 'approved_by', label: 'Onaylayan', readOnly: true },
+          { key: 'description', label: 'Açıklama' },
+        ],
+        detailFields: [
+          { key: 'employee_no', label: 'Sicil', readOnly: true },
+          { key: 'first_name', label: 'Ad', readOnly: true },
+          { key: 'last_name', label: 'Soyad', readOnly: true },
+          { key: 'pay_days', label: 'Gün', type: 'number', readOnly: true },
+          { key: 'gross_wage', label: 'Brüt toplam', type: 'number', readOnly: true },
+          { key: 'sgk_base', label: 'SGK matrahı', type: 'number', readOnly: true },
+          { key: 'social_security_employee', label: 'SGK işçi', type: 'number', readOnly: true },
+          { key: 'unemployment_employee', label: 'İşsizlik işçi', type: 'number', readOnly: true },
+          { key: 'income_tax_base', label: 'GV matrahı', type: 'number', readOnly: true },
+          { key: 'income_tax', label: 'Gelir vergisi', type: 'number', readOnly: true },
+          { key: 'stamp_tax', label: 'Damga', type: 'number', readOnly: true },
+          { key: 'total_personal_deductions', label: 'Kişisel kesinti', type: 'number', readOnly: true },
+          { key: 'net_wage', label: 'Net ödenecek', type: 'number', readOnly: true },
+          { key: 'employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+        ],
+        detailKey: 'lines',
+        detailSlots: 1,
+      },
+      {
+        id: 'hr-bordro-odeme',
+        techId: 'HR-PRY-SCR-001',
+        businessNameEn: 'PayrollPaymentScreen',
+        title: 'Maaş Ödeme İşlemleri',
+        endpoint: '/hr-bordro/odeme-bekleyenler',
+        crud: true,
+        listActions: ['incele'],
+        readOnly: true,
+        codeField: 'run_no',
+        banner: 'Kesinleşen bordrodan banka ödeme listesi üretir; liste toplamı bordro net toplamına eşittir.',
+        columns: [
+          { key: 'run_no', label: 'No', mono: true },
+          { key: 'period_code', label: 'Dönem' },
+          { key: 'run_type', label: 'Tür' },
+          { key: 'status', label: 'Durum' },
+          { key: 'employee_count', label: 'Kişi' },
+          { key: 'total_gross', label: 'Toplam brüt' },
+          { key: 'total_net', label: 'Toplam net' },
+          { key: 'total_employer_cost', label: 'İşveren maliyeti' },
+        ],
+        extraActions: [
+          { label: 'Ödeme listesi oluştur', path: '/hr-bordro/calismalar/{id}/odeme-listesi', when: ['Kesin', 'Muhasebelesti'], reload: true, permission: 'hr-bordro-odeme' },
+          { label: 'Mutabakat', path: '/hr-bordro/rapor/mutabakat/{id}', method: 'GET', reload: false },
+        ],
+        masterFields: [
+          { key: 'run_no', label: 'Çalışma no', code: true },
+          { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', required: true },
+          { key: 'run_type', label: 'Tür', readOnly: true },
+          { key: 'status', label: 'Durum', readOnly: true },
+          { key: 'employee_count', label: 'Personel sayısı', type: 'number', readOnly: true },
+          { key: 'total_gross', label: 'Toplam brüt', type: 'number', readOnly: true },
+          { key: 'total_net', label: 'Toplam net', type: 'number', readOnly: true },
+          { key: 'total_employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+          { key: 'param_set_code', label: 'Parametre seti', readOnly: true },
+          { key: 'approved_by', label: 'Onaylayan', readOnly: true },
+          { key: 'description', label: 'Açıklama' },
+        ],
+        detailFields: [
+          { key: 'employee_no', label: 'Sicil', readOnly: true },
+          { key: 'first_name', label: 'Ad', readOnly: true },
+          { key: 'last_name', label: 'Soyad', readOnly: true },
+          { key: 'pay_days', label: 'Gün', type: 'number', readOnly: true },
+          { key: 'gross_wage', label: 'Brüt toplam', type: 'number', readOnly: true },
+          { key: 'sgk_base', label: 'SGK matrahı', type: 'number', readOnly: true },
+          { key: 'social_security_employee', label: 'SGK işçi', type: 'number', readOnly: true },
+          { key: 'unemployment_employee', label: 'İşsizlik işçi', type: 'number', readOnly: true },
+          { key: 'income_tax_base', label: 'GV matrahı', type: 'number', readOnly: true },
+          { key: 'income_tax', label: 'Gelir vergisi', type: 'number', readOnly: true },
+          { key: 'stamp_tax', label: 'Damga', type: 'number', readOnly: true },
+          { key: 'total_personal_deductions', label: 'Kişisel kesinti', type: 'number', readOnly: true },
+          { key: 'net_wage', label: 'Net ödenecek', type: 'number', readOnly: true },
+          { key: 'employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+        ],
+        detailKey: 'lines',
+        detailSlots: 1,
+      },
+      {
+        id: 'hr-bordro-muhasebe',
+        techId: 'HR-PRG-SCR-001',
+        businessNameEn: 'PayrollAccountingScreen',
+        title: 'Bordro Muhasebeleştirme',
+        endpoint: '/hr-bordro/muhasebe-bekleyenler',
+        crud: true,
+        listActions: ['incele'],
+        readOnly: true,
+        codeField: 'run_no',
+        banner: 'Önce Muhasebe Hesap Eşleme ekranında hesapları eşleyin; fiş borç = alacak olarak kesinleşir ve bordroya bağlanır.',
+        columns: [
+          { key: 'run_no', label: 'No', mono: true },
+          { key: 'period_code', label: 'Dönem' },
+          { key: 'run_type', label: 'Tür' },
+          { key: 'status', label: 'Durum' },
+          { key: 'employee_count', label: 'Kişi' },
+          { key: 'total_gross', label: 'Toplam brüt' },
+          { key: 'total_net', label: 'Toplam net' },
+          { key: 'total_employer_cost', label: 'İşveren maliyeti' },
+        ],
+        extraActions: [
+          { label: 'Muhasebeleştir', path: '/hr-bordro/calismalar/{id}/muhasebelestir', when: ['Kesin', 'OdemeAktarildi'], reload: true, permission: 'hr-bordro-muhasebe' },
+          { label: 'Mutabakat', path: '/hr-bordro/rapor/mutabakat/{id}', method: 'GET', reload: false },
+        ],
+        masterFields: [
+          { key: 'run_no', label: 'Çalışma no', code: true },
+          { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', required: true },
+          { key: 'run_type', label: 'Tür', readOnly: true },
+          { key: 'status', label: 'Durum', readOnly: true },
+          { key: 'employee_count', label: 'Personel sayısı', type: 'number', readOnly: true },
+          { key: 'total_gross', label: 'Toplam brüt', type: 'number', readOnly: true },
+          { key: 'total_net', label: 'Toplam net', type: 'number', readOnly: true },
+          { key: 'total_employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+          { key: 'param_set_code', label: 'Parametre seti', readOnly: true },
+          { key: 'approved_by', label: 'Onaylayan', readOnly: true },
+          { key: 'description', label: 'Açıklama' },
+        ],
+        detailFields: [
+          { key: 'employee_no', label: 'Sicil', readOnly: true },
+          { key: 'first_name', label: 'Ad', readOnly: true },
+          { key: 'last_name', label: 'Soyad', readOnly: true },
+          { key: 'pay_days', label: 'Gün', type: 'number', readOnly: true },
+          { key: 'gross_wage', label: 'Brüt toplam', type: 'number', readOnly: true },
+          { key: 'sgk_base', label: 'SGK matrahı', type: 'number', readOnly: true },
+          { key: 'social_security_employee', label: 'SGK işçi', type: 'number', readOnly: true },
+          { key: 'unemployment_employee', label: 'İşsizlik işçi', type: 'number', readOnly: true },
+          { key: 'income_tax_base', label: 'GV matrahı', type: 'number', readOnly: true },
+          { key: 'income_tax', label: 'Gelir vergisi', type: 'number', readOnly: true },
+          { key: 'stamp_tax', label: 'Damga', type: 'number', readOnly: true },
+          { key: 'total_personal_deductions', label: 'Kişisel kesinti', type: 'number', readOnly: true },
+          { key: 'net_wage', label: 'Net ödenecek', type: 'number', readOnly: true },
+          { key: 'employer_cost', label: 'İşveren maliyeti', type: 'number', readOnly: true },
+        ],
+        detailKey: 'lines',
+        detailSlots: 1,
+      },
+      {
+        id: 'hr-bordro-parametre-onay',
+        techId: 'HR-PRO-SCR-001',
+        businessNameEn: 'PayrollParamApprovalScreen',
+        title: 'Parametre Onay Bekleyenler',
+        endpoint: '/hr-bordro/parametre-onay-bekleyenler',
+        crud: true,
+        listActions: ['incele'],
+        readOnly: true,
+        codeField: 'set_code',
+        nameField: 'set_name',
+        banner: 'Taslak mevzuat parametre setleri. Onay doğrulamadan geçen (zorunlu anahtarlar + tutarlı GV tarifesi) setleri bordro hesabında kullanılabilir yapar.',
+        columns: [
+          { key: 'set_code', label: 'Kod', mono: true },
+          { key: 'set_name', label: 'Ad' },
+          { key: 'country_code', label: 'Ülke' },
+          { key: 'effective_from', label: 'Başlangıç' },
+          { key: 'effective_to', label: 'Bitiş' },
+          { key: 'value_count', label: 'Değer sayısı' },
+          { key: 'version_no', label: 'Sürüm' },
+        ],
+        masterFields: [
+          { key: 'set_code', label: 'Set kodu', code: true },
+          { key: 'set_name', label: 'Set adı', name: true },
+          { key: 'effective_from', label: 'Başlangıç', type: 'date' },
+          { key: 'effective_to', label: 'Bitiş', type: 'date' },
+          { key: 'legal_basis', label: 'Yasal dayanak', size: 'wide' },
+          { key: 'source_note', label: 'Kaynak notu', size: 'wide' },
+          { key: 'kontrol_ozet', label: 'Doğrulama sonucu', size: 'wide', readOnly: true },
+        ],
+        extraActions: [
+          { label: 'Doğrula ve onayla', path: '/hr-bordro/parametreler/{id}/onayla', reload: true, permission: 'hr-bordro-parametre-onay' },
+        ],
+        detailKey: 'param_values',
+        detailSlots: 1,
+        detailFields: [
+          { key: 'param_key', label: 'Anahtar', readOnly: true },
+          { key: 'param_value', label: 'Değer', type: 'number', readOnly: true },
+          { key: 'valid_from', label: 'Geçerli başı', readOnly: true },
+          { key: 'valid_to', label: 'Geçerli sonu', readOnly: true },
+          { key: 'source_ref', label: 'Kaynak', readOnly: true },
+          { key: 'verified_at', label: 'Doğrulama', readOnly: true },
+        ],
+      },
+      {
+        id: 'hr-ucret-gecmisi',
+        noDetail: true,
+        techId: 'HR-SAH-SCR-001',
+        businessNameEn: 'SalaryHistoryScreen',
+        title: 'Ücret Geçmişi',
+        endpoint: '/hr-bordro/ucretler',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        banner: 'Personelin tüm ücret kayıtları tarih sırasıyla; geçmiş bordrolar kendi dönemindeki ücreti saklar.',
+        filters: [
+          { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true }
+        ],
+        columns: [
+          { key: 'employee_no', label: 'Sicil', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'last_name', label: 'Soyad' },
+          { key: 'effective_from', label: 'Başlangıç' },
+          { key: 'effective_to', label: 'Bitiş' },
+          { key: 'wage_type', label: 'Tip' },
+          { key: 'wage_basis', label: 'Esas' },
+          { key: 'gross_amount', label: 'Tutar' },
+          { key: 'change_reason', label: 'Neden' },
+          { key: 'created_by', label: 'Kaydeden' }
+        ],
+      },
+      {
+        id: 'hr-bordro-bilesenler',
+        techId: 'HR-CMP-SCR-001',
+        businessNameEn: 'PayComponentScreen',
+        title: 'Kazanç / Kesinti Tanımları',
+        endpoint: '/hr-bordro/bilesenler',
+        crud: true,
+        codeField: 'component_code',
+        nameField: 'component_name',
+        banner: 'Sistem tanımları (firma boş) değiştirilemez; firmaya özel tanım ekleyin. SGK/GV/Damga bayrakları ve istisna tipi hesapta kullanılır; bordroda kullanılmış tanımın vergi bayrakları değiştirilemez.',
+        filters: [
+          { key: 'kind', label: 'Tür', queryParam: true },
+        ],
+        columns: [
+          { key: 'component_code', label: 'Kod', mono: true },
+          { key: 'component_name', label: 'Ad' },
+          { key: 'kind', label: 'Tür' },
+          { key: 'sgk_taxable', label: 'SGK' },
+          { key: 'income_tax_taxable', label: 'GV' },
+          { key: 'stamp_taxable', label: 'Damga' },
+          { key: 'exemption_type', label: 'İstisna' },
+          { key: 'recurrence', label: 'Süreklilik' },
+          { key: 'valid_from', label: 'Geçerli başı' },
+          { key: 'valid_to', label: 'Geçerli sonu' },
+          { key: 'is_active', label: 'Aktif' },
+        ],
+        masterFields: [
+          { key: 'component_code', label: 'Kod', code: true, required: true, editableOnNew: true },
+          { key: 'component_name', label: 'Ad', name: true, required: true },
+          { key: 'kind', label: 'Tür', type: 'select', options: ['Kazanc', 'Kesinti'], required: true },
+          { key: 'calc_type', label: 'Hesap tipi', type: 'select', options: ['Tutar', 'Saat', 'Gun', 'Adet'] },
+          { key: 'recurrence', label: 'Süreklilik', type: 'select', options: ['Tekrarlayan', 'TekSeferlik'] },
+          { key: 'sgk_taxable', label: 'SGK\'ya tabi', type: 'checkbox' },
+          { key: 'income_tax_taxable', label: 'Gelir vergisine tabi', type: 'checkbox' },
+          { key: 'stamp_taxable', label: 'Damga vergisine tabi', type: 'checkbox' },
+          { key: 'exemption_type', label: 'İstisna tipi', type: 'select', options: ['Yok', 'YemekGunluk', 'SabitLimit', 'Tam'] },
+          { key: 'exemption_limit', label: 'Sabit istisna limiti', type: 'number' },
+          { key: 'applies_to_group', label: 'Uygulanacak bordro grubu' },
+          { key: 'gl_map_key', label: 'Muhasebe anahtarı' },
+          { key: 'valid_from', label: 'Geçerlilik başı', type: 'date' },
+          { key: 'valid_to', label: 'Geçerlilik sonu', type: 'date' },
+          { key: 'is_active', label: 'Aktif', type: 'checkbox' },
+          { key: 'description', label: 'Açıklama', size: 'wide' },
+        ],
+        defaults: { kind: 'Kazanc', calc_type: 'Tutar', recurrence: 'Tekrarlayan', sgk_taxable: true, income_tax_taxable: true, stamp_taxable: true, exemption_type: 'Yok', is_active: true },
+      },
+      {
+        id: 'hr-personel-bilesenleri',
+        techId: 'HR-ECM-SCR-001',
+        businessNameEn: 'EmployeeComponentScreen',
+        title: 'Personel Sürekli Kalemleri',
+        endpoint: '/hr-bordro/personel-bilesenleri',
+        crud: true,
+        banner: 'Personele atanan sürekli kazançlar (yemek, yol, prim vb.). Yemek kaleminde tutar günlük tutardır; fiilen çalışılan gün × tutar hesaplanır ve günlük limit istisnası uygulanır.',
+        filters: [ { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true } ],
+        columns: [
+          { key: 'employee_no', label: 'Sicil', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'component_code', label: 'Kalem', mono: true },
+          { key: 'component_name', label: 'Kalem adı' },
+          { key: 'amount', label: 'Tutar' },
+          { key: 'quantity', label: 'Miktar' },
+          { key: 'start_date', label: 'Başlangıç' },
+          { key: 'end_date', label: 'Bitiş' },
+          { key: 'is_active', label: 'Aktif' },
+        ],
+        masterFields: [
+          { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', required: true },
+          { key: 'component_id', label: 'Kazanç kalemi', type: 'lookup', lookup: 'hr-bordro-bilesenler', valueKey: 'id', labelKey: 'component_name', codeKey: 'component_code', required: true },
+          { key: 'amount', label: 'Tutar', type: 'number', required: true },
+          { key: 'quantity', label: 'Miktar (boşsa otomatik)', type: 'number' },
+          { key: 'start_date', label: 'Başlangıç', type: 'date', required: true },
+          { key: 'end_date', label: 'Bitiş', type: 'date' },
+          { key: 'is_active', label: 'Aktif', type: 'checkbox' },
+          { key: 'description', label: 'Açıklama', size: 'wide' },
+        ],
+        defaults: { is_active: true },
+      },
+      {
+        id: 'hr-bordro-ek-kalemler',
+        techId: 'HR-ENT-SCR-001',
+        businessNameEn: 'PayrollEntryScreen',
+        title: 'Dönem Ek Kalemleri',
+        endpoint: '/hr-bordro/ek-kalemler',
+        crud: true,
+        banner: 'Tek seferlik prim, geriye dönük fark, ek kesinti vb. Onaylanmayan kalem bordroya alınmaz ve kontrol listesinde engelleyici olarak görünür.',
+        filters: [ { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', codeKey: 'period_code', queryParam: true }, { key: 'status', label: 'Durum', queryParam: true } ],
+        columns: [
+          { key: 'period_code', label: 'Dönem' },
+          { key: 'employee_no', label: 'Sicil', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'component_code', label: 'Kalem', mono: true },
+          { key: 'amount', label: 'Tutar' },
+          { key: 'quantity', label: 'Miktar' },
+          { key: 'status', label: 'Durum' },
+          { key: 'description', label: 'Açıklama' },
+        ],
+        extraActions: [
+          { label: 'Onayla', path: '/hr-bordro/ek-kalemler/{id}/onayla', when: ['Bekliyor'], reload: true },
+        ],
+        masterFields: [
+          { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', required: true },
+          { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', required: true },
+          { key: 'component_id', label: 'Kalem', type: 'lookup', lookup: 'hr-bordro-bilesenler', valueKey: 'id', labelKey: 'component_name', codeKey: 'component_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number' },
+          { key: 'amount', label: 'Tutar', type: 'number', required: true },
+          { key: 'status', label: 'Durum', readOnly: true },
+          { key: 'description', label: 'Açıklama', size: 'wide' },
+        ],
+      },
+      {
+        id: 'hr-puantaj-ozet',
+        noDetail: true,
+        techId: 'HR-TSH-SCR-001',
+        businessNameEn: 'PayrollTimesheetScreen',
+        title: 'Puantaj Özeti (Bordro)',
+        endpoint: '/hr-bordro/puantaj-ozet',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        banner: 'Planlanan, fiili ve bordroya esas süreler ayrı gösterilir. Üret/Onayla işlemleri Bordro Dönemleri ekranından yapılır; ham PDKS kayıtları doğrudan bordroya girmez.',
+        filters: [ { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', codeKey: 'period_code', queryParam: true }, { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true }, { key: 'department_id', label: 'Departman', type: 'lookup', lookup: 'hr-departmanlar', valueKey: 'id', labelKey: 'department_name', codeKey: 'department_code', queryParam: true }, { key: 'status', label: 'Durum', queryParam: true } ],
+        columns: [
+          { key: 'period_code', label: 'Dönem' },
+          { key: 'employee_no', label: 'Sicil', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'last_name', label: 'Soyad' },
+          { key: 'plan_work_days', label: 'Planlanan gün' },
+          { key: 'act_work_days', label: 'Fiili gün' },
+          { key: 'paid_leave_days', label: 'Ücretli izin' },
+          { key: 'unpaid_leave_days', label: 'Ücretsiz izin' },
+          { key: 'sick_days', label: 'Rapor' },
+          { key: 'absence_days', label: 'Devamsız' },
+          { key: 'overtime_minutes', label: 'Onaylı FM (dk)' },
+          { key: 'overtime_unapproved_minutes', label: 'Onaysız FM (dk)' },
+          { key: 'weekly_rest_work_days', label: 'Hafta tatili çalışma' },
+          { key: 'holiday_work_days', label: 'Bayram çalışma' },
+          { key: 'pay_days', label: 'Bordro günü' },
+          { key: 'anomaly_count', label: 'Uyarı' },
+          { key: 'status', label: 'Durum' },
+        ],
+      },
+      {
+        id: 'hr-borclar',
+        techId: 'HR-DBT-SCR-001',
+        businessNameEn: 'EmployeeDebtScreen',
+        title: 'Personel Borçları',
+        endpoint: '/hr-bordro/borclar',
+        crud: true,
+        listActions: ['yeni', 'incele'],
+        codeField: 'debt_no',
+        banner: 'Taksitli borç ve icra kesintileri. Avans, Avanslar ekranından ödendiğinde otomatik borç/taksit üretir. Aynı taksit iki kez mahsup edilemez; icra kesintisi net ücretin %25\'i ile sınırlıdır.',
+        filters: [ { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true }, { key: 'status', label: 'Durum', queryParam: true }, { key: 'kind', label: 'Tür', queryParam: true } ],
+        columns: [
+          { key: 'debt_no', label: 'No', mono: true },
+          { key: 'employee_no', label: 'Sicil', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'kind', label: 'Tür' },
+          { key: 'principal', label: 'Anapara' },
+          { key: 'installment_count', label: 'Taksit' },
+          { key: 'deducted_total', label: 'Mahsup' },
+          { key: 'remaining_balance', label: 'Kalan' },
+          { key: 'status', label: 'Durum' },
+        ],
+        masterFields: [
+          { key: 'debt_no', label: 'Borç no', code: true, readOnly: true },
+          { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', required: true },
+          { key: 'kind', label: 'Tür', type: 'select', options: ['Borc', 'Icra', 'Diger'] },
+          { key: 'principal', label: 'Anapara', type: 'number', required: true },
+          { key: 'installment_count', label: 'Taksit sayısı', type: 'number' },
+          { key: 'start_year', label: 'Başlangıç yılı', type: 'number' },
+          { key: 'start_month', label: 'Başlangıç ayı', type: 'number' },
+          { key: 'creditor', label: 'Alacaklı / icra dairesi' },
+          { key: 'deducted_total', label: 'Mahsup edilen', type: 'number', readOnly: true },
+          { key: 'status', label: 'Durum', readOnly: true },
+          { key: 'description', label: 'Açıklama', size: 'wide' },
+        ],
+        extraActions: [
+          { label: 'Borcu iptal et', path: '/hr-bordro/borclar/{id}/iptal', when: ['Aktif'], reload: true },
+        ],
+        detailKey: 'taksitler',
+        detailSlots: 1,
+        detailFields: [
+          { key: 'installment_no', label: 'Taksit', readOnly: true },
+          { key: 'due_year', label: 'Yıl', readOnly: true },
+          { key: 'due_month', label: 'Ay', readOnly: true },
+          { key: 'amount', label: 'Tutar', type: 'number', readOnly: true },
+          { key: 'deducted_amount', label: 'Mahsup', type: 'number', readOnly: true },
+          { key: 'status', label: 'Durum', readOnly: true },
+        ],
+        defaults: { kind: 'Borc', installment_count: 1 },
+      },
+      {
+        id: 'hr-devir-matrah',
+        techId: 'HR-YTD-SCR-001',
+        businessNameEn: 'YtdOpeningScreen',
+        title: 'Devreden Kümülatif Matrah',
+        endpoint: '/hr-bordro/ytd-devir',
+        crud: true,
+        listActions: ['yeni', 'incele', 'sil'],
+        banner: 'Yıl ortasında işe başlayan veya önceki işverenden devreden personelin o yıla ait kümülatif gelir vergisi matrahı. Kesinleşmiş bordrosu olan yıl için değiştirilemez.',
+        columns: [
+          { key: 'employee_no', label: 'Sicil', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'year_no', label: 'Yıl' },
+          { key: 'cumulative_tax_base', label: 'Kümülatif GV matrahı' },
+          { key: 'cumulative_gross', label: 'Kümülatif brüt' },
+          { key: 'source_note', label: 'Kaynak' },
+        ],
+        masterFields: [
+          { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', required: true },
+          { key: 'year_no', label: 'Yıl', type: 'number', required: true },
+          { key: 'cumulative_tax_base', label: 'Kümülatif GV matrahı', type: 'number', required: true },
+          { key: 'cumulative_gross', label: 'Kümülatif brüt', type: 'number' },
+          { key: 'source_note', label: 'Kaynak / belge', size: 'wide' },
+        ],
+      },
+      {
+        id: 'hr-odeme-listeleri',
+        noDetail: true,
+        techId: 'HR-PAY-SCR-001',
+        businessNameEn: 'PayrollPaymentListScreen',
+        title: 'Maaş Ödeme Listeleri',
+        endpoint: '/hr-bordro/odeme-listeleri',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        banner: 'IBAN yalnızca hassas veri yetkisi olanlara tam gösterilir; liste toplamı bordro net toplamıyla eşleşir.',
+        filters: [
+          { key: 'batch', label: 'Liste no', queryParam: true },
+          { key: 'status', label: 'Durum', queryParam: true }
+        ],
+        columns: [
+          { key: 'payment_batch_no', label: 'Liste', mono: true },
+          { key: 'run_no', label: 'Çalışma', mono: true },
+          { key: 'employee_no', label: 'Sicil', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'last_name', label: 'Soyad' },
+          { key: 'iban', label: 'IBAN', mono: true },
+          { key: 'bank_name', label: 'Banka' },
+          { key: 'amount', label: 'Net ödenecek' },
+          { key: 'status', label: 'Durum' },
+          { key: 'paid_at', label: 'Ödeme zamanı' }
+        ],
+      },
+      {
+        id: 'hr-bordro-pusula',
+        noDetail: true,
+        techId: 'HR-SLP-SCR-001',
+        businessNameEn: 'PayslipScreen',
+        title: 'Bordro Pusulaları',
+        endpoint: '/hr-bordro/pusulalar',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        banner: 'Sağ tık → Pusula PDF. Pusulada kazanç, kesinti, matrah, istisna, net ücret ve işveren maliyeti ayrıntılı görünür.',
+        contextMenu: [{ id: 'pusula-pdf', label: 'Pusula PDF aç' }],
+        filters: [ { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', codeKey: 'period_code', queryParam: true }, { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true }, { key: 'department_id', label: 'Departman', type: 'lookup', lookup: 'hr-departmanlar', valueKey: 'id', labelKey: 'department_name', codeKey: 'department_code', queryParam: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', queryParam: true } ],
+        columns: [
+          { key: 'period_code', label: 'Dönem' },
+          { key: 'run_no', label: 'Çalışma', mono: true },
+          { key: 'run_status', label: 'Durum' },
+          { key: 'employee_no', label: 'Sicil', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'last_name', label: 'Soyad' },
+          { key: 'gross_wage', label: 'Brüt' },
+          { key: 'net_wage', label: 'Net' },
+          { key: 'employer_cost', label: 'İşveren maliyeti' },
+        ],
+      },
+      {
+        id: 'hr-rapor-isveren-maliyet',
+        noDetail: true,
+        techId: 'HR-RPT-SCR-001',
+        businessNameEn: 'EmployerCostReportScreen',
+        title: 'İşveren Maliyet Raporu',
+        endpoint: '/hr-bordro/rapor/isveren-maliyet/liste',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        banner: 'Toplam işveren maliyeti = brüt + işveren SGK + işveren işsizlik. Varsayılan: kesinleşmiş ve hesaplanmış çalışmalar.',
+        filters: [
+          { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', codeKey: 'period_code', queryParam: true },
+          { key: 'department_id', label: 'Departman', type: 'lookup', lookup: 'hr-departmanlar', valueKey: 'id', labelKey: 'department_name', codeKey: 'department_code', queryParam: true },
+          { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', queryParam: true },
+          { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true },
+          { key: 'grup', label: 'Gruplama (donem/departman/is_yeri/personel)', queryParam: true },
+          { key: 'durum', label: 'Durum (kesin/hepsi)', queryParam: true }
+        ],
+        columns: [
+          { key: 'grup', label: 'Grup' },
+          { key: 'personel', label: 'Personel' },
+          { key: 'brut', label: 'Brüt' },
+          { key: 'sgk_isveren', label: 'SGK işveren' },
+          { key: 'issizlik_isveren', label: 'İşsizlik işveren' },
+          { key: 'teshvik', label: 'Teşvik/indirim' },
+          { key: 'toplam_maliyet', label: 'Toplam maliyet' },
+          { key: 'net', label: 'Net' }
+        ],
+      },
+      {
+        id: 'hr-rapor-sgk-vergi',
+        noDetail: true,
+        techId: 'HR-RPT-SCR-002',
+        businessNameEn: 'SgkTaxReportScreen',
+        title: 'SGK ve Vergi Raporu',
+        endpoint: '/hr-bordro/rapor/sgk-vergi/liste',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        banner: 'SGK iş yeri kodu bazında prim ve vergi özeti (muhtasar/aylık prim hizmet hazırlığı için).',
+        filters: [
+          { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', codeKey: 'period_code', queryParam: true },
+          { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', queryParam: true },
+          { key: 'durum', label: 'Durum (kesin/hepsi)', queryParam: true }
+        ],
+        columns: [
+          { key: 'period_code', label: 'Dönem', mono: true },
+          { key: 'sgk_is_yeri', label: 'SGK iş yeri' },
+          { key: 'personel', label: 'Personel' },
+          { key: 'sgk_gunu', label: 'SGK günü' },
+          { key: 'sgk_matrahi', label: 'SGK matrahı' },
+          { key: 'sgk_isci', label: 'SGK işçi' },
+          { key: 'issizlik_isci', label: 'İşsizlik işçi' },
+          { key: 'sgk_isveren', label: 'SGK işveren' },
+          { key: 'issizlik_isveren', label: 'İşsizlik işveren' },
+          { key: 'gv_matrahi', label: 'GV matrahı' },
+          { key: 'gv_istisnasi', label: 'Asgari ücret istisnası' },
+          { key: 'gelir_vergisi', label: 'Gelir vergisi' },
+          { key: 'damga_matrahi', label: 'Damga matrahı' },
+          { key: 'damga_vergisi', label: 'Damga vergisi' }
+        ],
+      },
+      {
+        id: 'hr-rapor-karsilastirma',
+        noDetail: true,
+        techId: 'HR-RPT-SCR-003',
+        businessNameEn: 'PayrollCompareReportScreen',
+        title: 'Aylık / Yıllık Bordro Karşılaştırma',
+        endpoint: '/hr-bordro/rapor/karsilastirma/liste',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        banner: 'Ay ay bordro toplamları ve bir önceki aya göre maliyet değişimi; son satır yıllık toplam.',
+        filters: [
+          { key: 'year_no', label: 'Yıl', queryParam: true },
+          { key: 'department_id', label: 'Departman', type: 'lookup', lookup: 'hr-departmanlar', valueKey: 'id', labelKey: 'department_name', codeKey: 'department_code', queryParam: true },
+          { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', queryParam: true },
+          { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true },
+          { key: 'durum', label: 'Durum (kesin/hepsi)', queryParam: true }
+        ],
+        columns: [
+          { key: 'ay', label: 'Ay' },
+          { key: 'personel', label: 'Personel' },
+          { key: 'brut', label: 'Brüt' },
+          { key: 'net', label: 'Net' },
+          { key: 'maliyet', label: 'İşveren maliyeti' },
+          { key: 'gelir_vergisi', label: 'Gelir vergisi' },
+          { key: 'sgk', label: 'SGK (işçi+işveren)' },
+          { key: 'maliyet_degisim_yuzde', label: 'Maliyet değişimi %' }
+        ],
+      },
+      {
+        id: 'hr-kidem-ihbar',
+        noDetail: true,
+        techId: 'HR-SEV-SCR-001',
+        businessNameEn: 'SeveranceReportScreen',
+        title: 'Kıdem / İhbar Hesapları',
+        endpoint: '/hr-bordro/tazminat',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        banner: 'Hesaplar İşten Çıkış ekranında kayıt açılırken üretilir; hizmet süresi, giydirilmiş ücret, tavan ve kesintiler satırda görünür. Hesap ön hesaptır; İK/hukuk onayı gerekir.',
+        filters: [
+
+        ],
+        columns: [
+          { key: 'termination_no', label: 'Çıkış no', mono: true },
+          { key: 'employee_no', label: 'Sicil', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'reason_code', label: 'Neden' },
+          { key: 'termination_date', label: 'Çıkış' },
+          { key: 'hizmet_yil', label: 'Yıl' },
+          { key: 'hizmet_ay', label: 'Ay' },
+          { key: 'hizmet_gun', label: 'Gün' },
+          { key: 'giydirilmis_brut', label: 'Giydirilmiş brüt' },
+          { key: 'kidem_tavani', label: 'Kıdem tavanı' },
+          { key: 'kidem_brut', label: 'Kıdem brüt' },
+          { key: 'kidem_damga', label: 'Damga' },
+          { key: 'kidem_net', label: 'Kıdem net' },
+          { key: 'ihbar_hafta', label: 'İhbar hafta' },
+          { key: 'ihbar_brut', label: 'İhbar brüt' },
+          { key: 'ihbar_gv', label: 'İhbar GV' },
+          { key: 'ihbar_net', label: 'İhbar net' },
+          { key: 'izin_gun', label: 'İzin günü' },
+          { key: 'izin_brut', label: 'İzin ücreti' },
+          { key: 'net_odenecek', label: 'Net toplam' }
+        ],
+      },
+      {
+        id: 'hr-muhasebe-eslesme',
+        noDetail: true,
+        techId: 'HR-GLM-SCR-001',
+        businessNameEn: 'PayrollAccountMapScreen',
+        title: 'Muhasebe Hesap Eşleme (Bordro)',
+        endpoint: '/hr-bordro/muhasebe-eslesme',
+        crud: true,
+        listActions: ['incele', 'duzelt'],
+        banner: 'Bordro fişinde kullanılacak hesapları seçin (Doğrudan/yaprak hesaplar). Eksik eşleme varsa muhasebeleştirme reddedilir.',
+        columns: [
+          { key: 'map_key', label: 'Anahtar', mono: true },
+          { key: 'aciklama', label: 'Açıklama' },
+          { key: 'account_code', label: 'Hesap kodu', mono: true },
+          { key: 'account_name', label: 'Hesap adı' },
+        ],
+        masterFields: [
+          { key: 'map_key', label: 'Anahtar', readOnly: true },
+          { key: 'aciklama', label: 'Açıklama', readOnly: true, size: 'wide' },
+          { key: 'account_id', label: 'Hesap', type: 'lookup', lookup: 'hesap-plani', valueKey: 'id', labelKey: 'account_name', codeKey: 'account_code', required: true },
+        ],
+      },
+      {
+        id: 'hr-hassas-veri',
+        noDetail: true,
+        techId: 'HR-SEC-SCR-001',
+        businessNameEn: 'HrSensitiveAccessScreen',
+        title: 'İK Hassas Veri Erişimi',
+        endpoint: '/hr-bordro/hassas-erisim',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        banner: 'Maaş, IBAN ve kimlik alanlarını tam görebilen kullanıcılar. Erişim, kullanıcıya bu ekran için açık yetki satırı verilerek tanımlanır; diğer kullanıcılar maskeli görür.',
+        columns: [
+          { key: 'user_code', label: 'Kullanıcı', mono: true },
+          { key: 'first_name', label: 'Ad' },
+          { key: 'last_name', label: 'Soyad' },
+          { key: 'group_code', label: 'Grup' },
+          { key: 'role', label: 'Rol' },
+          { key: 'erisim_kaynagi', label: 'Erişim kaynağı' },
         ],
       },
       {
@@ -13149,6 +13983,42 @@ async function openRecordById(screenId, id, mode = 'duzelt') {
   await openForm(mode, { inPlace: true });
 }
 
+function summarizeActionResult(act, r) {
+  if (r && Array.isArray(r.kontroller)) {
+    const bad = r.kontroller.filter((k) => !k.tamam);
+    return bad.length ? `Mutabakat HATALI: ${bad.map((b) => b.ad).join('; ')}` : `Mutabakat tamam (${r.kontroller.length} kontrol).`;
+  }
+  if (r && Array.isArray(r.blocking)) {
+    return r.ok ? `Kontrol temiz (${(r.warnings || []).length} uyarı).`
+      : `Engelleyen bulgu ${r.blocking.length}: ${r.blocking.slice(0, 3).map((b) => b.mesaj).join(' | ')}`;
+  }
+  if (r && r.batch_no) return `Ödeme listesi ${r.batch_no}: ${r.adet} kişi, toplam ${r.toplam}`;
+  if (r && r.onaylanan != null) return `Puantaj: ${r.onaylanan} onaylandı, ${(r.engellenen || []).length} personel engelli`;
+  if (r && r.olusturulan != null) return `Puantaj özeti: ${r.olusturulan} yeni, ${r.guncellenen} güncellendi, ${r.kontrol} kontrol gerektiriyor`;
+  if (r && r.run_no && r.run_type && r.run_type !== 'Normal') return `${r.run_type} bordrosu açıldı: ${r.run_no}`;
+  return `${act.label} tamam.`;
+}
+
+async function openAuthedPdf(path) {
+  const accessToken = (typeof localStorage !== 'undefined' && localStorage.getItem('ktb_access_token')) || '';
+  const firmaId = getActiveCompanyId();
+  const res = await fetch(path, {
+    headers: {
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+      ...(firmaId ? { 'X-Firma-Id': String(firmaId) } : {}),
+    },
+  });
+  if (!res.ok) {
+    let msg = `PDF açılamadı (${res.status})`;
+    try { msg = (await res.json()).hata || msg; } catch (_) { /* gövde JSON değil */ }
+    throw new Error(msg);
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
 async function openConvertDialog(act, rec, kind) {
   const dialog = act.dialog;
   if (!dialog) return {};
@@ -13198,6 +14068,17 @@ async function openConvertDialog(act, rec, kind) {
         <select id="cvtDepo">${depoOpts || '<option value="">Depo yok</option>'}</select>
       </label>
       <button type="button" class="btn ghost" id="cvtCheckDepo">Bakiyeyi kontrol et</button>`;
+  } else if (dialog === 'gerekce') {
+    body.innerHTML = `
+      <p>Bu işlem için gerekçe girin (denetim kaydına yazılır).</p>
+      <label>Gerekçe <textarea id="cvtGerekce" rows="3" style="width:100%"></textarea></label>`;
+  } else if (dialog === 'parametre-kopya') {
+    body.innerHTML = `
+      <p>Parametre setinin yeni sürümü Taslak olarak oluşturulur; doğrulanıp onaylanana kadar bordro hesabında kullanılmaz.</p>
+      <label>Yeni set kodu <input id="cvtPrmKod" /></label>
+      <label>Yeni set adı <input id="cvtPrmAd" value="${escAttr((rec.set_name || '') + ' (yeni sürüm)')}" /></label>
+      <label>Geçerlilik başı (yyyy-aa-gg) <input id="cvtPrmBas" placeholder="2027-01-01" /></label>
+      <label>Geçerlilik sonu (boş olabilir) <input id="cvtPrmSon" /></label>`;
   } else if (dialog === 'firsat-kapat') {
     body.innerHTML = `
       <p>Fırsatı kapatın. Sonuç aşamayı ve kapanış tarihini günceller.</p>
@@ -13259,6 +14140,20 @@ async function openConvertDialog(act, rec, kind) {
     _cvtResolve = resolve;
     if (okBtn && dialog !== 'fatura-olustur') okBtn.disabled = false;
     okBtn.onclick = () => {
+      if (dialog === 'gerekce') {
+        const reason = String($('#cvtGerekce')?.value || '').trim();
+        if (reason.length < 3) { showConvertWarn('Gerekçe en az 3 karakter olmalı.'); return; }
+        closeConvertDialog({ reason });
+        return;
+      }
+      if (dialog === 'parametre-kopya') {
+        const set_code = String($('#cvtPrmKod')?.value || '').trim();
+        const set_name = String($('#cvtPrmAd')?.value || '').trim();
+        const effective_from = String($('#cvtPrmBas')?.value || '').trim();
+        if (!set_code || !set_name || !/^\d{4}-\d{2}-\d{2}$/.test(effective_from)) { showConvertWarn('Kod, ad ve geçerlilik başı (yyyy-aa-gg) zorunlu.'); return; }
+        closeConvertDialog({ set_code, set_name, effective_from, effective_to: String($('#cvtPrmSon')?.value || '').trim() || null });
+        return;
+      }
       if (dialog === 'firsat-kapat') {
         const result = $('#cvtFirsatSonuc')?.value || 'Kazanildi';
         closeConvertDialog({
@@ -14674,6 +15569,12 @@ async function showListContextMenu(screen, clientX, clientY, opts = {}) {
       }
       if (act === 'kaynak-belge') {
         openStokHareketKaynak(selectedRow()).catch((err) => toast(err.message));
+        return;
+      }
+      if (act === 'pusula-pdf') {
+        const sel = selectedRow();
+        if (!sel?.id) { toast('Satır seçili değil'); return; }
+        openAuthedPdf(`/hr-bordro/pusula/${sel.id}/pdf`).catch((err) => toast(err.message));
         return;
       }
       if (act === 'stok-hareket-ac') {
@@ -18420,6 +19321,7 @@ const LOOKUP_ENDPOINTS = {
   'hr-cikis-nedenleri': '/hr-ise-alim/cikis-nedenleri',
   'hr-ucretler': '/hr-bordro/ucretler',
   'hr-avanslar': '/hr-bordro/avanslar',
+  'hr-bordro-bilesenler': '/hr-bordro/bilesenler?aktif=1',
   // Diğer tanım ekranları
   'belge-tipleri': '/belge-tipleri?is_active=true',
   'finans-vergi-kodlari': '/finans-vergi-kodlari',
@@ -23935,6 +24837,7 @@ function renderFormUnsafe(screen) {
       if (rec.id && state.formMode !== 'yeni') {
         extras.forEach((act) => {
           if (Array.isArray(act.when) && !act.when.includes(String(rec.status || ''))) return;
+          if (act.permission && !screenPermission(act.permission, 'islem')) return;
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'btn action ghost form-act-btn';
@@ -23942,11 +24845,23 @@ function renderFormUnsafe(screen) {
           btn.addEventListener('click', async () => {
             try {
               const path = String(act.path || '').replace('{id}', rec.id);
-              const bodyExtra = act.dialog ? await openConvertDialog(act, rec, 'extra') : {};
+              let bodyExtra = act.dialog ? await openConvertDialog(act, rec, 'extra') : {};
               if (bodyExtra === null) return;
-              const result = await api(path, { method: act.method || 'POST', body: JSON.stringify(bodyExtra || {}) });
-              toast(act.label + ' tamam.');
-              state.formRecord = result.fatura || result;
+              if (act.body) {
+                const sablon = JSON.parse(JSON.stringify(act.body).replace(/"\{id\}"/g, JSON.stringify(rec.id)));
+                bodyExtra = { ...(bodyExtra || {}), ...sablon };
+              }
+              const method = act.method || 'POST';
+              const result = await api(path, method === 'GET' ? { method } : { method, body: JSON.stringify(bodyExtra || {}) });
+              toast(summarizeActionResult(act, result));
+              if (act.goList) { await openScreen(screen.id); return; }
+              if (act.reload === true && screen.endpoint) {
+                state.formRecord = await api(`${screen.endpoint}/${rec.id}`);
+              } else if (act.reload === false) {
+                // kayıt değişmedi; yalnızca bilgi gösterildi
+              } else {
+                state.formRecord = result.fatura || result;
+              }
               renderForm(screen);
             } catch (err) {
               toast(err.message || 'İşlem başarısız');

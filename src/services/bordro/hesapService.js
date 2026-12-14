@@ -119,7 +119,10 @@ async function hesaplaCalisma(client, runId, { userCode = null } = {}) {
   }
   const endStr = String(run.end_date).slice(0, 10);
 
-  const params = await loadParamContext(client, { countryCode: run.country_code || 'TR', onDate: endStr, paramSetId: run.param_set_id });
+  const paramSetId = run.run_type !== 'Normal' && run.parent_run_id
+    ? (await client.query(`SELECT param_set_id FROM hr_payroll_runs WHERE id=$1`, [run.parent_run_id])).rows[0]?.param_set_id || null
+    : null;
+  const params = await loadParamContext(client, { countryCode: run.country_code || 'TR', onDate: endStr, paramSetId });
   const bilesenler = await bilesenHaritasi(client, run.company_id, endStr);
 
   // Puantaj özeti: otomatik politika ise üret + sistem onayı; zorunluysa onaylı olmalı.

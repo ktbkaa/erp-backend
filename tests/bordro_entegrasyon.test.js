@@ -329,6 +329,12 @@ describe('Bordro entegrasyonu (sentetik firma)', () => {
       /KESIN_BORDRO_DEGISTIRILEMEZ/,
     );
     await assert.rejects(pool.query(`DELETE FROM hr_payroll_lines WHERE run_id=$1`, [run1.id]), /KESIN_BORDRO_DEGISTIRILEMEZ/);
+    // geçmiş bordro, kendi dönemindeki parametre görüntüsünü saklar (sonraki mevzuat değişikliği etkilemez)
+    const snap = (await pool.query(`SELECT param_snapshot, calc_version FROM hr_payroll_runs WHERE id=$1`, [run1.id])).rows[0];
+    assert.equal(snap.param_snapshot.set_code, 'TR-2026');
+    assert.equal(snap.param_snapshot.values.MIN_WAGE_GROSS[0].value, 33030);
+    assert.equal(snap.param_snapshot.brackets.length, 5);
+    assert.equal(snap.calc_version, 'bordro-motor/2');
     const del = await api('DELETE', `/hr-bordro/calismalar/${run1.id}`);
     assert.notEqual(del.status, 200);
     const olaylar = ok(await api('GET', `/hr-bordro/calismalar/${run1.id}/olaylar`));

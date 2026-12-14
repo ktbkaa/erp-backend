@@ -537,6 +537,30 @@ router.get('/rapor/karsilastirma', async (req, res) => {
     res.json(await rapor.karsilastirma(pool, { companyId: f, kapsam: await personelKapsami(req, f), q: req.query }));
   } catch (err) { sendRouteError(res, err); }
 });
+router.get('/rapor/isveren-maliyet/liste', async (req, res) => {
+  try {
+    const f = zorunluFirma(req, res);
+    if (!f) return undefined;
+    const r = await rapor.isverenMaliyet(pool, { companyId: f, kapsam: await personelKapsami(req, f), q: req.query });
+    res.json([...r.satirlar.map((x, i) => ({ id: i + 1, ...x })), { id: 0, grup: 'TOPLAM', ...r.toplam }]);
+  } catch (err) { sendRouteError(res, err); }
+});
+router.get('/rapor/sgk-vergi/liste', async (req, res) => {
+  try {
+    const f = zorunluFirma(req, res);
+    if (!f) return undefined;
+    const r = await rapor.sgkVergi(pool, { companyId: f, kapsam: await personelKapsami(req, f), q: req.query });
+    res.json(r.satirlar.map((x, i) => ({ id: i + 1, ...x })));
+  } catch (err) { sendRouteError(res, err); }
+});
+router.get('/rapor/karsilastirma/liste', async (req, res) => {
+  try {
+    const f = zorunluFirma(req, res);
+    if (!f) return undefined;
+    const r = await rapor.karsilastirma(pool, { companyId: f, kapsam: await personelKapsami(req, f), q: req.query });
+    res.json([...r.aylar.map((x) => ({ id: x.ay, ...x })), { id: 0, ay: 'YIL', ...r.yillik_toplam }]);
+  } catch (err) { sendRouteError(res, err); }
+});
 router.get('/rapor/mutabakat/:runId', async (req, res) => {
   try {
     const f = zorunluFirma(req, res);
@@ -554,16 +578,44 @@ const MAP_ANAHTARLAR = [
   ['DAMGA_ODENECEK', 'Ödenecek damga vergisi (alacak, boşsa gelir vergisi hesabı)'], ['PERSONEL_BORC', 'Personele borçlar — net ücret (alacak)'],
   ['AVANS', 'Personel avansları (alacak)'], ['PERSONEL_BORC_KESINTI', 'Personelden alacaklar — borç kesintisi (alacak)'], ['ICRA', 'İcra ile ödenecek kesintiler (alacak)'],
 ];
+router.use('/muhasebe-eslesme/:id', kapsamKoru('hr_payroll_account_map'));
 router.get('/muhasebe-eslesme', async (req, res) => {
   try {
     const f = zorunluFirma(req, res);
     if (!f) return undefined;
+    await pool.query(
+      `INSERT INTO hr_payroll_account_map (company_id, map_key) SELECT $1, k FROM unnest($2::text[]) AS k ON CONFLICT (company_id, map_key) DO NOTHING`,
+      [f, MAP_ANAHTARLAR.map(([k]) => k)],
+    );
     const r = await pool.query(
-      `SELECT m.id, m.company_id, m.map_key, m.account_id, a.account_code, a.account_name FROM hr_payroll_account_map m JOIN gl_accounts a ON a.id=m.account_id WHERE m.company_id=$1`, [f],
+      `SELECT m.id, m.company_id, m.map_key, m.account_id, a.account_code, a.account_name
+       FROM hr_payroll_account_map m LEFT JOIN gl_accounts a ON a.id=m.account_id WHERE m.company_id=$1`, [f],
     );
     const by = new Map(r.rows.map((x) => [x.map_key, x]));
-    res.json(MAP_ANAHTARLAR.map(([k, ad]) => ({ map_key: k, aciklama: ad, ...(by.get(k) || { account_id: null, account_code: null, account_name: null }), id: by.get(k)?.id || null, company_id: f })));
+    res.json(MAP_ANAHTARLAR.map(([k, ad]) => ({ ...by.get(k), aciklama: ad })));
   } catch (err) { sendRouteError(res, err); }
+});
+router.get('/muhasebe-eslesme/:id', async (req, res) => {
+  try {
+    const r = await pool.query(`SELECT m.*, a.account_code, a.account_name FROM hr_payroll_account_map m LEFT JOIN gl_accounts a ON a.id=m.account_id WHERE m.id=$1`, [req.params.id]);
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Eşleme bulunamadı.' });
+    res.json({ ...r.rows[0], aciklama: (MAP_ANAHTARLAR.find(([k]) => k === r.rows[0].map_key) || [])[1] });
+  } catch (err) { sendRouteError(res, err); }
+});
+router.put('/muhasebe-eslesme/:id', async (req, res) => {
+  try {
+    const cur = (await pool.query(`SELECT * FROM hr_payroll_account_map WHERE id=$1`, [req.params.id])).rows[0];
+    if (!cur) return res.status(404).json({ hata: 'Eşleme bulunamadı.' });
+    const b = req.body || {};
+    const code = b.account_code;
+    const acc = b.account_id ? await pool.query(`SELECT id, company_id, account_type FROM gl_accounts WHERE id=$1`, [b.account_id])
+      : await pool.query(`SELECT id, company_id, account_type FROM gl_accounts WHERE account_code=$1 AND (company_id IS NULL OR company_id=$2) ORDER BY company_id NULLS LAST LIMIT 1`, [code, cur.company_id]);
+    const a = acc.rows[0];
+    if (!a || (a.company_id != null && Number(a.company_id) !== Number(cur.company_id))) return res.status(404).json({ hata: 'Hesap bu firmada bulunamadı.' });
+    if (a.account_type !== 'Dogrudan') return res.status(400).json({ hata: 'Yalnızca Doğrudan (yaprak) hesaplar eşlenebilir.' });
+    const r = await pool.query(`UPDATE hr_payroll_account_map SET account_id=$2 WHERE id=$1 RETURNING *`, [cur.id, a.id]);
+    res.json(r.rows[0]);
+  } catch (err) { hata(res, err); }
 });
 router.put('/muhasebe-eslesme', async (req, res) => {
   try {
@@ -644,6 +696,115 @@ router.delete('/ytd-devir/:id', async (req, res) => {
     const r = await pool.query(`DELETE FROM hr_employee_ytd_opening WHERE id=$1 RETURNING id`, [req.params.id]);
     if (!r.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
     res.json({ is_deleted: true, id: r.rows[0].id });
+  } catch (err) { sendRouteError(res, err); }
+});
+
+
+// ------------------------------------------------------------------ İş akışı bekleyen listeleri
+async function runDetay(req, res) {
+  try {
+    const run = await pool.query(
+      `SELECT r.*, p.period_code, p.year_no, p.month_no, p.start_date, p.end_date FROM hr_payroll_runs r JOIN hr_payroll_periods p ON p.id=r.period_id WHERE r.id=$1`, [req.params.id],
+    );
+    if (!run.rows[0]) return res.status(404).json({ hata: 'Bordro çalışması bulunamadı.' });
+    const f = companyIdFromReq(req);
+    if (f && Number(run.rows[0].company_id) !== Number(f)) return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
+    const params = [req.params.id];
+    const lines = await pool.query(
+      `SELECT l.*, e.employee_no, e.first_name, e.last_name FROM hr_payroll_lines l JOIN hr_employees e ON e.id=l.employee_id
+       WHERE l.run_id=$1 ${andKapsam(await personelKapsami(req, run.rows[0].company_id), 'e', params)} ORDER BY e.employee_no`, params,
+    );
+    const { param_snapshot, ...rest } = run.rows[0];
+    res.json({ ...rest, lines: lines.rows });
+  } catch (err) { sendRouteError(res, err); }
+}
+function bekleyenListe(statuses, { odemeYok = false, fisYok = false } = {}) {
+  return async (req, res) => {
+    try {
+      const f = companyIdFromReq(req);
+      const params = [f || null, statuses];
+      let w = ' WHERE ($1::int IS NULL OR r.company_id=$1) AND r.status = ANY($2::text[])';
+      if (fisYok) w += ' AND r.journal_entry_id IS NULL';
+      if (odemeYok) w += ` AND NOT EXISTS (SELECT 1 FROM hr_payroll_payments pm WHERE pm.run_id=r.id AND pm.status<>'Iptal')`;
+      const r = await pool.query(
+        `SELECT r.id, r.run_no, r.run_type, r.status, r.employee_count, r.total_gross, r.total_net, r.total_employer_cost, r.calculated_at, r.approved_by, r.approved_at,
+                p.period_code
+         FROM hr_payroll_runs r JOIN hr_payroll_periods p ON p.id=r.period_id ${w} ORDER BY r.id DESC LIMIT 500`,
+        params,
+      );
+      res.json(r.rows);
+    } catch (err) { sendRouteError(res, err); }
+  };
+}
+router.get('/onay-bekleyenler', bekleyenListe(['Hesaplandi', 'KontrolBekliyor']));
+router.get('/kesinlestirme-bekleyenler', bekleyenListe(['Onaylandi']));
+router.get('/odeme-bekleyenler', bekleyenListe(['Kesin', 'Muhasebelesti'], { odemeYok: true }));
+router.get('/muhasebe-bekleyenler', bekleyenListe(['Kesin', 'OdemeAktarildi'], { fisYok: true }));
+router.get('/onay-bekleyenler/:id', runDetay);
+router.get('/kesinlestirme-bekleyenler/:id', runDetay);
+router.get('/odeme-bekleyenler/:id', runDetay);
+router.get('/muhasebe-bekleyenler/:id', runDetay);
+router.get('/parametre-onay-bekleyenler', async (req, res) => {
+  try {
+    const r = await pool.query(
+      `SELECT s.id, s.country_code, s.set_code, s.set_name, s.effective_from, s.effective_to, s.status, s.version_no,
+              (SELECT COUNT(*)::int FROM hr_payroll_param_values v WHERE v.param_set_id=s.id) AS value_count
+       FROM hr_payroll_param_sets s WHERE s.status='Taslak' AND s.is_active=TRUE
+         AND EXISTS (SELECT 1 FROM hr_payroll_param_values v WHERE v.param_set_id=s.id) ORDER BY s.id DESC`,
+    );
+    res.json(r.rows);
+  } catch (err) { sendRouteError(res, err); }
+});
+
+router.get('/parametre-onay-bekleyenler/:id', async (req, res) => {
+  try {
+    const set = (await pool.query(`SELECT * FROM hr_payroll_param_sets WHERE id=$1`, [req.params.id])).rows[0];
+    if (!set) return res.status(404).json({ hata: 'Parametre seti bulunamadı.' });
+    const vals = (await pool.query(`SELECT * FROM hr_payroll_param_values WHERE param_set_id=$1 ORDER BY param_key, valid_from NULLS FIRST`, [set.id])).rows;
+    const br = (await pool.query(`SELECT * FROM hr_payroll_tax_brackets WHERE param_set_id=$1 ORDER BY line_no`, [set.id])).rows;
+    const { dogrula } = require('../src/services/bordro/parametreDogrula');
+    const k = dogrula({ values: vals, brackets: br });
+    res.json({ ...set, param_values: vals, tax_brackets: br, kontrol_ozet: k.gecerli ? 'Doğrulama geçti' : k.hatalar.map((h) => h.mesaj).join(' | ') });
+  } catch (err) { sendRouteError(res, err); }
+});
+
+// Hassas veri (maaş/IBAN/kimlik) erişimi olan kullanıcılar — yönetici denetimi
+router.get('/hassas-erisim', async (req, res) => {
+  try {
+    const r = await pool.query(
+      `SELECT u.id, u.user_code, u.first_name, u.last_name, u.group_code, u.role, u.is_active,
+              CASE WHEN u.group_code='ADMIN' OR LOWER(COALESCE(u.role,''))='yonetici' THEN 'Yönetici' WHEN p.screen_id IS NOT NULL THEN 'Açık yetki' ELSE 'Tam modül yetkisi (*)' END AS erisim_kaynagi
+       FROM users u
+       LEFT JOIN user_groups g ON g.group_code=u.group_code
+       LEFT JOIN user_screen_permissions p ON p.user_id=u.id AND p.screen_id='hr-hassas-veri' AND p.erisim IS NOT FALSE
+       WHERE u.is_active IS NOT FALSE AND (u.group_code='ADMIN' OR LOWER(COALESCE(u.role,''))='yonetici' OR p.screen_id IS NOT NULL
+              OR (g.module_permissions::text LIKE '%"*"%'))
+       ORDER BY u.user_code`,
+    );
+    res.json(r.rows);
+  } catch (err) { sendRouteError(res, err); }
+});
+
+// Çıkış tazminatı döküm listesi (hr_terminations içindeki hesap ayrıntısından)
+router.get('/tazminat', async (req, res) => {
+  try {
+    const f = companyIdFromReq(req);
+    const params = [f || null];
+    let w = ' WHERE ($1::int IS NULL OR t.company_id=$1)';
+    w += andKapsam(await personelKapsami(req, f), 'e', params);
+    const r = await pool.query(
+      `SELECT t.id, t.termination_no, t.status, t.termination_date, t.reason_code, e.employee_no, e.first_name, e.last_name, e.hire_date,
+              (t.calc_detail->'service'->>'years')::int AS hizmet_yil, (t.calc_detail->'service'->>'months')::int AS hizmet_ay, (t.calc_detail->'service'->>'days')::int AS hizmet_gun,
+              (t.calc_detail->'wage_basis'->>'dressed_monthly_gross')::numeric AS giydirilmis_brut,
+              (t.calc_detail->'severance'->>'ceiling')::numeric AS kidem_tavani, t.severance_amount AS kidem_brut, t.severance_stamp_tax AS kidem_damga,
+              (t.calc_detail->'severance'->>'net')::numeric AS kidem_net,
+              (t.calc_detail->'notice'->>'weeks')::int AS ihbar_hafta, t.notice_amount AS ihbar_brut, t.notice_income_tax AS ihbar_gv, t.notice_stamp_tax AS ihbar_damga,
+              (t.calc_detail->'notice'->>'net')::numeric AS ihbar_net, t.unused_leave_days AS izin_gun, t.unused_leave_amount AS izin_brut,
+              t.deduction_amount AS kesinti, t.net_settlement AS net_odenecek, t.calc_version
+       FROM hr_terminations t JOIN hr_employees e ON e.id=t.employee_id ${w} ORDER BY t.id DESC LIMIT 1500`,
+      params,
+    );
+    res.json(r.rows);
   } catch (err) { sendRouteError(res, err); }
 });
 

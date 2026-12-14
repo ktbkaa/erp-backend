@@ -55,13 +55,21 @@ async function auditYaz(poolOrClient, {
 }
 
 // Başa bağlı değil: yeni_parola, smtp_password, x_api_key gibi bileşik anahtarlar da maskelenir.
-const SENSITIVE_KEYS = /(password|parola|sifre|token|secret|api_?key|private_?key|bind_password|license_key|totp|mfa|otp)/i;
+const SENSITIVE_KEYS = /(password|parola|sifre|token|secret|api_?key|private_?key|bind_password|license_key|totp|mfa|otp|iban|national_id|social_security_no|gross_wage|net_wage|salary|bare_monthly_gross|fringe_monthly)/i;
+// İK/bordro uçlarında tutar alanları da kişisel ücret verisidir; günlüğe değer yazılmaz.
+const HR_SENSITIVE_KEYS = /^(gross_amount|net_amount|amount|principal|paid_amount|deducted_amount|cumulative_tax_base|cumulative_gross|total_(gross|net|employer_cost))$/i;
+let hrMode = false;
+function inHr(path, fn) {
+  const prev = hrMode;
+  hrMode = /^\/?(hr-|api\/hr-)/.test(String(path || '').replace(/^[A-Z]+\s+/, ''));
+  try { return fn(); } finally { hrMode = prev; }
+}
 const BULKY_KEYS = /^(profile_image|avatar|file_data|content_base64|base64)$/i;
 const MAX_KEYS = 60;
 const MAX_ARRAY_ITEMS = 20;
 
 function isSensitiveKey(k) {
-  return SENSITIVE_KEYS.test(k);
+  return SENSITIVE_KEYS.test(k) || (hrMode && HR_SENSITIVE_KEYS.test(k));
 }
 
 function sanitizeScalar(k, v) {
@@ -225,7 +233,7 @@ function auditMiddleware(pool) {
         ip: req.ip || req.socket?.remoteAddress || null,
         userAgent: req.get?.('user-agent') || null,
       };
-      const reqSnap = sanitizeBody(req.body);
+      const reqSnap = inHr(req.originalUrl, () => sanitizeBody(req.body));
 
       if (status >= 400) {
         const action = failureAction(req, status);
@@ -254,13 +262,13 @@ function auditMiddleware(pool) {
           eski = before;
         } else if (target && before) {
           const after = await loadRow(pool, target.table, target.id);
-          fieldChanges = fieldDiff(before, after);
+          fieldChanges = inHr(req.originalUrl, () => fieldDiff(before, after));
           if (fieldChanges) {
             eski = Object.fromEntries(Object.entries(fieldChanges).map(([k, v]) => [k, v.old]));
           }
         } else if (method === 'PUT' || method === 'PATCH') {
           // Kritik olmayan uçlar: istek ↔ yanıt karşılaştırması (yaklaşık)
-          fieldChanges = fieldDiff(reqSnap, sanitizeBody(typeof body === 'object' ? body : null));
+          fieldChanges = inHr(req.originalUrl, () => fieldDiff(reqSnap, sanitizeBody(typeof body === 'object' ? body : null)));
         }
         await auditYaz(pool, {
           ...common,

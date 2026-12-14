@@ -125,13 +125,13 @@ async function main() {
 
   const sim = await api('/hr-bordro/hesapla-sim', {
     method: 'POST', firmaId,
-    body: { gross: 50000, country_code: 'TR', on_date: '2025-06-15' },
+    body: { amount: 50000, year: 2026, month: 6, country_code: 'TR' },
   });
-  console.log('Sim net', sim.net_wage, 'param', sim.param_set_code);
+  console.log('Sim net', sim.net_wage, 'param', sim.param_set);
 
   const period = await api('/hr-bordro/donemler', {
     method: 'POST', firmaId,
-    body: { company_id: firmaId, year_no: 2025, month_no: 6 },
+    body: { company_id: firmaId, year_no: 2026, month_no: 6, timesheet_policy: 'Otomatik' },
   });
   const run = await api('/hr-bordro/calismalar', {
     method: 'POST', firmaId,
@@ -140,7 +140,7 @@ async function main() {
   const calc = await api(`/hr-bordro/calismalar/${run.id}/hesapla`, { method: 'POST', firmaId });
   await api(`/hr-bordro/calismalar/${run.id}/onayla`, { method: 'POST', firmaId });
   const kesin = await api(`/hr-bordro/calismalar/${run.id}/kesinlestir`, { method: 'POST', firmaId });
-  console.log('Bordro', kesin.run_no, kesin.status, 'kişiler', calc.employee_count, 'net', calc.total_net);
+  console.log('Bordro', kesin.run_no, kesin.status, 'kişiler', calc.line_count, 'net', calc.total_net);
 
   const job = await api('/hr-ise-alim/ilanlar', {
     method: 'POST', firmaId,
