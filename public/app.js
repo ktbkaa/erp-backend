@@ -9727,7 +9727,6 @@ const MODULES = [
       },
       {
         id: 'hr-muhasebe-eslesme',
-        noDetail: true,
         techId: 'HR-GLM-SCR-001',
         businessNameEn: 'PayrollAccountMapScreen',
         title: 'Muhasebe Hesap Eşleme (Bordro)',

@@ -118,7 +118,7 @@ describe('finans muhasebe motor', () => {
 
   it('6) kapalı döneme kesin kayıt engellenir', async () => {
     const period = await pool.query(
-      `SELECT id FROM accounting_periods WHERE status IN ('Acik','YenidenAcik') ORDER BY id DESC LIMIT 1`
+      `SELECT id FROM accounting_periods WHERE company_id IS NULL AND status IN ('Acik','YenidenAcik') ORDER BY id DESC LIMIT 1`
     );
     assert.ok(period.rows[0]);
     await withTransaction(pool, (c) => donemKapat(c, period.rows[0].id, { kullaniciKodu: 'test' }));

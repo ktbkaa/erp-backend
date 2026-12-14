@@ -13,7 +13,7 @@ const { spawn, spawnSync } = require('child_process');
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const EKRANLAR = [
   'bom-patlatma', 'mrp-calisma', 'cari-kartlari', 'stok-karti', 'satis-siparisleri', 'uretim-emirleri',
-  'fason-parametreleri', 'olcu-birimleri', 'finans-yaslandirma', 'kk-emirleri-gkk', 'mnt-is-emirleri', 'doc-dokumanlar',
+  'hr-bordro-calismalari', 'hr-bordro-donemleri', 'hr-puantaj-ozet', 'hr-bordro-pusula', 'fason-parametreleri', 'olcu-birimleri', 'finans-yaslandirma', 'kk-emirleri-gkk', 'mnt-is-emirleri', 'doc-dokumanlar',
 ];
 
 function bosPort() {

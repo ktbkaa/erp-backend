@@ -145,6 +145,12 @@ router.post('/personel-bilesenleri', async (req, res) => {
     )).rows[0];
     if (!chk || Number(chk.ec) !== Number(f) || (chk.cc != null && Number(chk.cc) !== Number(f))) return res.status(404).json({ hata: 'Personel veya tanım bu firmada bulunamadı.' });
     if (chk.kind !== 'Kazanc') return bad(res, 'Yalnızca kazanç tanımları personele sürekli atanabilir; kesintiler borç/avans/ek kalem ile girilir.');
+    const grp = (await pool.query(
+      `SELECT c.applies_to_group, e.payroll_group_code, e.collar_type FROM hr_pay_components c, hr_employees e WHERE c.id=$1 AND e.id=$2`, [b.component_id, b.employee_id],
+    )).rows[0];
+    if (grp.applies_to_group && ![grp.payroll_group_code, grp.collar_type].includes(grp.applies_to_group)) {
+      return res.status(409).json({ hata: `Bu kalem yalnızca "${grp.applies_to_group}" grubundaki personele uygulanır.`, kod: 'KALEM_GRUP_UYUMSUZ' });
+    }
     const r = await pool.query(
       `INSERT INTO hr_employee_components (company_id, employee_id, component_id, amount, quantity, start_date, end_date, description, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,

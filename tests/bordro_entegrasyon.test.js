@@ -133,6 +133,16 @@ describe('Bordro entegrasyonu (sentetik firma)', () => {
     const yemek = list.find((x) => x.component_code === 'YEMEK');
     assert.ok(yemek && yemek.exemption_type === 'YemekGunluk');
     ok(await api('POST', '/hr-bordro/personel-bilesenleri', { employee_id: E.A2, component_id: yemek.id, amount: 350, start_date: '2026-04-01' }), 201);
+    // gruba özel kalem, başka gruptaki personele atanamaz
+    const ozel = ok(await api('POST', '/hr-bordro/bilesenler', { component_code: `GRP${SFX}`, component_name: 'Mavi yaka primi', kind: 'Kazanc', applies_to_group: 'MaviYaka' }), 201);
+    const gr = await api('POST', '/hr-bordro/personel-bilesenleri', { employee_id: E.A2, component_id: ozel.id, amount: 100, start_date: '2026-04-01' });
+    assert.equal(gr.status, 409);
+    assert.equal(gr.json.kod, 'KALEM_GRUP_UYUMSUZ');
+    await pool.query(`UPDATE hr_employees SET collar_type='MaviYaka' WHERE id=$1`, [E.A2]);
+    ok(await api('POST', '/hr-bordro/personel-bilesenleri', { employee_id: E.A2, component_id: ozel.id, amount: 100, start_date: '2026-04-01' }), 201);
+    await pool.query(`UPDATE hr_employees SET collar_type='BeyazYaka' WHERE id=$1`, [E.A2]);
+    await pool.query(`DELETE FROM hr_employee_components WHERE component_id=$1`, [ozel.id]);
+    await pool.query(`DELETE FROM hr_pay_components WHERE id=$1`, [ozel.id]);
     // kesinti tanımı sürekli kazanç olarak atanamaz
     const kes = (await api('GET', '/hr-bordro/bilesenler?kind=Kesinti')).json.find((x) => x.component_code === 'DIGER_KESINTI');
     assert.equal((await api('POST', '/hr-bordro/personel-bilesenleri', { employee_id: E.A2, component_id: kes.id, amount: 1, start_date: '2026-04-01' })).status, 400);
