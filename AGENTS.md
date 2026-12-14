@@ -131,6 +131,7 @@ Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süre
 8. **Hata yanıtı:** route `catch` bloklarında `sendRouteError(res, err)` (veri hatası → 400/409, stok iş kodları → 400, 500 loglanır); ham `res.status(500).json({hata: err.message})` yazmayın. Boş `""` tarih / `*_id` alanları ara katmanda `null` olur (`src/middleware/bosAlanNull.js`).
 9. **e-Belge:** irsaliyeden fatura için e-İrsaliye gönderilmiş olmalı **veya** matbu seri+sıra girilmiş olmalı (mükellef olmayan alıcı). Firma gönderici ayarı: **e-Belge Ayarları** ekranı; alıcı etiketleri: **e-Belge Mükellefleri**. `GIB_CANLI=Hayir` iken gönderim sandbox.
 10. **Demo seed:** Demo firmalar / örnek veri / demo yetkileri yalnız `SEED_DEMO_DATA=1` iken yazılır (açılış heal’i + 082/083 migration’ları). Canlıda bayrak tanımlanmaz.
+11. **Tüketim deposu:** Üretim tüketiminde hammadde `component_warehouse_id` deposundan, yarı mamul bileşen `wip_warehouse_id` (yarı mamul) deposundan düşer (WIP tanımsızsa bileşen deposu). Satırda/başlıkta bileşen deposundan **farklı** bilinçli depo seçilmişse o korunur; bileşen deposu (otomatik damga / arayüz öntanımı) yarı mamulü hammadde deposuna yönlendirmez. Emir oluşturma doğrulaması da yarı mamul bileşenin stok-depo bağını WIP deposunda arar (bağ yine otomatik kurulmaz → `STOK_DEPO_YOK`). Test: `tests/uretim_yari_mamul_tuketim_deposu.test.js`.
 
 ## Yetkilendirme (backend)
 
@@ -179,7 +180,6 @@ Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süre
 
 ## Açık bilinen konular
 
-- Yarı mamullerin WIP deposundan düşmesi (tüketim deposu kuralı) — takip edilmeli.
 - İrsaliyeden / mal kabulden fatura oluştururken fatura tarihi seçilemiyor (bugün).
 - Test veri temizliği: veritabanına yazan test dosyaları en üstte `require('./helpers/testVeriTemizligi').kur();` çağırır; dosya bitince yalnız o dosyanın başlangıcından sonra eklenen satırlar (`id` > başlangıç filigranı) `session_replication_role = replica` ile silinir, mevcut üretim/demo verisine dokunulmaz. Kirleten dosyalar advisory kilit ile sırayla çalışır. **Veritabanına yazan yeni test eklerken bu satırı ekleyin.** Çalışan sunucuya aynı anda elle yazılan kayıtlar da filigranın üstünde kalacağından, paylaşılan DB'de koşarken `npm run test:isolated` tercih edilir. Süper kullanıcı olmayan DB rolünde temizlik uyarıyla atlanır.
 - `HOST=0.0.0.0` + IPv6 `localhost` bağlantı reddi (yukarıda).

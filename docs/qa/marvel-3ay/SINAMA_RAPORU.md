@@ -84,7 +84,7 @@ Beklenen doğrulamalar (hata sayılmadı): boş formda "satirlar zorunlu", "part
 
 1. **Kilitli belgede Düzelt:** Düzelt açılırken artık uyarı gösteriliyor (`GET /belge-kilit/:tablo/:id`; ne değiştirilemez, hangi işlem yapılır). Düzelt düğmesi bilinçli olarak açık bırakıldı; kilitli belgelerde not alanları ve durum (kalan kapatma) hâlâ güncellenebiliyor. Giriş kontrol / KK emri / tahsilat / sayım ekranları kendi kilit mesajlarını kullanıyor; bunlar da aynı uyarıya bağlanabilir.
 2. **Fatura tarihi:** İrsaliyeden / mal kabulden fatura oluştururken tarih seçilemiyor (bugün). Dönem sonu faturalaması için tarih alanı eklenmeli.
-3. **Yarı mamul WIP tüketim kuralı** (önceden bilinen): yarı mamullerin WIP deposundan düşmesi takip edilmeli.
+3. ~~**Yarı mamul WIP tüketim kuralı**~~ (çözüldü): yarı mamul bileşenler WIP deposundan düşer (`tests/uretim_yari_mamul_tuketim_deposu.test.js`).
 4. **Geliştirme DB'si ve testler:** `npm test` geliştirme veritabanına test kayıtları (TST* firmaları, firmasız faturalar) yazıyor. Testler için `npm run test:isolated -- --docker --fresh` kullanılmalı.
 5. **GİB canlı:** gönderimler sandbox (MOCK). Canlı için entegratör kimlik bilgileri + `GIB_CANLI=Evet`; firma e-Belge ayarları ve müşteri VKN/il/ilçe verisi tamamlanmalı.
 6. **Kâğıt irsaliye numarası:** matbu seri/sıra onaydan önce girilmeli (onay sonrası belge kilitli).

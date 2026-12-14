@@ -43,6 +43,7 @@ Bu dosya projenin iş kuralı kaynağıdır. Çelişki olursa: kullanıcı onay�
 1. İş emri, ürün ağacından bileşenleri kopyalar (sonradan ağaç değişse emir satırları korunur).
 2. Üretim girişi yapıldığında mamul hedef depoya stok girişi oluşur.
 3. Aynı işlemde (veya bağlı adımda) reçete bileşenleri için tüketim hareketleri oluşur.
+4. Tüketim deposu: hammadde bileşen deposundan, yarı mamul bileşen WIP (yarı mamul) deposundan düşer; stok-depo bağı kuralı bu depolar için de geçerlidir.
 
 ## Yetki
 
