@@ -117,7 +117,7 @@ node scripts/marvel-stok-10000.js
 
 Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süreci, tarama sonuçları, canlıya geçiş kontrol listesi).
 
-`npm test` şu an tamamı yeşil (439/439). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
+`npm test` şu an tamamı yeşil (443/443). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
 
 ## Alan kuralları (kritik)
 
@@ -154,6 +154,12 @@ Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süre
 - **Fatura okuma:** `/invoices` ve `/belge-yonetimi` okuması artık modül yetkisi ister (yalnız oturum yetmez).
 
 ## Arayüz kuralları
+
+- **Yerleşim denetimi:** `npm run qa:yerlesim` tüm menü ekranlarını (liste + ilk kaydın formu) 1440×900, 1024×700 ve 800×600 boyutlarında açar; üst üste binen alan, görünür kalan `[hidden]` öğe, taşan sayfa, çakışan üst bar, kırpılan etiket ve sekmesiz uzun sayfa bulursa çıkış kodu 1 verir (`tests/ekran_yerlesim.test.js` ana ekranları her koşuda sınar). Yeni ekran/bileşen eklerken bunu çalıştırın.
+- **Genel `[hidden]` kuralı:** `public/styles.css` başında `[hidden]{display:none!important}` vardır; bir bileşene `display:flex/grid` verseniz bile `hidden` niteliği gizler (hayalet kutu önlemi). Gizleme için nitelik kullanın, `display` ezmeyin.
+- **Süzgeçler:** değer kutuları her zaman görünür; operatör boşken değer girilirse operatör alan türüne göre otomatik dolar (açılır/tarih/sayı → Eşit, metin → İçerir). Kod alanları mümkünse `type:'lookup'` olmalı (kayıt tablosundan seçilebilsin); sunucuya giden süzgeçlere `queryParam:true` ekleyin.
+- **Çok bölümlü sayfalar:** bir form sayfasında 4+ bölüm başlığı (`erp-section-title`) varsa bölümler otomatik sekme olur (`renderGroupedFieldCards`); zorunlu alan uyarısı gizli bölümü açar. MRP Konsol çalışma alanı Parametreler / Kapsam / Sonuçlar sekmelerine, parametre bölümleri alt sekmelere ayrılır.
+- **Dar pencere:** ≤900 px'te form sekme şeridi yataydır; üst barda ekran başlığı önce, firma adı sonra kısaltılır; kısa yükseklikte (≤720 px) belge başlığı kaydırma kutusuna sıkışmaz.
 
 - Tek SPA kabuğu: sol menü, sekmeler, filtre + liste, form toolbar (Kaydet / İncele / Düzenle).
 - Tarih alanları **gg/aa/yyyy**; üretimde tarih+saat birlikte.
