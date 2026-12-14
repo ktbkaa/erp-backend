@@ -138,10 +138,23 @@ async function hesaplaCalisma(client, runId, { userCode = null } = {}) {
   )).rows;
   let ids = emps.map((e) => e.id);
   let farkParent = null;
+  const farkDeds = new Map();
   if (run.run_type !== 'Normal' && run.parent_run_id) {
     farkParent = new Map((await client.query(`SELECT * FROM hr_payroll_lines WHERE run_id=$1`, [run.parent_run_id])).rows.map((l) => [l.employee_id, l]));
     emps = emps.filter((e) => farkParent.has(e.id));
     ids = emps.map((e) => e.id);
+    const pi = (await client.query(
+      `SELECT employee_id, component_code, component_name, amount, ref_type, ref_id FROM hr_payroll_line_items
+       WHERE run_id=$1 AND kind='Kesinti' AND ref_type IN ('DEBT_INST','ENTRY') AND amount > 0`, [run.parent_run_id],
+    )).rows;
+    for (const r of pi) {
+      if (!farkDeds.has(r.employee_id)) farkDeds.set(r.employee_id, []);
+      farkDeds.get(r.employee_id).push({
+        code: r.component_code, name: r.component_name, requested: Number(r.amount), ref_type: null, ref_id: null, parent_ref: `${r.ref_type}:${r.ref_id}`,
+        kind: r.component_code === 'AVANS_MAHSUP' ? 'Avans' : r.component_code === 'ICRA' ? 'Icra' : 'Borc',
+        priority: r.component_code === 'ICRA' ? 10 : r.component_code === 'AVANS_MAHSUP' ? 30 : 40,
+      });
+    }
   }
 
   const tsRows = ids.length ? (await client.query(
@@ -245,7 +258,9 @@ async function hesaplaCalisma(client, runId, { userCode = null } = {}) {
       incentiveCode: emp.sgk_incentive_code || 'IND5',
       paidDays: payDays, sgkDays,
       previousCumulativeBase: prevCum,
-      personalDeductions: [...(borcMap.get(emp.id) || []), ...manualDeductions],
+      personalDeductions: farkParent
+        ? [...(farkDeds.get(emp.id) || []), ...manualDeductions.filter((m) => !(farkDeds.get(emp.id) || []).some((d) => d.parent_ref === `ENTRY:${m.ref_id}`)).map((m) => ({ ...m, ref_type: null, ref_id: null }))]
+        : [...(borcMap.get(emp.id) || []), ...manualDeductions],
     };
 
     let aylikBrut = aylikEsdeger(sal);
@@ -333,11 +348,32 @@ async function hesaplaCalisma(client, runId, { userCode = null } = {}) {
       'income_tax_gross', 'stamp_tax_base', 'income_tax_calculated', 'legal_deductions', 'net_legal', 'total_personal_deductions',
       'employer_incentive_amount'];
     const newLines = (await client.query(`SELECT * FROM hr_payroll_lines WHERE run_id=$1`, [run.id])).rows;
+    const parentItems = (await client.query(
+      `SELECT employee_id, kind, component_code, MAX(component_name) AS component_name, SUM(amount) AS amount, SUM(sgk_amount) AS sgk_amount,
+              SUM(income_tax_amount) AS income_tax_amount, SUM(stamp_amount) AS stamp_amount, SUM(exempt_amount) AS exempt_amount, SUM(deferred_amount) AS deferred_amount
+       FROM hr_payroll_line_items WHERE run_id=$1 GROUP BY employee_id, kind, component_code`, [run.parent_run_id],
+    )).rows;
+    const parentItemMap = new Map(parentItems.map((i) => [`${i.employee_id}|${i.kind}|${i.component_code}`, i]));
     for (const nl of newLines) {
       const pl = farkParent.get(nl.employee_id);
       const sets = cols.map((c, i) => `${c} = ${c} - $${i + 2}`).join(', ');
       const vals = cols.map((c) => Number(pl[c] || 0));
       const nonZero = cols.some((c) => c !== 'cumulative_tax_base' && round2(Number(nl[c]) - Number(pl[c] || 0)) !== 0);
+      const newItems = (await client.query(`SELECT * FROM hr_payroll_line_items WHERE line_id=$1`, [nl.id])).rows;
+      await client.query(`DELETE FROM hr_payroll_line_items WHERE line_id=$1`, [nl.id]);
+      if (nonZero) {
+        for (const it of newItems) {
+          const pi = parentItemMap.get(`${nl.employee_id}|${it.kind}|${it.component_code}`);
+          const d = (k) => round2(Number(it[k] || 0) - Number(pi?.[k] || 0));
+          const delta = { amount: d('amount'), sgk_amount: d('sgk_amount'), income_tax_amount: d('income_tax_amount'), stamp_amount: d('stamp_amount'), exempt_amount: d('exempt_amount'), deferred_amount: d('deferred_amount') };
+          if (Object.values(delta).every((v) => v === 0)) continue;
+          await client.query(
+            `INSERT INTO hr_payroll_line_items (line_id, run_id, employee_id, kind, component_code, component_name, quantity, amount, sgk_amount, income_tax_amount, stamp_amount, exempt_amount, deferred_amount, ref_type, note)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,'Fark bordrosu farkı')`,
+            [nl.id, run.id, nl.employee_id, it.kind, it.component_code, it.component_name, it.quantity, delta.amount, delta.sgk_amount, delta.income_tax_amount, delta.stamp_amount, delta.exempt_amount, delta.deferred_amount, it.ref_type === 'YASAL' ? 'YASAL' : null],
+          );
+        }
+      }
       if (!nonZero) {
         await client.query(`DELETE FROM hr_payroll_lines WHERE id=$1`, [nl.id]);
       } else {

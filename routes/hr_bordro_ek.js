@@ -217,7 +217,13 @@ router.post('/ek-kalemler', async (req, res) => {
        WHERE p.id=$1 AND e.id=$2 AND c.id=$3`, [b.period_id, b.employee_id, b.component_id],
     )).rows[0];
     if (!chk || Number(chk.pc) !== Number(f) || Number(chk.ec) !== Number(f) || (chk.cc != null && Number(chk.cc) !== Number(f))) return res.status(404).json({ hata: 'Dönem/personel/tanım bu firmada bulunamadı.' });
-    if (['Kesin', 'OdemeAktarildi', 'Muhasebelesti', 'Iptal'].includes(chk.ps)) return res.status(409).json({ hata: `Bu dönem durumunda ek kalem eklenemez (${chk.ps}).`, kod: 'DONEM_KILITLI' });
+    if (chk.ps === 'Iptal') return res.status(409).json({ hata: 'İptal edilmiş döneme ek kalem eklenemez.', kod: 'DONEM_KILITLI' });
+    if (['Kesin', 'OdemeAktarildi', 'Muhasebelesti'].includes(chk.ps)) {
+      const fark = (await pool.query(
+        `SELECT 1 FROM hr_payroll_runs WHERE period_id=$1 AND run_type<>'Normal' AND status IN ('Hazirlaniyor','PuantajBekliyor','Hesaplandi','KontrolBekliyor') LIMIT 1`, [b.period_id],
+      )).rows[0];
+      if (!fark) return res.status(409).json({ hata: `Kesinleşmiş döneme ek kalem yalnızca açık bir fark bordrosu varken eklenebilir (${chk.ps}).`, kod: 'DONEM_KILITLI' });
+    }
     const r = await pool.query(
       `INSERT INTO hr_payroll_entries (company_id, period_id, employee_id, component_id, quantity, amount, description, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
