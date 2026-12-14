@@ -212,7 +212,6 @@ const ROUTE_POLICIES = [
   {
     prefix: '/invoices',
     screens: ['fatura-yonetimi', 'alis-iade-faturalari', 'satis-iade-faturalari'],
-    read: 'auth',
     rules: [
       {
         methods: ['POST'],
@@ -221,7 +220,7 @@ const ROUTE_POLICIES = [
       },
     ],
   },
-  { prefix: '/belge-yonetimi', screens: ['fatura-yonetimi'], read: 'auth' },
+  { prefix: '/belge-yonetimi', screens: ['fatura-yonetimi'] },
   { prefix: '/fiyat-listeleri', screens: ['fiyat-listeleri'], read: 'auth' },
 
   // Üretim

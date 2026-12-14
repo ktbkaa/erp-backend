@@ -288,6 +288,30 @@ async function canFillOrderDetails(client, emirId) {
     return e;
 }
 
+async function eksikTuketimListesi(client, emirId) {
+    const r = await client.query(
+        `SELECT c.item_id, i.item_code, c.planned_quantity, c.consumed_quantity
+           FROM production_order_components c
+           JOIN items i ON i.id = c.item_id
+          WHERE c.order_id = $1
+            AND COALESCE(c.planned_quantity, 0) - COALESCE(c.consumed_quantity, 0)
+                > GREATEST(0.000001, COALESCE(c.planned_quantity, 0) * 0.0001)`,
+        [emirId],
+    );
+    return r.rows;
+}
+
+async function assertMaterialsConsumedOnClose(client, emirId, prodParams) {
+    if (!prodParams || !prodParams.require_material_consume) return;
+    const eksik = await eksikTuketimListesi(client, emirId);
+    if (!eksik.length) return;
+    const kodlar = eksik.slice(0, 5).map((x) => x.item_code).join(', ');
+    throw Object.assign(
+        new Error(`Planlı malzemeler tüketilmeden emir kapatılamaz (${eksik.length} kalem: ${kodlar}). Malzeme tüketimi zorunlu (üretim parametreleri).`),
+        { status: 400, code: 'ERR-MFG-UNCONSUMED' },
+    );
+}
+
 async function recordCostVariance(client, emirId) {
     const emir = await client.query(
         `SELECT id, company_id, planned_quantity, produced_quantity FROM production_orders WHERE id=$1`,
@@ -324,11 +348,25 @@ async function recordCostVariance(client, emirId) {
     const material = Number(maliyet.rows[0]?.gercek || 0);
     const operation = Number(ops.rows[0]?.gercek || 0);
     const standard = Number(maliyet.rows[0]?.standart || 0) + Number(ops.rows[0]?.standart || 0);
+    const eksik = await eksikTuketimListesi(client, emirId);
+    const sifirMaliyet = await client.query(
+        `SELECT COUNT(DISTINCT c.item_id)::int AS n
+           FROM production_order_components c JOIN items i ON i.id = c.item_id
+          WHERE c.order_id = $1 AND COALESCE(c.consumed_quantity, 0) > 0 AND COALESCE(i.last_cost, 0) = 0`,
+        [emirId],
+    );
+    const sifirMaliyetN = sifirMaliyet.rows[0]?.n || 0;
+    const uyarilar = [];
+    if (eksik.length) uyarilar.push(`${eksik.length} planlı bileşen tüketilmeden kapandı`);
+    if (sifirMaliyetN) uyarilar.push(`${sifirMaliyetN} tüketilen malzemenin son maliyeti 0`);
+    if (!operation) uyarilar.push('operasyon maliyeti 0 (iş merkezi süre/ücret tanımı eksik olabilir)');
     await client.query(
         `INSERT INTO production_cost_variances
-            (company_id, production_order_id, standard_cost, actual_material_cost, actual_operation_cost, variance_amount)
-         VALUES ($1,$2,$3,$4,$5,$6)`,
-        [row.company_id, row.id, standard.toFixed(2), material.toFixed(2), operation.toFixed(2), (material + operation - standard).toFixed(2)],
+            (company_id, production_order_id, standard_cost, actual_material_cost, actual_operation_cost, variance_amount,
+             unconsumed_component_count, zero_cost_item_count, warnings)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+        [row.company_id, row.id, standard.toFixed(2), material.toFixed(2), operation.toFixed(2), (material + operation - standard).toFixed(2),
+            eksik.length, sifirMaliyetN, uyarilar.length ? uyarilar.join('; ') : null],
     );
 }
 
@@ -1391,6 +1429,51 @@ router.post('/:id/operasyon-tamamla', async (req, res) => {
                 });
             }
 
+            // Hiçbir operasyona atanmamış ürün ağacı kalemleri, tamamlanan oranda tüketilir: kalem aynı emrin bir
+            // operasyonunun çıktısı (yarı mamul) ise o operasyondan sonraki ilk operasyonda, değilse ilk operasyonda.
+            const atanmamis = await client.query(
+                `SELECT c.*, st.item_type, st.uom_code AS stock_uom,
+                        (SELECT MIN(o3.line_no) FROM production_order_operations o3
+                          WHERE o3.order_id = c.order_id AND o3.output_item_id = c.item_id) AS uretici_satir
+                   FROM production_order_components c
+                   JOIN items st ON st.id = c.item_id
+                  WHERE c.order_id = $1
+                    AND NOT EXISTS (
+                      SELECT 1 FROM production_order_operation_components oc
+                        JOIN production_order_operations o2 ON o2.id = oc.operation_id
+                       WHERE o2.order_id = c.order_id AND oc.item_id = c.item_id)
+                  FOR UPDATE OF c`,
+                [emirId],
+            );
+            if (atanmamis.rows.length) {
+                const oncekiOpSatirlari = (await client.query(
+                    `SELECT line_no FROM production_order_operations WHERE order_id=$1 AND line_no < $2 ORDER BY line_no DESC`,
+                    [emirId, op.line_no],
+                )).rows.map((x) => Number(x.line_no));
+                const ilkOp = oncekiOpSatirlari.length === 0;
+                const oncekiLine = oncekiOpSatirlari[0] ?? null;
+                for (const c of atanmamis.rows) {
+                    const uretici = c.uretici_satir != null ? Number(c.uretici_satir) : null;
+                    const buOpta = uretici == null ? ilkOp : (oncekiLine === uretici);
+                    if (!buOpta) continue;
+                    const kalan = Number(c.planned_quantity) - Number(c.consumed_quantity || 0);
+                    const qty = Math.min(Number(c.planned_quantity) * rate, kalan);
+                    if (!(qty > 0)) continue;
+                    const depoId = c.item_type === 'YariMamul'
+                        ? pickConsumptionWarehouse(emir, c.item_type)
+                        : (Number(c.warehouse_id) || pickConsumptionWarehouse(emir, c.item_type));
+                    const lotSource = await pushConsumptionLine(client, depoGrup, reservedLots, {
+                        depoId,
+                        itemId: c.item_id,
+                        qty,
+                        uomCode: c.uom_code || c.stock_uom,
+                    });
+                    await bumpComponentConsumed(client, {
+                        orderId: emirId, operationId: null, itemId: c.item_id, qty, lotSource,
+                    });
+                }
+            }
+
             let tuketimHareketId = null;
             for (const [depoId, satirlar] of depoGrup.entries()) {
                 const h = await createStockMovement(client, {
@@ -1500,6 +1583,7 @@ router.post('/:id/operasyon-tamamla', async (req, res) => {
                     [emirId]
                 );
                 assertOrderCloseQtyAllowed(prodParams, emirFresh.rows[0] || emir);
+                await assertMaterialsConsumedOnClose(client, emirId, prodParams);
                 await client.query(
                     `UPDATE production_orders SET status='Kapali' WHERE id=$1`,
                     [emirId]
@@ -1872,6 +1956,7 @@ async function tamamlaOperasyonInternal(emirId, miktarOrOpts = null) {
                 [emirId]
             );
             assertOrderCloseQtyAllowed(prodParams, emirFresh.rows[0] || emir);
+            await assertMaterialsConsumedOnClose(client, emirId, prodParams);
             await client.query(`UPDATE production_orders SET status='Kapali' WHERE id=$1`, [emirId]);
             if (emir.project_code) {
                 try {

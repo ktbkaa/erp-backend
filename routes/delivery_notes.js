@@ -1281,7 +1281,7 @@ router.post('/:id/fatura-olustur', async (req, res) => {
             const baslik = appendInsert(
                 ['invoice_no', 'partner_id', 'invoice_type', 'total_amount', 'net_amount',
                     'total_discount', 'tax_amount', 'payable_amount', 'uuid_ettn'],
-                [no, ir.partner_id, 'Satis', top.total_amount, top.net_amount,
+                [no, ir.partner_id, 'Satis', top.net_amount, top.net_amount,
                     top.total_discount, top.tax_amount, top.payable_amount, null],
                 extras
             );

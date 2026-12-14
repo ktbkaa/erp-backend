@@ -1404,6 +1404,7 @@ const MODULES = [
       },
       {
         id: 'cari-mutabakat',
+        noDetail: true,
         techId: 'FIN-BP-REC-001',
         businessNameEn: 'PartnerReconciliationScreen',
         title: 'Cari Mutabakat',
@@ -1852,6 +1853,7 @@ const MODULES = [
       },
       {
         id: 'stok-hareket-raporu',
+        noDetail: true,
         techId: 'INV-MVT-RPT-001',
         businessNameEn: 'StockMovementReportScreen',
         title: 'Stok Hareket Raporu',
@@ -1920,6 +1922,7 @@ const MODULES = [
       },
       {
         id: 'depo-bakiye',
+        noDetail: true,
         techId: 'INV-BAL-SCR-001',
         businessNameEn: 'WarehouseBalanceScreen',
         title: 'Depo Bakiyeleri',
@@ -3941,6 +3944,7 @@ const MODULES = [
       },
       {
         id: 'bom-patlatma',
+        noDetail: true,
         techId: 'MFG-BOM-SCR-002',
         businessNameEn: 'BomExplosionScreen',
         title: 'Ürün Ağacı Patlatma',
@@ -4209,6 +4213,7 @@ const MODULES = [
       },
       {
         id: 'mrp-sonuclar',
+        noDetail: true,
         techId: 'MFG-MRP-RES-001',
         businessNameEn: 'MrpResultsScreen',
         title: 'MRP Sonuçları',
@@ -4247,6 +4252,7 @@ const MODULES = [
       },
       {
         id: 'mrp-hareket-raporu',
+        noDetail: true,
         techId: 'MFG-MRP-RPT-001',
         businessNameEn: 'MrpMovementReportScreen',
         title: 'MRP Hareket Raporu',
@@ -5089,6 +5095,7 @@ const MODULES = [
       },
       {
         id: 'is-merkezi-yuku',
+        noDetail: true,
         techId: 'MFG-WCL-RPT-001',
         businessNameEn: 'WorkCenterLoadReport',
         title: 'İş Merkezi Yükü',
@@ -5532,6 +5539,7 @@ const MODULES = [
       },
       {
         id: 'uretim-parametre-dogrulama',
+        noDetail: true,
         techId: 'MFG-PRM-RPT-001',
         businessNameEn: 'ProductionParametersValidation',
         title: 'Üretim Parametre Doğrulama',
@@ -5811,6 +5819,7 @@ const MODULES = [
       },
       {
         id: 'fason-tuketimler',
+        noDetail: true,
         techId: 'SUB-CNS-SCR-001',
         businessNameEn: 'SubcontractConsumptionScreen',
         title: 'Fason Malzeme Tüketimi',
@@ -5881,6 +5890,7 @@ const MODULES = [
       },
       {
         id: 'fason-emanet-stok',
+        noDetail: true,
         techId: 'SUB-STK-SCR-001',
         businessNameEn: 'SubcontractConsignmentStockScreen',
         title: 'Fasoncu Emanet Stokları',
@@ -6102,6 +6112,8 @@ const MODULES = [
           { key: 'capa_no', label: 'CAPA no', code: true },
           { key: 'title', label: 'Başlık', name: true, required: true },
           { key: 'nonconformance_id', label: 'Uygunsuzluk ID', type: 'number' },
+          { key: 'source_type', label: 'Kaynak türü (uygunsuzluk yoksa zorunlu)', type: 'select', options: ['', 'MusteriSikayeti', 'IcDenetim', 'TedarikciUygunsuzlugu', 'SurekliIyilestirme'] },
+          { key: 'source_ref', label: 'Kaynak referansı' },
           { key: 'description', label: 'Açıklama' },
           { key: 'target_date', label: 'Hedef tarih', type: 'date' },
           { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Devam', 'Kapali', 'Iptal'] },
@@ -6553,6 +6565,7 @@ const MODULES = [
       },
       {
         id: 'fatura-kontrolleri',
+        noDetail: true,
         techId: 'FIN-3WAY-SCR-001',
         businessNameEn: 'ThreeWayMatchScreen',
         title: 'Fatura Kontrolleri',
@@ -6749,6 +6762,7 @@ const MODULES = [
       },
       {
         id: 'finans-yaslandirma',
+        noDetail: true,
         techId: 'FIN-AGING-RPT-001',
         businessNameEn: 'ReceivablesPayablesAgingReport',
         title: 'Cari Yaşlandırma',
@@ -6862,6 +6876,7 @@ const MODULES = [
       },
       {
         id: 'mizan',
+        noDetail: true,
         techId: 'FIN-TB-RPT-001',
         businessNameEn: 'TrialBalanceReport',
         title: 'Mizan',
@@ -6886,6 +6901,7 @@ const MODULES = [
       },
       {
         id: 'finans-yevmiye',
+        noDetail: true,
         techId: 'FIN-JL-RPT-001',
         businessNameEn: 'JournalReport',
         title: 'Yevmiye Defteri',
@@ -6910,6 +6926,7 @@ const MODULES = [
       },
       {
         id: 'finans-bilanco',
+        noDetail: true,
         techId: 'FIN-BS-RPT-001',
         businessNameEn: 'BalanceSheetReport',
         title: 'Bilanço',
@@ -6931,6 +6948,7 @@ const MODULES = [
       },
       {
         id: 'finans-gelir-tablosu',
+        noDetail: true,
         techId: 'FIN-PL-RPT-001',
         businessNameEn: 'IncomeStatementReport',
         title: 'Gelir Tablosu',
@@ -6955,6 +6973,7 @@ const MODULES = [
       },
       {
         id: 'kokpit',
+        noDetail: true,
         techId: 'RPT-CPIT-SCR-001',
         businessNameEn: 'CockpitDashboardScreen',
         title: 'Kokpit',
@@ -7649,6 +7668,7 @@ const MODULES = [
       },
       {
         id: 'prj-dashboard',
+        noDetail: true,
         techId: 'PRJ-RPT-SCR-001',
         businessNameEn: 'ProjectDashboardScreen',
         title: 'Proje Özeti',
@@ -7710,6 +7730,7 @@ const MODULES = [
       },
       {
         id: 'prj-portfolio',
+        noDetail: true,
         techId: 'PRJ-RPT-SCR-002',
         businessNameEn: 'ProjectPortfolioScreen',
         title: 'Portföy Özeti',
@@ -7738,6 +7759,7 @@ const MODULES = [
       },
       {
         id: 'prj-board',
+        noDetail: true,
         techId: 'PRJ-AGL-SCR-001',
         businessNameEn: 'ProjectBoardScreen',
         title: 'Kanban',
@@ -7796,6 +7818,7 @@ const MODULES = [
       },
       {
         id: 'prj-backlog',
+        noDetail: true,
         techId: 'PRJ-AGL-SCR-002',
         businessNameEn: 'ProjectBacklogScreen',
         title: 'Backlog',
@@ -7860,6 +7883,7 @@ const MODULES = [
       },
       {
         id: 'prj-gantt',
+        noDetail: true,
         techId: 'PRJ-PLN-SCR-001',
         businessNameEn: 'ProjectGanttScreen',
         title: 'Gantt / Zaman Çizelgesi',
@@ -7892,6 +7916,7 @@ const MODULES = [
       },
       {
         id: 'prj-workload',
+        noDetail: true,
         techId: 'PRJ-RES-SCR-001',
         businessNameEn: 'ProjectWorkloadScreen',
         title: 'Kaynak İş Yükü',
@@ -7917,6 +7942,7 @@ const MODULES = [
       },
       {
         id: 'prj-butce',
+        noDetail: true,
         techId: 'PRJ-FIN-SCR-001',
         businessNameEn: 'ProjectBudgetScreen',
         title: 'Proje Bütçesi',
@@ -8563,6 +8589,7 @@ const MODULES = [
       },
       {
         id: 'hr-puantaj',
+        noDetail: true,
         techId: 'HR-ATT-SCR-001',
         businessNameEn: 'AttendanceDayScreen',
         title: 'Günlük Puantaj',
@@ -8693,6 +8720,7 @@ const MODULES = [
       },
       {
         id: 'hr-izin-bakiyeleri',
+        noDetail: true,
         techId: 'HR-LVB-SCR-001',
         businessNameEn: 'LeaveBalanceScreen',
         title: 'İzin Bakiyeleri',
@@ -9153,6 +9181,7 @@ const MODULES = [
       },
       {
         id: 'onay-izi',
+        noDetail: true,
         techId: 'SYS-APR-SCR-011',
         businessNameEn: 'ApprovalAuditTrailScreen',
         title: 'Onay İzi',
@@ -9332,6 +9361,7 @@ const MODULES = [
       },
       {
         id: 'onay-belge-turleri',
+        noDetail: true,
         techId: 'SYS-APR-SCR-012',
         businessNameEn: 'ApprovableDocumentTypeScreen',
         title: 'Onaylanabilir Belge Türleri',
@@ -9736,7 +9766,7 @@ const MODULES = [
       { id: 'mnt-toplu-ariza', title: 'Toplu Arıza Bildirimi', endpoint: '/bakim/toplu-ariza', crud: true, codeField: 'id', nameField: 'description', filters: [{ key: 'roof_id', label: 'Çatı' }], columns: [{ key: 'id', label: 'No' }, { key: 'roof_id', label: 'Çatı' }, { key: 'success_count', label: 'Başarılı' }, { key: 'fail_count', label: 'Hatalı' }, { key: 'description', label: 'Açıklama' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', dependsOn: 'company_id', filterKey: 'company_id' }, { key: 'roof_id', label: 'Çatı', type: 'lookup', lookup: 'mnt-cati', valueKey: 'id', labelKey: 'roof_name', codeKey: 'roof_code', required: true }, { key: 'fault_type_id', label: 'Arıza bildirim tipi', type: 'lookup', lookup: 'mnt-ariza-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'order_type_id', label: 'İş emri tipi', type: 'lookup', lookup: 'mnt-is-emri-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'document_date', label: 'Belge tarihi', type: 'date' }, { key: 'fault_start', label: 'Arıza başlangıç' }, { key: 'team_id', label: 'Sorumlu grup', type: 'lookup', lookup: 'mnt-ekip', valueKey: 'id', labelKey: 'team_name', codeKey: 'team_code' }, { key: 'description', label: 'Açıklama' }], defaults: {}, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel', kind: 'fields', fields: null }, { id: 'kalemler', label: 'Ekipmanlar', kind: 'grid', key: 'kalemler', slots: 8, fields: [{ key: 'location_id', label: 'Lokasyon', type: 'lookup', lookup: 'mnt-lokasyon', valueKey: 'id', labelKey: 'location_name', codeKey: 'location_code', dependsOn: 'roof_id', filterKey: 'roof_id' }, { key: 'equipment_id', label: 'Ekipman', type: 'lookup', lookup: 'mnt-ekipman', valueKey: 'id', labelKey: 'equipment_name', codeKey: 'equipment_code', dependsOn: 'location_id', filterKey: 'location_id', required: true }] }] },
       { id: 'mnt-periyodik', title: 'Periyodik Bakım', endpoint: '/bakim/periyodik', crud: true, codeField: 'plan_no', nameField: 'plan_no', filters: [{ key: 'plan_no', label: 'Plan no' }], columns: [{ key: 'plan_no', label: 'Plan', mono: true }, { key: 'equipment_id', label: 'Ekipman' }, { key: 'order_count', label: 'İş emri sayısı' }, { key: 'next_order_date', label: 'Sonraki tarih' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', dependsOn: 'company_id', filterKey: 'company_id' }, { key: 'roof_id', label: 'Çatı', type: 'lookup', lookup: 'mnt-cati', valueKey: 'id', labelKey: 'roof_name', codeKey: 'roof_code' }, { key: 'location_id', label: 'Lokasyon', type: 'lookup', lookup: 'mnt-lokasyon', valueKey: 'id', labelKey: 'location_name', codeKey: 'location_code', dependsOn: 'roof_id', filterKey: 'roof_id' }, { key: 'equipment_id', label: 'Ekipman', type: 'lookup', lookup: 'mnt-ekipman', valueKey: 'id', labelKey: 'equipment_name', codeKey: 'equipment_code', dependsOn: 'location_id', filterKey: 'location_id', required: true }, { key: 'order_type_id', label: 'İş emri tipi', type: 'lookup', lookup: 'mnt-is-emri-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'plan_no', label: 'Belge numarası', code: true }, { key: 'team_id', label: 'Sorumlu grup', type: 'lookup', lookup: 'mnt-ekip', valueKey: 'id', labelKey: 'team_name', codeKey: 'team_code' }, { key: 'calendar_id', label: 'Takvim', type: 'lookup', lookup: 'mnt-takvim', valueKey: 'id', labelKey: 'calendar_name', codeKey: 'calendar_code' }, { key: 'order_count', label: 'Açılmış iş emri sayısı', type: 'number', readOnly: true }, { key: 'next_order_date', label: 'Sonraki iş emri tarihi', type: 'date', readOnly: true }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], defaults: { is_active: true }, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel', kind: 'fields', fields: null }, { id: 'takvim_periyot', label: 'Takvim Periyodu', kind: 'grid', key: 'takvim_periyot', slots: 1, fields: [{ key: 'cycle_value', label: 'Döngü değeri', type: 'number' }, { key: 'cycle_unit', label: 'Döngü birimi', type: 'select', options: ['Gun', 'Hafta', 'Ay', 'Yil'] }, { key: 'last_order_date', label: 'Son iş emri tarihi', type: 'date' }, { key: 'next_order_date', label: 'Sonraki iş emri tarihi', type: 'date', readOnly: true }, { key: 'calendar_id', label: 'Takvim', type: 'number' }, { key: 'holiday_rule', label: 'Tatil kuralı', type: 'select', options: ['sonraki', 'onceki', 'planlanan'] }] }, { id: 'olcum_periyot', label: 'Ölçüm Periyodu', kind: 'grid', key: 'olcum_periyot', slots: 1, fields: [{ key: 'measure_id', label: 'Ölçüm', type: 'lookup', lookup: 'mnt-olcum', valueKey: 'id', labelKey: 'measure_name', codeKey: 'measure_code' }, { key: 'measure_type', label: 'Ölçüm tipi', readOnly: true }, { key: 'cycle_value', label: 'Döngü değeri', type: 'number' }, { key: 'last_value', label: 'Son ölçüm değeri', type: 'number' }, { key: 'current_value', label: 'Mevcut değer', type: 'number' }, { key: 'next_value', label: 'Sonraki iş emri ölçümü', type: 'number', readOnly: true }, { key: 'completion_pct', label: 'Tamamlanma %', type: 'number', readOnly: true }] }] },
       { id: 'mnt-kestirimci', title: 'Kestirimci Bakım', endpoint: '/bakim/kestirimci', crud: true, codeField: 'predictive_code', nameField: 'predictive_name', filters: [{ key: 'predictive_code', label: 'Kod' }], columns: [{ key: 'predictive_code', label: 'Kod', mono: true }, { key: 'predictive_name', label: 'Ad' }, { key: 'equipment_id', label: 'Ekipman' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', dependsOn: 'company_id', filterKey: 'company_id' }, { key: 'roof_id', label: 'Çatı', type: 'lookup', lookup: 'mnt-cati', valueKey: 'id', labelKey: 'roof_name', codeKey: 'roof_code' }, { key: 'predictive_code', label: 'Kestirimci bakım kodu', code: true }, { key: 'predictive_name', label: 'Kestirimci bakım adı', required: true }, { key: 'location_id', label: 'Lokasyon', type: 'lookup', lookup: 'mnt-lokasyon', valueKey: 'id', labelKey: 'location_name', codeKey: 'location_code', dependsOn: 'roof_id', filterKey: 'roof_id' }, { key: 'equipment_id', label: 'Ekipman', type: 'lookup', lookup: 'mnt-ekipman', valueKey: 'id', labelKey: 'equipment_name', codeKey: 'equipment_code', dependsOn: 'location_id', filterKey: 'location_id' }, { key: 'order_type_id', label: 'İş emri tipi', type: 'lookup', lookup: 'mnt-is-emri-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'team_id', label: 'Sorumlu grup', type: 'lookup', lookup: 'mnt-ekip', valueKey: 'id', labelKey: 'team_name', codeKey: 'team_code' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], defaults: { is_active: true }, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel', kind: 'fields', fields: null }, { id: 'limitler', label: 'Ölçüm Limitleri', kind: 'grid', key: 'limitler', slots: 6, fields: [{ key: 'measure_id', label: 'Ölçüm', type: 'lookup', lookup: 'mnt-olcum', valueKey: 'id', labelKey: 'measure_name', codeKey: 'measure_code', required: true }, { key: 'measure_type', label: 'Ölçüm tipi', readOnly: true }, { key: 'periodic_plan_id', label: 'Periyodik bakım', type: 'number' }, { key: 'lower_limit', label: 'Alt uyarı limiti', type: 'number' }, { key: 'upper_limit', label: 'Üst uyarı limiti', type: 'number' }, { key: 'last_value', label: 'Son ölçüm değeri', type: 'number', readOnly: true }, { key: 'last_reading_at', label: 'Son ölçüm tarihi', readOnly: true }, { key: 'status', label: 'Durum', readOnly: true }, { key: 'action_kind', label: 'Aksiyon', type: 'select', options: ['UYARI', 'IS_EMRI'] }] }, { id: 'notlar', label: 'İşlem Notları', kind: 'grid', key: 'notlar', slots: 4, fields: [{ key: 'note_text', label: 'Not' }, { key: 'created_by', label: 'Kullanıcı', readOnly: true }, { key: 'created_at', label: 'Tarih', readOnly: true }] }] },
-      { id: 'mnt-rapor', title: 'Bakım Rapor Özeti', endpoint: '/bakim/rapor/ozet', crud: false, readOnly: true, codeField: 'status', nameField: 'order_type', filters: [], columns: [{ key: 'status', label: 'Durum' }, { key: 'order_type', label: 'Tip' }, { key: 'adet', label: 'Adet' }], masterFields: [], detailFields: [], detailKey: null },
+      { id: 'mnt-rapor', title: 'Bakım Rapor Özeti', endpoint: '/bakim/rapor/ozet', crud: false, readOnly: true, noDetail: true, codeField: 'status', nameField: 'order_type', filters: [], columns: [{ key: 'status', label: 'Durum' }, { key: 'order_type', label: 'Tip' }, { key: 'adet', label: 'Adet' }], masterFields: [], detailFields: [], detailKey: null },
       { id: 'mnt-tarihce', title: 'Bakım Tarihçesi', endpoint: '/bakim/tarihce', crud: false, readOnly: true, codeField: 'event_kind', nameField: 'detail', filters: [{ key: 'event_kind', label: 'Olay' }], columns: [{ key: 'event_kind', label: 'Olay' }, { key: 'entity_kind', label: 'Kayıt' }, { key: 'entity_id', label: 'No' }, { key: 'detail', label: 'Detay' }, { key: 'created_at', label: 'Tarih' }], masterFields: [], detailFields: [], detailKey: null },
     ],
   },
@@ -9755,7 +9785,7 @@ const MODULES = [
       { id: 'doc-klasorler', title: 'Klasör Tanımları', endpoint: '/api/dokuman-klasorleri', crud: true, codeField: 'id', nameField: 'klasor_adi', filters: [{ key: 'klasor_adi', label: 'Klasör' }], columns: [{ key: 'klasor_adi', label: 'Klasör' }, { key: 'klasor_tipi', label: 'Tip' }, { key: 'ust_klasor_id', label: 'Üst klasör' }], masterFields: [{ key: 'klasor_adi', label: 'Klasör adı', required: true }, { key: 'ust_klasor_id', label: 'Üst klasör', type: 'number' }, { key: 'klasor_tipi', label: 'Klasör tipi', type: 'select', options: ['GENEL', 'OZEL_KULLANICI'] }], defaults: { klasor_tipi: 'GENEL' }, detailFields: [], detailKey: null },
       { id: 'doc-kurallar', title: 'Uygulama Doküman Kuralları', endpoint: '/api/uygulama-dokuman-kurallari', crud: true, codeField: 'modul_kodu', nameField: 'modul_kodu', filters: [{ key: 'modul_kodu', label: 'Modül' }], columns: [{ key: 'modul_kodu', label: 'Modül' }, { key: 'ust_modul_kodu', label: 'Üst modül' }, { key: 'ust_baglanti_alani', label: 'Üst alan' }], masterFields: [{ key: 'modul_kodu', label: 'Modül kodu', required: true }, { key: 'izinli_dokuman_tipleri', label: 'İzinli tipler' }, { key: 'ust_modul_kodu', label: 'Üst modül' }, { key: 'ust_baglanti_alani', label: 'Üst bağlantı alanı' }], defaults: {}, detailFields: [], detailKey: null },
       { id: 'doc-dokumanlar', title: 'Doküman Yönetimi', endpoint: '/api/dokumanlar', crud: true, codeField: 'dokuman_no', nameField: 'dosya_adi', filters: [{ key: 'dokuman_no', label: 'Doküman no' }, { key: 'dosya_adi', label: 'Dosya adı' }, { key: 'dokuman_tipi', label: 'Tip' }, { key: 'durum', label: 'Durum', type: 'select', options: ['', 'AKTIF', 'ARSIV', 'COP_KUTUSU', 'SURESI_YAKLASAN'], queryParam: true }, { key: 'q', label: 'Arama', queryParam: true }], columns: [{ key: 'dokuman_no', label: 'Doküman no', mono: true }, { key: 'dosya_adi', label: 'Doküman adı' }, { key: 'dokuman_tipi', label: 'Tip' }, { key: 'firma_kodu', label: 'Firma' }, { key: 'kaynak_modul', label: 'İlgili modül' }, { key: 'kaynak_kodu', label: 'İlgili kayıt' }, { key: 'aktif_revizyon_no', label: 'Revizyon' }, { key: 'olusturan', label: 'Oluşturan' }, { key: 'olusturma_tarihi', label: 'Oluşturma tarihi' }, { key: 'gecerlilik_bitis_tarihi', label: 'Geçerlilik' }, { key: 'ocr_durumu', label: 'OCR' }], masterFields: [{ key: 'dokuman_tipi', label: 'Doküman tipi', required: true }, { key: 'dosya_adi', label: 'Dosya adı' }, { key: 'icerik_base64', label: 'Dosya', type: 'file', required: true }, { key: 'aciklama', label: 'Açıklama' }, { key: 'hashtags', label: 'Hashtag' }, { key: 'etiket_json', label: 'Etiket değerleri' }, { key: 'klasor_id', label: 'Klasör', type: 'number' }, { key: 'kaynak_modul', label: 'ERP modül' }, { key: 'kaynak_id', label: 'ERP kayıt', type: 'number' }, { key: 'kaynak_kodu', label: 'ERP kayıt kodu' }, { key: 'gecerlilik_bitis_tarihi', label: 'Geçerlilik bitiş', type: 'date' }, { key: 'saklama_bitis_tarihi', label: 'Saklama bitiş', type: 'date' }, { key: 'sifre', label: 'Şifre', type: 'password' }, { key: 'zorla_yukle', label: 'Zorla yükle', type: 'checkbox' }, { key: 'dokuman_no', label: 'Doküman no', code: true }, { key: 'aktif_revizyon_no', label: 'Revizyon', readOnly: true }, { key: 'ocr_durumu', label: 'OCR durumu', readOnly: true }], defaults: { dokuman_tipi: 'GEN' }, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel Bilgiler', kind: 'fields', fields: null }, { id: 'etiketler', label: 'Etiketler', kind: 'grid', key: 'etiket_satirlari', slots: 4, fields: [{ key: 'etiket_kodu', label: 'Etiket' }, { key: 'deger', label: 'Değer' }] }, { id: 'revizyonlar', label: 'Revizyonlar', kind: 'grid', key: 'revizyonlar', slots: 4, fields: [{ key: 'revizyon_no', label: 'Revizyon', readOnly: true }, { key: 'dosya_adi', label: 'Dosya', readOnly: true }, { key: 'onay_durumu', label: 'Onay', readOnly: true }, { key: 'gecerli_mi', label: 'Geçerli', type: 'checkbox', readOnly: true }] }, { id: 'onaylar', label: 'Onay Süreci', kind: 'grid', key: 'onaylar', slots: 4, fields: [{ key: 'kullanici_id', label: 'Kullanıcı', readOnly: true }, { key: 'durum', label: 'Durum', readOnly: true }, { key: 'yorum', label: 'Yorum', readOnly: true }] }, { id: 'gorevler', label: 'Görevler', kind: 'grid', key: 'gorevler', slots: 4, fields: [{ key: 'gorev_no', label: 'Görev no', readOnly: true }, { key: 'gorev_adi', label: 'Görev', readOnly: true }, { key: 'gorev_turu', label: 'Tür', readOnly: true }] }, { id: 'iliskili', label: 'İlişkili Dokümanlar', kind: 'grid', key: 'iliskili', slots: 4, fields: [{ key: 'dokuman_no', label: 'Doküman', readOnly: true }, { key: 'dosya_adi', label: 'Ad', readOnly: true }] }, { id: 'baglantilar', label: 'ERP Bağlantıları', kind: 'grid', key: 'baglantilar', slots: 4, fields: [{ key: 'kaynak_modul', label: 'Modül', readOnly: true }, { key: 'kaynak_kodu', label: 'Kayıt', readOnly: true }] }, { id: 'notlar', label: 'Notlar', kind: 'grid', key: 'notlar', slots: 4, fields: [{ key: 'not_metni', label: 'Not', readOnly: true }, { key: 'olusturan', label: 'Kullanıcı', readOnly: true }] }, { id: 'tarihce', label: 'Tarihçe', kind: 'grid', key: 'tarihce', slots: 4, fields: [{ key: 'islem_tipi', label: 'İşlem', readOnly: true }, { key: 'detay', label: 'Detay', readOnly: true }, { key: 'islem_tarihi', label: 'Tarih', readOnly: true }] }] },
-      { id: 'doc-bildirimler', title: 'Doküman Bildirimleri', endpoint: '/api/dokuman-bildirimleri?duz=1', crud: false, readOnly: true, codeField: 'dokuman_no', nameField: 'aciklama', filters: [{ key: 'tur', label: 'Tür' }, { key: 'durum', label: 'Durum' }], columns: [{ key: 'dokuman_no', label: 'Doküman', mono: true }, { key: 'revizyon_no', label: 'Revizyon' }, { key: 'tur', label: 'Tür' }, { key: 'durum', label: 'Durum' }, { key: 'son_tarih', label: 'Son tarih' }, { key: 'aciklama', label: 'Açıklama' }], masterFields: [], detailFields: [], detailKey: null },
+      { id: 'doc-bildirimler', title: 'Doküman Bildirimleri', endpoint: '/api/dokuman-bildirimleri?duz=1', crud: false, readOnly: true, noDetail: true, codeField: 'dokuman_no', nameField: 'aciklama', filters: [{ key: 'tur', label: 'Tür' }, { key: 'durum', label: 'Durum' }], columns: [{ key: 'dokuman_no', label: 'Doküman', mono: true }, { key: 'revizyon_no', label: 'Revizyon' }, { key: 'tur', label: 'Tür' }, { key: 'durum', label: 'Durum' }, { key: 'son_tarih', label: 'Son tarih' }, { key: 'aciklama', label: 'Açıklama' }], masterFields: [], detailFields: [], detailKey: null },
     ],
   },
   {
@@ -10192,6 +10222,7 @@ const MODULES = [
       },
       {
         id: 'sistem-guncelleme',
+        noDetail: true,
         techId: 'SYS-UPD-SCR-001',
         businessNameEn: 'SystemUpdateScreen',
         title: 'Sistem Güncelleme',
@@ -10212,6 +10243,7 @@ const MODULES = [
       },
       {
         id: 'audit-log',
+        noDetail: true,
         techId: 'SYS-AUD-SCR-001',
         businessNameEn: 'AuditLogScreen',
         title: 'Audit Log',
@@ -10238,6 +10270,7 @@ const MODULES = [
       },
       {
         id: 'tablo-bilgileri',
+        noDetail: true,
         techId: 'SYS-META-SCR-001',
         businessNameEn: 'ScreenTableCatalogScreen',
         title: 'Tablo Bilgileri',
@@ -10254,6 +10287,7 @@ const MODULES = [
       },
       {
         id: 'sql-sorgu',
+        noDetail: true,
         techId: 'SYS-SQL-SCR-001',
         businessNameEn: 'SqlQueryScreen',
         title: 'SQL Sorgu',
@@ -10265,6 +10299,7 @@ const MODULES = [
       },
       {
         id: 'sayfa-sorgulari',
+        noDetail: true,
         techId: 'SYS-QRY-SCR-001',
         businessNameEn: 'PageQueryScreen',
         title: 'Sayfa Sorguları',
@@ -15235,10 +15270,21 @@ async function submitLoginForm(e) {
   setLoginError('');
   if (btn) btn.disabled = true;
   try {
-    const ses = await api('/auth/login', {
-      method: 'POST',
-      body: JSON.stringify({ username, sifre, ldap }),
-    });
+    let ses;
+    try {
+      ses = await api('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, sifre, ldap }),
+      });
+    } catch (err) {
+      if (err.kod !== 'MFA_GEREKLI') throw err;
+      const totp = window.prompt('İki adımlı doğrulama: kimlik doğrulayıcı uygulamadaki 6 haneli kodu girin.');
+      if (!totp) throw err;
+      ses = await api('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ username, sifre, ldap, totp }),
+      });
+    }
     applySession(ses, username);
     enterApp();
     await loadFirmalar().catch(() => {});
@@ -23546,6 +23592,11 @@ async function renderEkBelgeler(screen) {
   const map = DOC_ATTACH_SCREENS[screen?.id];
   const rec = state.formRecord || {};
   if (!map || !rec.id) return;
+  // Firma kartında ek belgeler yalnız seçili firmanın kendi kartı için gösterilir (başka firma kaydı kapsam dışıdır).
+  if (map.modul === 'FIRMA' && Number(rec.id) !== Number(getActiveCompanyId())) {
+    document.getElementById('ek-belgeler')?.remove();
+    return;
+  }
   const host = document.querySelector('.form-page, .form-shell, main') || document.body;
   document.getElementById('ek-belgeler')?.remove();
   const box = document.createElement('section');
@@ -27731,6 +27782,8 @@ async function openForm(mode, opts = {}) {
   let record = {};
 
   async function loadRecord(id) {
+    // Salt okunur rapor/özet ekranlarının kayıt-detay ucu yoktur; satırın kendisi incelenir (gereksiz 404 isteği yok).
+    if (screen.noDetail) return { ...row };
     try {
       const base = screen.resourceEndpoint || screenApiBase(screen.endpoint);
       return await api(`${base}/${id}`);

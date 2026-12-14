@@ -1,6 +1,8 @@
 /**
  * Cari yaşlandırma (AR/AP aging) — vade kovaları.
- * GET /finans-yaslandirma?yon=alacak|borc&company_id=
+ * GET /finans-yaslandirma?yon=alacak|borc&company_id=&as_of=YYYY-MM-DD
+ * Yalnızca açık bakiye (remaining_amount; yoksa ödenecek tutar) vade kovalarına girer; kapanmış faturalar hariçtir.
+ * İade faturaları (SatisIade/AlisIade) alacak/borç bakiyesini azaltan (eksi) kalem olarak yer alır.
  */
 const express = require('express');
 const router = express.Router();
@@ -18,7 +20,9 @@ router.get('/', async (req, res) => {
       ? `(f.invoice_type ILIKE '%alis%' OR f.invoice_type ILIKE '%alış%')`
       : `(f.invoice_type ILIKE '%satis%' OR f.invoice_type ILIKE '%satış%' OR f.invoice_type ILIKE '%satis%')`;
 
-    const params = [];
+    const asOfQ = String(req.query.as_of || req.query.tarih || '').slice(0, 10);
+    const asOf = /^\d{4}-\d{2}-\d{2}$/.test(asOfQ) ? asOfQ : new Date().toISOString().slice(0, 10);
+    const params = [asOf];
     let firmaSql = '';
     if (firmaId) {
       params.push(firmaId);
@@ -35,15 +39,18 @@ router.get('/', async (req, res) => {
           c.partner_name,
           f.invoice_date,
           COALESCE(f.due_date, f.invoice_date + INTERVAL '30 days')::date AS due_date,
-          (COALESCE(f.payable_amount, f.total_amount, f.net_amount, 0) * COALESCE(NULLIF(f.exchange_rate, 0), 1))::numeric AS amount,
+          (CASE WHEN f.invoice_type ILIKE '%iade%' THEN -1 ELSE 1 END
+            * COALESCE(f.remaining_amount, f.payable_amount, f.total_amount, f.net_amount, 0) * COALESCE(NULLIF(f.exchange_rate, 0), 1))::numeric AS amount,
           GREATEST(
-            CURRENT_DATE - COALESCE(f.due_date, f.invoice_date + INTERVAL '30 days')::date,
+            $1::date - COALESCE(f.due_date, f.invoice_date + INTERVAL '30 days')::date,
             0
           )::int AS days_overdue
         FROM invoices f
         JOIN partners c ON c.id = f.partner_id
         WHERE COALESCE(f.status,'') NOT IN ('Iptal', 'İptal', 'Taslak')
           AND ${typeFilter}
+          AND COALESCE(f.remaining_amount, f.payable_amount, f.total_amount, 0) > 0.004
+          AND f.invoice_date <= $1::date
           ${firmaSql}
       )
       SELECT
@@ -65,7 +72,7 @@ router.get('/', async (req, res) => {
     res.json({
       yon: alisMi ? 'borc' : 'alacak',
       company_id: firmaId,
-      as_of: new Date().toISOString().slice(0, 10),
+      as_of: asOf,
       satirlar: r.rows.map((row) => ({ ...row, yon: alisMi ? 'borc' : 'alacak' })),
     });
   } catch (err) {

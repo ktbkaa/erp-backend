@@ -300,6 +300,25 @@ async function runWeek1(ctx) {
       quantity: 50,
       direction: 1,
       uom_code: 'KG',
+      uom_cost: 118,
+    }, {
+      item_id: master.items['MM-BOYA'].id,
+      quantity: 40,
+      direction: 1,
+      uom_code: 'LT',
+      uom_cost: 215,
+    }, {
+      item_id: master.items['MM-PAK-KUTU'].id,
+      quantity: 300,
+      direction: 1,
+      uom_code: 'AD',
+      uom_cost: 82,
+    }, {
+      item_id: master.items['MM-AL-6061'].id,
+      quantity: 60,
+      direction: 1,
+      uom_code: 'KG',
+      uom_cost: 92,
     }],
   }, firma.id).catch((e) => log(`  stok hareket: ${e.message}`));
 

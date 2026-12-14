@@ -7,6 +7,7 @@
 const {
   START, addDays, workday, ts, rng, step, post, put, get, rows, log, pool,
 } = require('./marvel-ek-common');
+const { faturaTarihineCek } = require('./marvel-tarih-hizala');
 const { createPartner } = require('./marvel-master');
 
 async function seedTicari(ctx) {
@@ -138,11 +139,19 @@ async function seedTicari(ctx) {
       `SELECT l.item_id, l.quantity FROM goods_receipt_lines l WHERE l.receipt_id=$1 ORDER BY l.id LIMIT 1`, [g.id],
     )).rows[0];
     if (!sat) continue;
-    await step(`alış iade faturası ${g.id}`, () => post(ctx, '/invoices', {
-      invoice_type: 'AlisIade', customer_invoice_ref: `IADE-TED-${String(2026110 + i)}`, partner_id: g.partner_id, invoice_date: addDays('2026-11-10', i * 9), goods_receipt_id: g.id, status: 'Taslak',
-      description: 'Uygunsuz alaşım partisi iadesi (kimyasal analiz sınır dışı)', company_id: f.id,
-      satirlar: [{ item_id: sat.item_id, quantity: 20, unit_price: 175 }],
-    }, 'marvel.finans'));
+    await step(`alış iade faturası ${g.id}`, async () => {
+      const inv = await post(ctx, '/invoices', {
+        invoice_type: 'AlisIade', customer_invoice_ref: `IADE-TED-${String(2026110 + i)}`, partner_id: g.partner_id, invoice_date: addDays('2026-11-10', i * 9), goods_receipt_id: g.id, status: 'Taslak',
+        description: 'Uygunsuz alaşım partisi iadesi (kimyasal analiz sınır dışı)', company_id: f.id,
+        satirlar: [{ item_id: sat.item_id, quantity: 20, unit_price: 175 }],
+      }, 'marvel.finans');
+      // Alış faturası 3-way match ister; iade miktarı kabulden az olduğu için fark manuel onaylanır.
+      await post(ctx, `/invoices/${inv.id}/eslestir`, {}, 'marvel.finans');
+      await post(ctx, `/invoices/${inv.id}/eslestirme-onay`, {}, 'marvel.finans');
+      await post(ctx, `/invoices/${inv.id}/muhasebelestir`, {}, 'marvel.finans');
+      await faturaTarihineCek(pool, inv.id);
+      return inv;
+    });
   }
   const dn = (await pool.query(
     `SELECT dn.id, dn.partner_id FROM delivery_notes dn WHERE dn.company_id=$1 AND dn.status IN ('Onayli','FaturayaDonustu') ORDER BY dn.id DESC LIMIT 3`, [f.id],
@@ -150,11 +159,16 @@ async function seedTicari(ctx) {
   for (const [i, d] of dn.entries()) {
     const sat = (await pool.query(`SELECT item_id FROM delivery_note_lines WHERE delivery_note_id=$1 ORDER BY id LIMIT 1`, [d.id])).rows[0];
     if (!sat) continue;
-    await step(`satış iade faturası ${d.id}`, () => post(ctx, '/invoices', {
-      invoice_type: 'SatisIade', partner_id: d.partner_id, invoice_date: addDays('2026-11-18', i * 7), delivery_note_id: d.id, status: 'Taslak',
-      description: 'Boya hatası nedeniyle müşteri iadesi', company_id: f.id,
-      satirlar: [{ item_id: sat.item_id, quantity: 2 + i, unit_price: 4200 }],
-    }, 'marvel.finans'));
+    await step(`satış iade faturası ${d.id}`, async () => {
+      const inv = await post(ctx, '/invoices', {
+        invoice_type: 'SatisIade', partner_id: d.partner_id, invoice_date: addDays('2026-11-18', i * 7), delivery_note_id: d.id, status: 'Taslak',
+        description: 'Boya hatası nedeniyle müşteri iadesi', company_id: f.id,
+        satirlar: [{ item_id: sat.item_id, quantity: 2 + i, unit_price: 4200 }],
+      }, 'marvel.finans');
+      await post(ctx, `/invoices/${inv.id}/muhasebelestir`, {}, 'marvel.finans');
+      await faturaTarihineCek(pool, inv.id);
+      return inv;
+    });
   }
 
   // Seri numaraları (limited edition numaralı figürler)

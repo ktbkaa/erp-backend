@@ -161,6 +161,23 @@ router.get('/operasyonlar', async (req, res) => {
   }
 });
 
+router.get('/operasyonlar/:id', async (req, res) => {
+  try {
+    const params = [Number(req.params.id)];
+    let sql = 'SELECT * FROM subcontract_operation_defs WHERE id=$1';
+    const cid = companyId(req);
+    if (cid) {
+      params.push(cid);
+      sql += ` AND (company_id = $${params.length} OR company_id IS NULL)`;
+    }
+    const r = await pool.query(sql, params);
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+    res.json(r.rows[0]);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
 router.post('/operasyonlar', async (req, res) => {
   try {
     const b = req.body;
@@ -248,6 +265,30 @@ router.get('/fiyatlar', async (req, res) => {
     }
     sql += ' ORDER BY f.id DESC';
     res.json((await pool.query(sql, params)).rows);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+router.get('/fiyatlar/:id', async (req, res) => {
+  try {
+    const params = [Number(req.params.id)];
+    let sql = `
+      SELECT f.*, c.partner_code, c.partner_name, o.operation_code, o.operation_name,
+             s.item_code, s.item_name
+      FROM subcontract_prices f
+      JOIN partners c ON c.id = f.partner_id
+      LEFT JOIN subcontract_operation_defs o ON o.id = f.operation_def_id
+      LEFT JOIN items s ON s.id = f.item_id
+      WHERE f.id=$1`;
+    const cid = companyId(req);
+    if (cid) {
+      params.push(cid);
+      sql += ` AND (f.company_id=$${params.length} OR f.company_id IS NULL)`;
+    }
+    const r = await pool.query(sql, params);
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+    res.json(r.rows[0]);
   } catch (err) {
     sendRouteError(res, err);
   }

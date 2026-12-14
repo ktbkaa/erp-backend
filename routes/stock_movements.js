@@ -9,36 +9,8 @@ const { createQcOrdersFromMovementCode } = require('../src/services/kaliteServic
 const { belgeGuncellemeKontrol, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 
-async function getStockMovement(id) {
-    const h = await pool.query(
-        `
-        SELECT h.*, d.warehouse_code, d.warehouse_name,
-               hd.warehouse_code AS hedef_depo_kodu, hd.warehouse_name AS hedef_depo_adi,
-               hk.movement_code, hk.movement_name, hk.direction AS hareket_yon
-        FROM stock_movements h
-        LEFT JOIN warehouses d ON h.warehouse_id = d.id
-        LEFT JOIN warehouses hd ON h.target_warehouse_id = hd.id
-        LEFT JOIN movement_codes hk ON hk.id = h.movement_code_id
-        WHERE h.id = $1
-        `,
-        [id]
-    );
-    if (!h.rows[0]) return null;
-    const satirlar = await pool.query(
-        `
-        SELECT s.*, st.item_code, st.item_name, st.uom_code AS stok_birim,
-               COALESCE(s.lot_no, p.lot_no) AS lot_no,
-               vk.tax_code, vk.tax_name
-        FROM stock_movement_lines s
-        JOIN items st ON s.item_id = st.id
-        LEFT JOIN item_lots p ON p.id = s.lot_id
-        LEFT JOIN fin_tax_codes vk ON vk.id = s.tax_code_id
-        WHERE s.movement_id = $1
-        ORDER BY s.id
-        `,
-        [id]
-    );
-    const lines = satirlar.rows.map((s) => {
+function movementHazirla(h, satirRows) {
+    const lines = satirRows.map((s) => {
         const qty = Number(s.quantity) || 0;
         const yon = Number(s.direction) || 1;
         const unit = Number(s.unit_price != null ? s.unit_price : s.uom_cost) || 0;
@@ -50,22 +22,22 @@ async function getStockMovement(id) {
             quantity_out: yon < 0 ? qty : 0,
             line_goods_amount: mal,
             line_tax_amount: kdv,
-            warehouse_code: h.rows[0].warehouse_code,
-            warehouse_name: h.rows[0].warehouse_name,
-            hedef_depo_kodu: h.rows[0].hedef_depo_kodu,
-            hedef_depo_adi: h.rows[0].hedef_depo_adi,
+            warehouse_code: h.warehouse_code,
+            warehouse_name: h.warehouse_name,
+            hedef_depo_kodu: h.hedef_depo_kodu,
+            hedef_depo_adi: h.hedef_depo_adi,
         };
     });
     const qtyNet = lines.reduce((a, s) => a + (Number(s.quantity) || 0) * (Number(s.direction) || 1), 0);
     const qtyIn = lines.reduce((a, s) => a + (Number(s.quantity_in) || 0), 0);
     const qtyOut = lines.reduce((a, s) => a + (Number(s.quantity_out) || 0), 0);
-    const goods = Number(h.rows[0].goods_amount) || lines.reduce((a, s) => a + (Number(s.line_goods_amount) || 0), 0);
-    const tax = Number(h.rows[0].tax_amount) || lines.reduce((a, s) => a + (Number(s.line_tax_amount) || 0), 0);
-    const cost = Number(h.rows[0].cost_total) || goods;
-    const grand = Number(h.rows[0].grand_total) || (goods + tax);
+    const goods = Number(h.goods_amount) || lines.reduce((a, s) => a + (Number(s.line_goods_amount) || 0), 0);
+    const tax = Number(h.tax_amount) || lines.reduce((a, s) => a + (Number(s.line_tax_amount) || 0), 0);
+    const cost = Number(h.cost_total) || goods;
+    const grand = Number(h.grand_total) || (goods + tax);
     const signedLabel = qtyNet > 0 ? `+${qtyNet}` : String(qtyNet);
     return {
-        ...h.rows[0],
+        ...h,
         satirlar: lines,
         kalemler: lines,
         quantity_net: qtyNet,
@@ -77,6 +49,50 @@ async function getStockMovement(id) {
         cost_total: Number(cost.toFixed?.(2) ?? cost),
         grand_total: Number(grand.toFixed?.(2) ?? grand),
     };
+}
+
+/** Birden çok hareketi iki sorguyla (başlık + satır) getirir; sıra verilen kimlik sırasıdır. */
+async function getStockMovements(ids) {
+    if (!ids.length) return [];
+    const h = await pool.query(
+        `
+        SELECT h.*, d.warehouse_code, d.warehouse_name,
+               hd.warehouse_code AS hedef_depo_kodu, hd.warehouse_name AS hedef_depo_adi,
+               hk.movement_code, hk.movement_name, hk.direction AS hareket_yon
+        FROM stock_movements h
+        LEFT JOIN warehouses d ON h.warehouse_id = d.id
+        LEFT JOIN warehouses hd ON h.target_warehouse_id = hd.id
+        LEFT JOIN movement_codes hk ON hk.id = h.movement_code_id
+        WHERE h.id = ANY($1::int[])
+        `,
+        [ids]
+    );
+    const satirlar = await pool.query(
+        `
+        SELECT s.*, st.item_code, st.item_name, st.uom_code AS stok_birim,
+               COALESCE(s.lot_no, p.lot_no) AS lot_no,
+               vk.tax_code, vk.tax_name
+        FROM stock_movement_lines s
+        JOIN items st ON s.item_id = st.id
+        LEFT JOIN item_lots p ON p.id = s.lot_id
+        LEFT JOIN fin_tax_codes vk ON vk.id = s.tax_code_id
+        WHERE s.movement_id = ANY($1::int[])
+        ORDER BY s.movement_id, s.id
+        `,
+        [ids]
+    );
+    const satirMap = new Map();
+    for (const s of satirlar.rows) {
+        if (!satirMap.has(s.movement_id)) satirMap.set(s.movement_id, []);
+        satirMap.get(s.movement_id).push(s);
+    }
+    const basMap = new Map(h.rows.map((r) => [r.id, r]));
+    return ids.filter((id) => basMap.has(id)).map((id) => movementHazirla(basMap.get(id), satirMap.get(id) || []));
+}
+
+async function getStockMovement(id) {
+    const sonuc = await getStockMovements([Number(id)]);
+    return sonuc[0] || null;
 }
 
 function mapMovementType(hareketKodu) {
@@ -224,6 +240,8 @@ async function saveBarcodeScans(client, {
 router.get('/', async (req, res) => {
     try {
         const { type, warehouse_id } = req.query;
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 500, 1), 2000);
+        const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
         const where = [];
         const params = [];
         if (type) {
@@ -244,12 +262,10 @@ router.get('/', async (req, res) => {
             FROM stock_movements h
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
             ORDER BY h.id DESC
-            LIMIT 500
+            LIMIT ${limit} OFFSET ${offset}
         `;
         const liste = await pool.query(sql, params);
-        const hareketler = [];
-        for (const r of liste.rows) hareketler.push(await getStockMovement(r.id));
-        res.json(hareketler);
+        res.json(await getStockMovements(liste.rows.map((r) => r.id)));
     } catch (err) {
         console.error('Stok hareket listeleme hatası:', err);
         res.status(500).json({

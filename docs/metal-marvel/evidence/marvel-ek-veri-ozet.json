@@ -1,5 +1,113 @@
 {
-  "sonuc": { "not": "Bakım, doküman, üretim, ticari, finans, İK ve sistem bölümleri ile hızlı üretim girişi bölümü sırayla koşuldu." },
-  "istatistik": { "basarili": 868, "hatali": 0 },
-  "hatalar": []
+  "sonuc": {
+    "bakim": {
+      "equipment": [
+        {
+          "id": 184,
+          "code": "DM0001",
+          "name": "Zamak Sıcak Oda Döküm Makinesi 80T (DM-01)"
+        },
+        {
+          "id": 185,
+          "code": "DM0002",
+          "name": "Zamak Sıcak Oda Döküm Makinesi 125T (DM-02)"
+        },
+        {
+          "id": 186,
+          "code": "DM0003",
+          "name": "Basınçlı Döküm Makinesi 250T Soğuk Oda (DM-03)"
+        },
+        {
+          "id": 187,
+          "code": "YD0001",
+          "name": "Eritme ve Bekletme Ocağı 500 kg (EO-01)"
+        },
+        {
+          "id": 188,
+          "code": "CN0001",
+          "name": "CNC Dik İşleme Merkezi VMC-850 (CN-01)"
+        },
+        {
+          "id": 189,
+          "code": "CN0002",
+          "name": "CNC Dik İşleme Merkezi VMC-850 (CN-02)"
+        },
+        {
+          "id": 190,
+          "code": "CN0003",
+          "name": "CNC Torna Merkezi TC-300 (CN-03)"
+        },
+        {
+          "id": 191,
+          "code": "KL0001",
+          "name": "Kalıp İstasyonu K1 — Iron Man Gövde"
+        },
+        {
+          "id": 192,
+          "code": "KL0002",
+          "name": "Kalıp İstasyonu K2 — Thor Çekiç"
+        },
+        {
+          "id": 193,
+          "code": "BY0001",
+          "name": "Toz Boya Kurutma Fırını 12 m (BY-01)"
+        },
+        {
+          "id": 194,
+          "code": "BY0002",
+          "name": "Püskürtme Boya Kabini (BY-02)"
+        },
+        {
+          "id": 195,
+          "code": "YD0002",
+          "name": "Vidalı Hava Kompresörü 37 kW (YD-01)"
+        },
+        {
+          "id": 196,
+          "code": "YD0003",
+          "name": "Soğutma Grubu (Chiller) 60 kW (YD-02)"
+        }
+      ],
+      "orders": 52,
+      "faults": 28,
+      "periodic": 10
+    },
+    "dokuman": {
+      "belge": 24,
+      "revizyon": 5,
+      "paylasim": 2,
+      "toplam": 24
+    },
+    "uretim": {
+      "istasyon": 12
+    },
+    "ticari": {
+      "partners": 6,
+      "anlasma": 19
+    },
+    "finans": {},
+    "ik": {},
+    "sistem": {
+      "trace": 6,
+      "oturum": 8
+    }
+  },
+  "istatistik": {
+    "basarili": 905,
+    "hatali": 3
+  },
+  "hatalar": [
+    {
+      "adim": "alış iade faturası 608",
+      "hata": "POST /invoices/1976/muhasebelestir → 409: Alış faturası muhasebeleştirme için 3-way match sonucu Uyumlu olmalı (mevcut: yok). Önce /eslestir veya /eslestirme-onay; aşmak için force=1."
+    },
+    {
+      "adim": "alış iade faturası 607",
+      "hata": "POST /invoices/1977/muhasebelestir → 409: Alış faturası muhasebeleştirme için 3-way match sonucu Uyumlu olmalı (mevcut: yok). Önce /eslestir veya /eslestirme-onay; aşmak için force=1."
+    },
+    {
+      "adim": "alış iade faturası 606",
+      "hata": "POST /invoices/1978/muhasebelestir → 409: Alış faturası muhasebeleştirme için 3-way match sonucu Uyumlu olmalı (mevcut: yok). Önce /eslestir veya /eslestirme-onay; aşmak için force=1."
+    }
+  ]
 }

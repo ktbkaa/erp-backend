@@ -107,6 +107,7 @@ node scripts/marvel-stok-10000.js
 | `npm run test:ci` | CI test kapısı: yalnız `scripts/ci/known-test-failures.json` dışındaki hatalar kırar |
 | `npm run db:backup` / `db:restore` / `db:drill` | Yedek (+offsite) / geri yükleme / geri yükleme tatbikatı |
 | `npm run qa:smoke` | API duman (sunucu ayakta olmalı) |
+| `npm run qa:yuk` | Yük/yanıt boyutu duman testi (14 ana liste ucu; p95 ≤ 1,5 sn, hata 0, yanıt ≤ 5 MB) |
 | `npm run qa:db` | DB bütünlük denetimi |
 | `npm run qa:all` | QA paketi (seed + inventory + smoke + …) |
 | `npm run test:ebelge` | e-Belge: UBL-TR XSD/kural doğrulama, adaptör sözleşmesi, PDF, DB akışı (`docs/go-live/GIB_STRATEGY.md`) |
@@ -115,7 +116,7 @@ node scripts/marvel-stok-10000.js
 
 Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süreci, tarama sonuçları, canlıya geçiş kontrol listesi).
 
-`npm test` şu an tamamı yeşil (389/389). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
+`npm test` şu an tamamı yeşil (433/433). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
 
 ## Alan kuralları (kritik)
 
@@ -136,6 +137,14 @@ Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süre
 - Semantik SPA `screenPermission` ile aynıdır: ADMIN grubu / Yönetici rolü / modül `*` → tam yetki; `user_screen_permissions` satırı varsa yalnız bayraklar (POST kök=yeni, PUT=duzelt, DELETE=sil, POST alt yol=yeni|duzelt); satır yoksa grup `module_permissions`.
 - Yönetici gerektiren işler (kullanıcı/grup/sistem parametresi yazma, numaratör yapısı, audit-log, sistem güncelleme, `force=1`) `requireAdmin` ile korunur; modül `*` yönetici sayılmaz. Route içi ek kontrol için `requireScreenPermission` / `requireModulePermission` kullanın.
 - `ERP_RBAC_MODE=audit` ekran/modül reddini yalnız loglar (geçiş dönemi); yönetici kontrolleri her modda zorunlu. Yönetici kalmazsa: `YETKI_ADMIN_PAROLA=... npm run yetki:admin-ata -- <user_code>`.
+
+## Hesap güvenliği ve kimlik
+
+- **Kimlik tek kaynaktan:** İş kuralı yetki kontrolleri (`assertPermission`, `reqUserCode`) doğrulanmış `req.user` kimliğini kullanır; `X-Kullanici-Kodu` başlığı veya gövdedeki `user_code` yalnız oturumsuz (soft) modda kimlik olabilir. Yeni route'larda kullanıcıyı `req.user?.user_code` ile al.
+- **Kilitleme:** `GIRIS_MAKS_HATA` (vars. 5) hatalı parola sonrası hesap `GIRIS_KILIT_DK` (vars. 15) dakika kilitlenir (423 `HESAP_KILITLI`); yönetici `POST /auth/hesap-kilidi-ac`.
+- **MFA (TOTP, isteğe bağlı):** `/auth/mfa/kur` → `/auth/mfa/etkinlestir` → girişte `totp` alanı. Cihaz kaybında yönetici `POST /auth/mfa/sifirla`. `mfa_secret` hiçbir yanıtta dönmez.
+- **Parola politikası:** `PAROLA_MIN_UZUNLUK` (vars. 8) + en az bir harf ve rakam (`PAROLA_KARMASIK=0` ile kapanır).
+- **Fatura okuma:** `/invoices` ve `/belge-yonetimi` okuması artık modül yetkisi ister (yalnız oturum yetmez).
 
 ## Arayüz kuralları
 

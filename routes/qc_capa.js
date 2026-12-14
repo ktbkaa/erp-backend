@@ -6,6 +6,7 @@ const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 
 const CAPA_STATUSES = ['Acik', 'Devam', 'Kapali', 'Iptal'];
+const CAPA_KAYNAKLARI = ['MusteriSikayeti', 'IcDenetim', 'TedarikciUygunsuzlugu', 'SurekliIyilestirme'];
 
 function invalidStatus(status) {
   return status != null && status !== '' && !CAPA_STATUSES.includes(status);
@@ -67,8 +68,14 @@ router.get('/:id', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
   try {
-    const { title: baslik, description, nonconformance_id, owner_user_id, target_date, status } = req.body || {};
+    const { title: baslik, description, nonconformance_id, owner_user_id, target_date, status, source_type, source_ref } = req.body || {};
     if (!baslik) return res.status(400).json({ hata: 'baslik zorunlu.' });
+    if (!nonconformance_id && !CAPA_KAYNAKLARI.includes(source_type)) {
+      return res.status(400).json({
+        hata: `CAPA kaynağı zorunlu: uygunsuzluk seçin veya kaynak türü verin (${CAPA_KAYNAKLARI.join(', ')}).`,
+        kod: 'CAPA_KAYNAK_ZORUNLU',
+      });
+    }
     if (invalidStatus(status)) {
       return res.status(400).json({ hata: `Geçersiz durum: ${status}. İzin verilenler: ${CAPA_STATUSES.join(', ')}.` });
     }
@@ -84,11 +91,12 @@ router.post('/', async (req, res, next) => {
       const no = await nextDocumentNo(client, 'CAPA');
       const r = await client.query(
         `
-        INSERT INTO qc_capa (capa_no, nonconformance_id, title, description, owner_user_id, target_date, status, company_id)
-        VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,'Acik'),$8)
+        INSERT INTO qc_capa (capa_no, nonconformance_id, title, description, owner_user_id, target_date, status, company_id, source_type, source_ref)
+        VALUES ($1,$2,$3,$4,$5,$6,COALESCE($7,'Acik'),$8,$9,$10)
         RETURNING id
         `,
-        [no, nonconformance_id || null, baslik, description || null, owner_user_id || null, target_date || null, status || null, firmaId]
+        [no, nonconformance_id || null, baslik, description || null, owner_user_id || null, target_date || null, status || null, firmaId,
+          nonconformance_id ? 'Uygunsuzluk' : source_type, source_ref || null]
       );
       return r.rows[0].id;
     });
@@ -100,7 +108,7 @@ router.post('/', async (req, res, next) => {
 
 router.put('/:id', async (req, res, next) => {
   try {
-    const fields = ['title', 'description', 'nonconformance_id', 'owner_user_id', 'target_date', 'status'];
+    const fields = ['title', 'description', 'nonconformance_id', 'owner_user_id', 'target_date', 'status', 'source_type', 'source_ref'];
     const sets = [];
     const params = [req.params.id];
     for (const f of fields) {

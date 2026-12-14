@@ -104,7 +104,7 @@ router.post('/', async (req, res, next) => {
           no, firmaId, req.body.plant_id || null, depoId,
           req.body.count_date || null,
           trimOrNull(req.body.description),
-          req.headers['x-kullanici-kodu'] || req.body.created_by || null,
+          req.user?.user_code || req.headers['x-kullanici-kodu'] || req.body.created_by || null,
         ]
       );
       const belgeId = ins.rows[0].id;
@@ -260,7 +260,7 @@ router.post('/:id/onayla', async (req, res, next) => {
         });
         hareketId = hareket.hareket.id;
       }
-      const approved_by = req.headers['x-kullanici-kodu'] || req.body.approved_by || null;
+      const approved_by = req.user?.user_code || req.headers['x-kullanici-kodu'] || req.body.approved_by || null;
       await client.query(
         `UPDATE inventory_counts SET
             status='Onayli',

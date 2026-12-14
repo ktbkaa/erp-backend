@@ -55,7 +55,7 @@ async function auditYaz(poolOrClient, {
 }
 
 // Başa bağlı değil: yeni_parola, smtp_password, x_api_key gibi bileşik anahtarlar da maskelenir.
-const SENSITIVE_KEYS = /(password|parola|sifre|token|secret|api_?key|private_?key|bind_password|license_key)/i;
+const SENSITIVE_KEYS = /(password|parola|sifre|token|secret|api_?key|private_?key|bind_password|license_key|totp|mfa|otp)/i;
 const BULKY_KEYS = /^(profile_image|avatar|file_data|content_base64|base64)$/i;
 const MAX_KEYS = 60;
 const MAX_ARRAY_ITEMS = 20;

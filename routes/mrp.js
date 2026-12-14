@@ -466,7 +466,7 @@ router.post('/parametreler', async (req, res, next) => {
                     String(parametre.end_date || '').slice(0, 10) || null,
                     parametre.notes || null,
                     typeof req.body.is_active === 'boolean' ? req.body.is_active : true,
-                    trimOrNull(req.headers['x-kullanici-kodu']) || trimOrNull(req.body.created_by),
+                    trimOrNull(req.user?.user_code) || trimOrNull(req.headers['x-kullanici-kodu']) || trimOrNull(req.body.created_by),
                 ]
             );
             return ins.rows[0];
@@ -575,7 +575,7 @@ router.post('/calistir', async (req, res, next) => {
             description: trimOrNull(req.body.description)
                 || (setRow && setRow.description)
                 || null,
-            created_by: trimOrNull(req.headers['x-kullanici-kodu']) || trimOrNull(req.body.created_by),
+            created_by: trimOrNull(req.user?.user_code) || trimOrNull(req.headers['x-kullanici-kodu']) || trimOrNull(req.body.created_by),
             parametre: bodyParam,
             notes: trimOrNull(req.body.notes) || (setRow && setRow.notes) || null,
             parameterSetId,
