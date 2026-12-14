@@ -220,6 +220,7 @@ app.use('/hr-izin', require('./routes/hr_leave'));
 app.use('/hr-takvim', require('./routes/hr_calendars'));
 app.use('/hr-puantaj', require('./routes/hr_attendance'));
 app.use('/hr-bordro', require('./routes/hr_payroll'));
+app.use('/hr-bordro', require('./routes/hr_bordro_ek'));
 app.use('/hr-ise-alim', require('./routes/hr_recruitment'));
 
 // PRJ — Proje Yönetimi

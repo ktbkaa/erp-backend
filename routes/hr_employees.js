@@ -6,6 +6,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { annualLeaveEntitlementDays } = require('../src/services/hrPayrollService');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { personelKapsami, andKapsam, hassasGorebilir, maskeleSatir } = require('../src/services/bordro/yetkiKapsam');
 
 async function getEmployee(id) {
   const r = await pool.query(
@@ -30,6 +31,19 @@ async function getEmployee(id) {
     [id],
   );
   return r.rows[0] || null;
+}
+
+
+const SGK_ALANLARI = ['insured_type', 'sgk_workplace_code', 'sgk_incentive_code', 'work_type'];
+async function sgkAlanlariniYaz(client, empId, b) {
+  const sets = [];
+  const vals = [empId];
+  for (const c of SGK_ALANLARI) {
+    if (b[c] === undefined) continue;
+    vals.push(b[c] === '' ? null : b[c]);
+    sets.push(`${c}=$${vals.length}`);
+  }
+  if (sets.length) await client.query(`UPDATE hr_employees SET ${sets.join(', ')} WHERE id=$1`, vals);
 }
 
 function assertNoManagerCycle(employeeId, managerId) {
@@ -58,6 +72,8 @@ router.get('/', async (req, res) => {
       params.push(`%${req.query.q}%`);
       where.push(`(e.employee_no ILIKE $${params.length} OR e.first_name ILIKE $${params.length} OR e.last_name ILIKE $${params.length})`);
     }
+    where.push('TRUE');
+    const kapsamSql = andKapsam(await personelKapsami(req, firmaId), 'e', params);
     const sql = `
       SELECT e.id, e.employee_no, e.first_name, e.last_name, e.employment_status,
              e.hire_date, e.department_id, e.position_id, e.manager_employee_id,
@@ -67,7 +83,7 @@ router.get('/', async (req, res) => {
       FROM hr_employees e
       LEFT JOIN hr_departments d ON d.id = e.department_id
       LEFT JOIN hr_positions p ON p.id = e.position_id
-      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+      ${where.length ? `WHERE ${where.join(' AND ')}` : ''}${kapsamSql}
       ORDER BY e.employee_no
       LIMIT 5000
     `;
@@ -101,8 +117,17 @@ router.get('/:id', async (req, res) => {
        FROM hr_employee_salaries WHERE employee_id=$1 ORDER BY effective_from DESC`,
       [row.id],
     );
-    // Hassas alanları (national_id) yalnızca yanıtta bırak — UI yetkisi ayrıca kısıtlanmalı
-    res.json({ ...row, history: hist.rows, salaries: salaries.rows });
+    const kapsam = await personelKapsami(req, row.company_id);
+    if (kapsam.kisitli && !kapsam.tamPlant
+      && !((row.plant_id && kapsam.plants.includes(row.plant_id)) || (row.department_id && kapsam.depts.includes(row.department_id)))) {
+      return res.status(404).json({ hata: 'Personel bulunamadı.', kod: 'PERSONEL_KAPSAM' });
+    }
+    // Kimlik/IBAN ve ücret bilgisi yalnızca "İK hassas veri" yetkisi olanlara açık döner (API düzeyinde).
+    if (await hassasGorebilir(req)) {
+      return res.json({ ...row, history: hist.rows, salaries: salaries.rows });
+    }
+    const gizli = ({ salary_amount, ...h }) => h;
+    return res.json({ ...maskeleSatir(row), history: hist.rows.map(gizli), salaries: [], hassas_alanlar_gizli: true });
   } catch (err) {
     if (err.code === '23503') {
                 return res.status(409).json({
@@ -154,6 +179,7 @@ router.post('/', async (req, res) => {
         ],
       );
       const empId = ins.rows[0].id;
+      await sgkAlanlariniYaz(client, empId, b);
       await client.query(
         `UPDATE hr_employees SET
            collar_type = COALESCE($2, collar_type),
@@ -220,7 +246,10 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
   try {
-    const b = req.body || {};
+    const b = { ...(req.body || {}) };
+    for (const k of ['iban', 'national_id', 'social_security_no']) {
+      if (typeof b[k] === 'string' && b[k].includes('•')) delete b[k];
+    }
     const mevcut = await getEmployee(req.params.id);
     if (!mevcut) return res.status(404).json({ hata: 'Personel bulunamadı.' });
     assertNoManagerCycle(mevcut.id, b.manager_employee_id ?? mevcut.manager_employee_id);
@@ -305,6 +334,7 @@ router.put('/:id', async (req, res) => {
         ],
       );
 
+      await sgkAlanlariniYaz(client, mevcut.id, b);
       const orgChanged =
         (b.department_id != null && Number(b.department_id) !== Number(mevcut.department_id)) ||
         (b.position_id != null && Number(b.position_id) !== Number(mevcut.position_id)) ||

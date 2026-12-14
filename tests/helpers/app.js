@@ -89,6 +89,7 @@ function createApp() {
   app.use('/invoices', require('../../routes/invoices'));
   app.use('/finans-vergi-kodlari', require('../../routes/fin_tax_codes'));
   app.use('/hr-bordro', require('../../routes/hr_payroll'));
+  app.use('/hr-bordro', require('../../routes/hr_bordro_ek'));
   app.use('/kk-stok-planlari', require('../../routes/qc_item_plans'));
   app.use('/uretim-emirleri', require('../../routes/production_orders'));
   app.use(auditMiddleware(pool));
