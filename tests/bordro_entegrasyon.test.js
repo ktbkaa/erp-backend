@@ -230,7 +230,7 @@ describe('Bordro entegrasyonu (sentetik firma)', () => {
     const mealDays = Number((await pool.query(`SELECT meal_days FROM hr_timesheets WHERE period_id=$1 AND employee_id=$2`, [per1.id, E.A2])).rows[0].meal_days);
     const yemekTutar = 350 * mealDays;
     const beklenen = hesaplaBordro({
-      params: P, year: 2026, month: 4, incentiveCode: 'IND5', paidDays: 30,
+      params: P, year: 2026, month: 4, incentiveCode: 'IND2', paidDays: 30,
       wage: { type: 'Aylik', basis: 'Brut', amount: 60000 },
       items: [
         { code: 'YEMEK', amount: yemekTutar, quantity: mealDays, exemption_type: 'YemekGunluk' },
@@ -428,7 +428,7 @@ describe('Bordro entegrasyonu (sentetik firma)', () => {
     const l1 = (await pool.query(`SELECT * FROM hr_payroll_lines WHERE run_id=$1 AND employee_id=$2`, [run1.id, E.A7])).rows[0];
     assert.equal(Number(l2.previous_cumulative_base), Number(l1.income_tax_base));
     const beklenen = hesaplaBordro({
-      params: P, year: 2026, month: 5, incentiveCode: 'IND5', paidDays: 30, wage: { type: 'Aylik', basis: 'Brut', amount: 38000 },
+      params: P, year: 2026, month: 5, incentiveCode: 'IND2', paidDays: 30, wage: { type: 'Aylik', basis: 'Brut', amount: 38000 },
       previousCumulativeBase: Number(l1.income_tax_base),
     });
     assert.equal(Number(l2.income_tax), beklenen.income_tax);

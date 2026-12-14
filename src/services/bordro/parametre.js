@@ -115,7 +115,7 @@ async function loadParamContext(db, { countryCode = 'TR', onDate, paramSetId = n
     throw err;
   }
   const vals = await db.query(
-    `SELECT param_key, param_value, value_text, valid_from, valid_to, source_ref, verified_at
+    `SELECT param_key, param_value, value_text, valid_from, valid_to, source_ref, source_url, verified_at, verification_status
      FROM hr_payroll_param_values WHERE param_set_id=$1`,
     [set.id],
   );

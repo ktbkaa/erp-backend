@@ -30,7 +30,7 @@ async function hesaplaTazminatDb(db, { emp, body: b }) {
     reason: { code: b.reason_code, severance: reason ? undefined : undefined, notice_payer: reason?.notice_payer || undefined },
     bare_monthly_gross: bare, fringe_monthly: fringe, notice_worked: b.notice_worked === true,
     unused_leave_days: Number(b.unused_leave_days || 0), other_earnings: Number(b.other_earnings || 0), other_deductions: Number(b.other_deductions || 0),
-    previous_cumulative_base: Number(cum), params, insured_type: emp.insured_type, incentive_code: emp.sgk_incentive_code || 'IND5',
+    previous_cumulative_base: Number(cum), params, insured_type: emp.insured_type, incentive_code: emp.sgk_incentive_code || 'IND2',
   });
   r.param_set = params.setCode;
   r.employee = { id: emp.id, employee_no: emp.employee_no, hire_date: emp.hire_date };

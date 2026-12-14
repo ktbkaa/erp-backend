@@ -93,8 +93,8 @@ Tarih: 14.12.2026 · Dal: `cursor/ik-bordro-4f63` · Analiz: `01_ANALIZ_RAPORU.m
 
 ## 7. Gerçek ortamda doğrulanması gerekenler
 
-1. `[IKINCIL]` etiketli değerlerin (SGDP payları, kıdem tavanı) ve `[KANUN]/[IÇTIHAT]` etiketli değerlerin (225 bölen, 1,5/1,5/1 çarpanları, icra 1/4) resmî metinden onaylanması; ardından parametre ekranında doğrulama tarihinin girilmesi.
-2. 5 puanlık teşvikin işletme koşullarının (prim borcu vb.) ve personel bazında teşvik kodlarının doğrulanması.
+1. ~~`[IKINCIL]`/`[KANUN]`/`[IÇTIHAT]` etiketli değerlerin teyidi~~ yapıldı (14.12.2026): ayrıntı `07_PARAMETRE_TEYIT_RAPORU.md`. Yalnız `ICRA_MAX_RATIO` (icra 1/4'ün üst sınır olarak kullanımı) **doğrulanmadı**; İİK md.83'e göre 1/4 alt sınırdır.
+2. Teşvik koşullarının (imalat işyeri olma, prim borcu vb.) ve personel bazında teşvik kodlarının (`IND2` varsayılan, `IND5` yalnız imalat) doğrulanması.
 3. Bir veya iki ay **paralel çalıştırma**: mali müşavir/mevcut bordro yazılımı sonuçlarıyla personel bazında karşılaştırma.
 4. Muhasebe hesap eşlemesinin firmanın gerçek hesap planıyla yapılması ve ilk fişin mali müşavirce onayı.
 5. Fazla mesai/hafta tatili uygulamasının iş sözleşmesi ve çalışma takvimiyle (haftalık 45 saat, günlük planlı süre) uyumu; "fiili çalışılan gün" tanımının yemek yardımı için uygunluğu.
@@ -106,7 +106,7 @@ Tarih: 14.12.2026 · Dal: `cursor/ik-bordro-4f63` · Analiz: `01_ANALIZ_RAPORU.m
 | Modül | Durum | Not |
 |---|---|---|
 | Personel özlük / ücret tarihçesi | Tamamlandı, test edildi | |
-| Mevzuat parametreleri (TR-2026) | Tamamlandı, test edildi | İkincil/kanun etiketli değerler teyit bekler |
+| Mevzuat parametreleri (TR-2026) | Tamamlandı, test edildi | Teyit edildi (07 raporu); yalnız icra üst sınırı doğrulanmadı |
 | Kazanç/kesinti tanımları | Tamamlandı, test edildi | |
 | Puantaj özeti ve onayı | Tamamlandı, test edildi | Gece çalışması hariç |
 | Bordro motoru | Tamamlandı, test edildi | Bağımsız referans + resmî tablo |
