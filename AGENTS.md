@@ -117,7 +117,7 @@ node scripts/marvel-stok-10000.js
 
 Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süreci, tarama sonuçları, canlıya geçiş kontrol listesi).
 
-`npm test` şu an tamamı yeşil (438/438). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
+`npm test` şu an tamamı yeşil (439/439). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
 
 ## Alan kuralları (kritik)
 
