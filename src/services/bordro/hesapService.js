@@ -126,7 +126,8 @@ async function hesaplaCalisma(client, runId, { userCode = null } = {}) {
   const bilesenler = await bilesenHaritasi(client, run.company_id, endStr);
 
   // Puantaj özeti: otomatik politika ise üret + sistem onayı; zorunluysa onaylı olmalı.
-  if (run.timesheet_policy === 'Otomatik') {
+  // Fark çalışması kesinleşmiş dönemin mevcut (onaylı) puantajını kullanır; yeniden üretmez.
+  if (run.timesheet_policy === 'Otomatik' && run.run_type === 'Normal') {
     await olusturOzetler(client, { periodId: run.period_id, mode: 'Istisna', userCode: 'sistem:otomatik' });
     await onaylaOzetler(client, { periodId: run.period_id, userCode: 'sistem:otomatik', force: true, note: 'Otomatik politika' });
   }
@@ -224,12 +225,17 @@ async function hesaplaCalisma(client, runId, { userCode = null } = {}) {
     const sgkDays = Number(ts.sgk_days);
 
     const items = [];
+    let geceAtandi = false;
     for (const a of assignMap.get(emp.id) || []) {
       const comp = [...bilesenler.values()].find((c) => c.id === a.component_id);
       if (!comp) continue;
       if (comp.system_code === 'YEMEK') {
         const days = a.quantity != null ? Number(a.quantity) : Number(ts.meal_days);
         items.push(itemFromComponent(comp, Number(a.amount) * days, days, { source: 'Atama', note: `${days} gün × ${a.amount}` }));
+      } else if (comp.system_code === 'GECE') {
+        const saat = a.quantity != null ? Number(a.quantity) : round2(Number(ts.night_minutes || 0) / 60);
+        geceAtandi = true;
+        items.push(itemFromComponent(comp, round2(Number(a.amount) * saat), saat, { source: 'Atama', note: `${saat} saat gece × ${a.amount}` }));
       } else {
         const q = a.quantity != null ? Number(a.quantity) : null;
         items.push(itemFromComponent(comp, q != null ? Number(a.amount) * q : Number(a.amount), q, { source: 'Atama' }));
@@ -282,6 +288,8 @@ async function hesaplaCalisma(client, runId, { userCode = null } = {}) {
     } else {
       calc = hesaplaBordro({ ...base, wage, items: allItems });
     }
+
+    if (Number(ts.night_minutes || 0) > 0 && !geceAtandi) calc.warnings.push('GECE_CALISMA_PRIM_TANIMSIZ');
 
     const advanceDed = round2(calc.personal_deductions.filter((p) => p.kind === 'Avans').reduce((s, p) => s + p.applied, 0));
     const otherDed = round2(calc.personal_deductions_total - advanceDed);

@@ -8629,6 +8629,7 @@ const MODULES = [
           { key: 'planned_minutes', label: 'Plan (dk)' },
           { key: 'actual_minutes', label: 'Gerçek (dk)' },
           { key: 'overtime_minutes', label: 'FM (dk)' },
+          { key: 'night_minutes', label: 'Gece (dk)' },
           { key: 'status', label: 'Durum' },
         ],
         masterFields: [
@@ -8636,6 +8637,7 @@ const MODULES = [
           { key: 'planned_minutes', label: 'Plan' },
           { key: 'actual_minutes', label: 'Gerçek' },
           { key: 'overtime_minutes', label: 'Fazla mesai' },
+          { key: 'night_minutes', label: 'Gece çalışması (dk)' },
           { key: 'status', label: 'Durum' },
           { key: 'description', label: 'Açıklama' },
         ],

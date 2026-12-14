@@ -81,8 +81,8 @@ Tarih: 14.12.2026 · Dal: `cursor/ik-bordro-4f63` · Analiz: `01_ANALIZ_RAPORU.m
 
 ## 6. Çözülmemiş konular / bilinen sınırlar
 
-- **Gece çalışması** puantajda otomatik hesaplanmaz (`night_minutes = 0`); gece/vardiya primi manuel kalemle girilir.
-- **Fark bordrosunun sonraki aylara kümülatif vergi etkisi** otomatik yeniden hesaplanmaz.
+- **Gece çalışması** artık günlük puantajdan (20:00–06:00) otomatik hesaplanır ve `GECE_CALISMA_PRIMI` ile saat başı prim üretir (bkz. 04 numaralı belge). Prim oranı kanunda yoktur; tutar personel atamasından gelir. Açık: işyerine özgü genişletilmiş gece penceresi, fiili ara dinlenme saati.
+- **Fark bordrosunun sonraki aylara kümülatif vergi etkisi** kesinleşmede otomatik fark çalışması olarak açılır (bkz. 04 numaralı belge); açılan çalışmaların onay/kesinleştirmesi kullanıcıdadır.
 - **Kıdem/ihbar tazminatının** ödeme dosyası ve muhasebe fişi yoktur (hesap ve kayıt vardır); son ay izin ücreti ek kalem olarak bordroya elle eklenir.
 - **SGK/GİB resmî bildirim dosyaları** (aylık prim ve hizmet belgesi, muhtasar) üretilmez; yalnızca iş yeri bazlı özet rapor vardır.
 - **Kapsam dışı mevzuat:** engelli indirimi, BES/özel sağlık %30 PEK istisnası, nafaka ve diğer haciz türleri, kısa çalışma ödeneği, yabancı uyruklu/4-b/çırak-stajyer özel SGK kuralları, ihbar öneli kullandırma süresi takibi.
@@ -108,10 +108,10 @@ Tarih: 14.12.2026 · Dal: `cursor/ik-bordro-4f63` · Analiz: `01_ANALIZ_RAPORU.m
 | Personel özlük / ücret tarihçesi | Tamamlandı, test edildi | |
 | Mevzuat parametreleri (TR-2026) | Tamamlandı, test edildi | Teyit edildi (07 raporu); yalnız icra üst sınırı doğrulanmadı |
 | Kazanç/kesinti tanımları | Tamamlandı, test edildi | |
-| Puantaj özeti ve onayı | Tamamlandı, test edildi | Gece çalışması hariç |
+| Puantaj özeti ve onayı | Tamamlandı, test edildi | Gece çalışması otomatik (20:00–06:00) |
 | Bordro motoru | Tamamlandı, test edildi | Bağımsız referans + resmî tablo |
 | Avans / borç / icra | Tamamlandı, test edildi | |
-| Dönem akışı, iptal, fark bordrosu | Tamamlandı, test edildi | Kümülatif ileri etki manuel |
+| Dönem akışı, iptal, fark bordrosu | Tamamlandı, test edildi | Kümülatif ileri etki otomatik açılır, onay kullanıcıda |
 | Pusula, raporlar | Tamamlandı, test edildi | Resmî bildirim dosyası yok |
 | Ödeme listesi | Tamamlandı, test edildi | Genel CSV |
 | Muhasebeleştirme | Tamamlandı, test edildi | Hesap eşlemesi kullanıcıya bağlı |

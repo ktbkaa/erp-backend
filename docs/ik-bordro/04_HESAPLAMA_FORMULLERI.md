@@ -69,4 +69,14 @@ Avans ödemesi tek/çok taksitli **borç** kaydı ve taksit planı üretir. Bord
 
 ## 6. Fark bordrosu
 
-Kesinleşmiş çalışmaya bağlı `Fark` çalışması aynı parametre setiyle, aynı önceki kümülatif matrahla yeniden hesaplanır; satırlar **yeni − eski farkı** olarak saklanır (kalem düzeyinde de), değişmeyen personel satırı atılır. Sonraki aylara kümülatif vergi etkisi otomatik yeniden hesaplanmaz (çözülmemiş konular).
+Kesinleşmiş çalışmaya bağlı `Fark` çalışması aynı parametre setiyle, aynı önceki kümülatif matrahla yeniden hesaplanır; satırlar **yeni − eski farkı** olarak saklanır (kalem düzeyinde de), değişmeyen personel satırı atılır. 
+**İleri etki (otomatik):** fark çalışması kesinleşince (`POST /hr-bordro/calismalar/:id/kesinlestir`) aynı yılın sonraki ayları taranır. Kesinleşmiş her normal çalışma için `Fark` çalışması otomatik açılır ve hesaplanır (önceki ay kümülatif matrahı artık yeni değeri taşır); vergi etkisi yoksa çalışma otomatik iptal edilir. Onay ve kesinleştirme kullanıcıda kalır. Açık (kesin olmayan) sonraki çalışmalar yalnızca raporlanır (kesinleştirmeleri zaten `KUMULATIF_ESKI` ile durur). O aya bağlı açık/kesin fark çalışması varsa dokunulmaz (`FARK_CALISMASI_VAR`, çift sayım olmasın). Yanıtta `ileri_etki` alanı (`acilan`, `etkisiz`, `atlanan`, `yeniden_hesaplanacak`) döner; hata olursa kesinleştirme geri alınmaz, `ileri_etki.hata` döner ve `POST /hr-bordro/calismalar/:id/ileri-etki` ile yeniden denenir. Fark çalışması, kesinleşmiş dönemin puantajını yeniden üretmez (Otomatik politikada da).
+
+### Gece çalışması
+
+Kaynak: 4857 md.69 — "gece" en geç 20:00'de başlayıp en erken 06:00'ya kadar süren, en çok 11 saatlik dönemdir; gece çalışması 7,5 saati geçemez (turizm, özel güvenlik, sağlık, petrol arama/sondaj istisnaları md.69 ek cümlesinde). Kanunda gece çalışması için sabit bir ücret oranı **yoktur** (md.69/2 yalnız yönetmelikle "bazı gece çalışmalarına herhangi bir oranda fazla ücret ödenmesi" usulü konulabileceğini söyler); bu yüzden prim sözleşmeden gelir.
+
+- Günlük puantaj (`/hr-puantaj/isle`): giriş–çıkışın 20:00–06:00 ile kesişimi `hr_attendance_days.night_minutes` olur; ara dinlenmenin gece penceresinde olduğu varsayılır (gece dakikası fiili çalışmayı aşamaz). Gece yarısını aşan vardiyada (`crosses_midnight`) ham kayıt penceresi iş günü 12:00 → ertesi gün 12:00'dir (çıkış ertesi güne düşer).
+- Dönem puantajı: `hr_timesheets.night_minutes` = izinli olmayan günlerin toplamı; günde 450 dk aşımı `GECE_7_5_SAAT_ASIMI` uyarısıdır (engellemez).
+- Prim: `GECE_CALISMA_PRIMI` (`system_code=GECE`, calc_type Saat) personele saat başı tutarla atanır; bordroda `saat = night_minutes/60` × atanan tutar (atamada `quantity` varsa o saat kullanılır). Gece dakikası olup prim ataması olmayan personelde satıra `GECE_CALISMA_PRIM_TANIMSIZ` uyarısı yazılır. Eski `GECE_VARDIYA` (sabit tutar) kalemi değişmedi.
+- Sınırlar: gece penceresi sabit 20:00–06:00'dır (işyerinin 20:00'den önce başlatma seçeneği desteklenmez); yaz/kış saati geçişi ayrıca ele alınmaz; fiili ara dinlenme saati kayıtlı değildir.

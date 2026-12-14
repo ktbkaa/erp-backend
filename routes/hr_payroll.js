@@ -621,6 +621,7 @@ router.post('/calismalar/:id/odeme-listesi', aksiyon((c, id, o) => calisma.odeme
 router.post('/calismalar/:id/odeme-tamamla', aksiyon((c, id, o) => calisma.odemeTamamla(c, id, { userCode: o.userCode, paymentIds: o.payment_ids || null })));
 router.post('/calismalar/:id/muhasebelestir', aksiyon(calisma.muhasebelestir));
 router.post('/calismalar/:id/fark-bordrosu', aksiyon(calisma.farkBordrosuAc));
+router.post('/calismalar/:id/ileri-etki', aksiyon(calisma.ileriEtkiUygula));
 
 registerIdCrud(router, pool, {
   path: '/calismalar', table: 'hr_payroll_runs', notFound: 'Bordro çalışması bulunamadı.',

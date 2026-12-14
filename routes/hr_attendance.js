@@ -5,6 +5,7 @@ const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { getUser, reqUserCode } = require('../src/utils/yetki');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { gunlukGeceDakikasi } = require('../src/services/bordro/geceCalisma');
 
 function dakikaFarki(start, end) {
   return Math.round((new Date(end) - new Date(start)) / 60000);
@@ -145,8 +146,12 @@ router.post('/isle', async (req, res) => {
         err.status = 404;
         throw err;
       }
-      const dayStart = `${workDate} 00:00:00`;
-      const dayEnd = `${workDate} 23:59:59`;
+      const vardiya = emp.rows[0].shift_id
+        ? (await client.query(`SELECT start_time, end_time, crosses_midnight FROM hr_shifts WHERE id=$1`, [emp.rows[0].shift_id])).rows[0]
+        : null;
+      const sonrakiGun = new Date(Date.parse(`${workDate}T00:00:00Z`) + 86400000).toISOString().slice(0, 10);
+      const dayStart = vardiya?.crosses_midnight ? `${workDate} 12:00:00` : `${workDate} 00:00:00`;
+      const dayEnd = vardiya?.crosses_midnight ? `${sonrakiGun} 11:59:59` : `${workDate} 23:59:59`;
       const raw = await client.query(
         `SELECT * FROM hr_attendance_raw
          WHERE company_id=$1 AND employee_id=$2
@@ -193,7 +198,7 @@ router.post('/isle', async (req, res) => {
       let late = 0;
       let early = 0;
       if (emp.rows[0].shift_id && giris && cikis && planned > 0) {
-        const sh = (await client.query(`SELECT start_time, end_time, crosses_midnight FROM hr_shifts WHERE id=$1`, [emp.rows[0].shift_id])).rows[0];
+        const sh = vardiya;
         if (sh && !sh.crosses_midnight) {
           const dk = (t) => { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
           const girisDk = new Date(giris.event_time).getHours() * 60 + new Date(giris.event_time).getMinutes();
@@ -202,6 +207,8 @@ router.post('/isle', async (req, res) => {
           early = Math.max(0, dk(sh.end_time) - cikisDk);
         }
       }
+
+      const night = gunlukGeceDakikasi({ giris: giris?.event_time, cikis: cikis?.event_time, actualMinutes: actual });
 
       const existing = await client.query(
         `SELECT id FROM hr_attendance_days WHERE employee_id=$1 AND work_date=$2`,
@@ -215,9 +222,9 @@ router.post('/isle', async (req, res) => {
           `UPDATE hr_attendance_days SET
              planned_minutes=$2, actual_minutes=$3, break_minutes=$4,
              late_minutes=$5, early_leave_minutes=$6, overtime_minutes=$7,
-             status=$8, description=$9
+             status=$8, description=$9, night_minutes=$10
            WHERE id=$1 RETURNING *`,
-          [existing.rows[0].id, planned, actual, breakMin, late, early, overtime, status, desc],
+          [existing.rows[0].id, planned, actual, breakMin, late, early, overtime, status, desc, night],
         );
         row = upd.rows[0];
       } else {
@@ -226,10 +233,10 @@ router.post('/isle', async (req, res) => {
              company_id, employee_id, work_date,
              planned_minutes, actual_minutes, break_minutes,
              late_minutes, early_leave_minutes, overtime_minutes,
-             status, description
-           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+             status, description, night_minutes
+           ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
            RETURNING *`,
-          [firmaId, employeeId, workDate, planned, actual, breakMin, late, early, overtime, status, desc],
+          [firmaId, employeeId, workDate, planned, actual, breakMin, late, early, overtime, status, desc, night],
         );
         row = ins.rows[0];
       }
