@@ -10,6 +10,7 @@ const pool = require('../db');
 const { request } = require('./helpers/app');
 const { hashParola } = require('../src/utils/parola');
 const oturum = require('../src/services/oturumService');
+require('./helpers/testVeriTemizligi').kur();
 
 function buildApp() {
   const { authOptional, authRequired } = require('../src/middleware/authJwt');

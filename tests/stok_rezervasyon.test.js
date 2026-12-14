@@ -4,6 +4,7 @@ const { createApp, request } = require('./helpers/app');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { createStockMovement } = require('../src/services/stokHareketService');
 const { reserveOrder, kullanilabilirNet } = require('../src/services/rezervasyonService');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('stok rezervasyon', () => {
   let pool;

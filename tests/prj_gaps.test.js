@@ -10,6 +10,7 @@ const {
   fromProductionOrder,
   fromQcOrder,
 } = require('../src/services/prjCostService');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('prj gaps KI-009…013', () => {
   let app, pool, headers, companyId, userId, project;

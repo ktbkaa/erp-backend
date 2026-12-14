@@ -3,6 +3,7 @@
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp, request } = require('./helpers/app');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('bakım yönetimi', () => {
   let app;

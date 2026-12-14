@@ -173,7 +173,7 @@ Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süre
 
 - Yarı mamullerin WIP deposundan düşmesi (tüketim deposu kuralı) — takip edilmeli.
 - İrsaliyeden / mal kabulden fatura oluştururken fatura tarihi seçilemiyor (bugün).
-- `npm test` geliştirme veritabanına test kayıtları yazar (TST* firmaları, firmasız faturalar); temiz sonuç için `npm run test:isolated`.
+- Test veri temizliği: veritabanına yazan test dosyaları en üstte `require('./helpers/testVeriTemizligi').kur();` çağırır; dosya bitince yalnız o dosyanın başlangıcından sonra eklenen satırlar (`id` > başlangıç filigranı) `session_replication_role = replica` ile silinir, mevcut üretim/demo verisine dokunulmaz. Kirleten dosyalar advisory kilit ile sırayla çalışır. **Veritabanına yazan yeni test eklerken bu satırı ekleyin.** Çalışan sunucuya aynı anda elle yazılan kayıtlar da filigranın üstünde kalacağından, paylaşılan DB'de koşarken `npm run test:isolated` tercih edilir. Süper kullanıcı olmayan DB rolünde temizlik uyarıyla atlanır.
 - `HOST=0.0.0.0` + IPv6 `localhost` bağlantı reddi (yukarıda).
 - Eski özellik dalları remote’ta duruyor; **silinmedi** (aşağıda liste). Yeni iş `main` üzerinden.
 

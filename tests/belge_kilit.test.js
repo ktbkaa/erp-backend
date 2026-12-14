@@ -12,6 +12,7 @@ const { request } = require('./helpers/app');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { warehouseItemBalance } = require('../src/services/stokHareketService');
 const { _test: kt, KURALLAR } = require('../src/services/belgeKilitService');
+require('./helpers/testVeriTemizligi').kur();
 
 const TAG = `BK${Date.now().toString(36).toUpperCase()}`;
 

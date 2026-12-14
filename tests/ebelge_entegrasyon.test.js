@@ -18,6 +18,7 @@ const mock = require('../src/services/ebelge/adapters/mockAdapter');
 const { validate, ID_RE } = require('../src/services/ebelge/validator');
 const { nextGibNumber } = require('../src/services/ebelge/numbering');
 const { withTransaction } = require('../src/utils/withTransaction');
+require('./helpers/testVeriTemizligi').kur();
 
 function createApp() {
   const { authOptional, authRequired } = require('../src/middleware/authJwt');

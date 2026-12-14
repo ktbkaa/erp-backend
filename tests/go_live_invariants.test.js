@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const { createApp, request } = require('./helpers/app');
 const { createStockMovement, warehouseItemBalance } = require('../src/services/stokHareketService');
 const { withTransaction } = require('../src/utils/withTransaction');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('go-live invariants', () => {
   let app, pool;

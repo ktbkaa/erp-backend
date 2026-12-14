@@ -12,6 +12,7 @@ const { hashParola } = require('../src/utils/parola');
 const { runWithRequest } = require('../src/infra/istekBaglami');
 const trace = require('../src/services/traceService');
 const { classifyError, analyzeTrace } = require('../src/services/traceAnaliz');
+require('./helpers/testVeriTemizligi').kur();
 
 function buildApp() {
   const { authOptional, authRequired } = require('../src/middleware/authJwt');
