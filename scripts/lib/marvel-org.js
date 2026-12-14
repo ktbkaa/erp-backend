@@ -107,9 +107,9 @@ async function ensurePlantAndWarehouses(client, firmaId) {
 
 async function ensureWorkCenters(client, plantId) {
   const specs = [
-    { code: 'MM-DOKUM-01', name: 'Döküm Hattı — Kalıp & Döküm' },
-    { code: 'MM-CNC-01', name: 'CNC İşleme Merkezi' },
-    { code: 'MM-BOYAMA', name: 'Boyama & Montaj' },
+    { code: 'MM-DOKUM-01', name: 'Döküm Hattı — Kalıp & Döküm', setup: 45, run: 1.8, labor: 220, machine: 650, overhead: 180 },
+    { code: 'MM-CNC-01', name: 'CNC İşleme Merkezi', setup: 60, run: 12, labor: 260, machine: 900, overhead: 220 },
+    { code: 'MM-BOYAMA', name: 'Boyama & Montaj', setup: 20, run: 4, labor: 200, machine: 250, overhead: 120 },
   ];
   const out = {};
   for (const s of specs) {
@@ -124,6 +124,12 @@ async function ensureWorkCenters(client, plantId) {
         [plantId, s.code, s.name],
       )).rows[0];
     }
+    wc = (await client.query(
+      `UPDATE work_centers SET setup_time_minutes=$2, run_time_per_unit_minutes=$3,
+              labor_cost_per_hour=$4, machine_cost_per_hour=$5, overhead_cost_per_hour=$6
+        WHERE id=$1 RETURNING *`,
+      [wc.id, s.setup, s.run, s.labor, s.machine, s.overhead],
+    )).rows[0];
     if (s.code.includes('DOKUM')) out.dokum = wc;
     if (s.code.includes('CNC')) out.cnc = wc;
     if (s.code.includes('BOYAMA')) out.boyama = wc;

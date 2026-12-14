@@ -3,7 +3,8 @@
  * Giriş hareketlerinde (direction=+1) ağırlıklı ortalama.
  */
 async function updateCostOnReceipt(client, { stokId, quantity, birimMaliyet, hareketId = null }) {
-  if (!stokId || !quantity || birimMaliyet == null) return null;
+  // Birim maliyeti 0/boş giriş (örn. fiyatsız sayım/düzeltme) ortalama maliyeti sıfırlamamalı veya seyreltmemeli.
+  if (!stokId || !quantity || !(Number(birimMaliyet) > 0)) return null;
   const st = await client.query(
     `SELECT id, last_cost, costing_method FROM items WHERE id=$1 FOR UPDATE`,
     [stokId]

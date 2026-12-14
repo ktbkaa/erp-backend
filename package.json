@@ -67,7 +67,8 @@
     "kilavuz:all": "npm run kilavuz:audit && npm run kilavuz:shots && npm run kilavuz:pdf",
     "demo:marvel-4ay": "node scripts/demo-marvel-4ay.js",
     "qa:ekran-denetim": "node scripts/audit-ekran-veri.js",
-    "qa:marvel-tarama": "node scripts/qa-marvel-ekran-tarama.js"
+    "qa:marvel-tarama": "node scripts/qa-marvel-ekran-tarama.js",
+    "qa:yuk": "node scripts/qa-yuk-sayfalama.js"
   },
   "keywords": [
     "erp",

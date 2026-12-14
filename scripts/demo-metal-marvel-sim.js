@@ -40,6 +40,7 @@ const {
 } = require('./lib/marvel-org');
 const { seedMasterData } = require('./lib/marvel-master');
 const { runWeek1, runWeek2, runWeek3, runMonthEnd } = require('./lib/marvel-process');
+const { hizalaDonem } = require('./lib/marvel-tarih-hizala');
 
 const OUT_DIR = path.join(__dirname, '..', 'docs', 'metal-marvel', 'evidence');
 
@@ -250,6 +251,7 @@ async function main() {
     ctx.cycle = WEEKS > 1 ? c : 0;
     ctx.monthEnd = WEEKS > 1 ? monthEnd : true;
     const cyc = { hafta: c + 1, baslangic: DATES.w1Start, ay_sonu: ctx.monthEnd, hatalar: [] };
+    const t0 = (await db.query('SELECT clock_timestamp() AS t')).rows[0].t;
 
     log(`\n--- Hafta ${c + 1}/${WEEKS} · ${DATES.w1Start} (CRM → satış → SA talep/direkt) ---`);
     global.__SIM_TAG = TAG.W1;
@@ -286,6 +288,16 @@ async function main() {
       } catch (e) {
         log(`Ay sonu fatal: ${e.message}`);
         cyc.hatalar.push({ step: 'AYSONU', hata: e.message });
+      }
+    }
+    if (WEEKS > 1) {
+      const t1 = (await db.query('SELECT clock_timestamp() + INTERVAL \'1 second\' AS t')).rows[0].t;
+      try {
+        cyc.tarih_hizalama = await hizalaDonem(db, firma.id, { t0, t1, simBas: DATES.w1Start, simBit: DATES.w3End });
+        log(`  tarih hizalama: ${JSON.stringify(cyc.tarih_hizalama)}`);
+      } catch (e) {
+        log(`Tarih hizalama hatası: ${e.message}`);
+        cyc.hatalar.push({ step: 'TARIH_HIZALAMA', hata: e.message });
       }
     }
     summary.errors.push(...cyc.hatalar.map((h) => ({ ...h, hafta: c + 1 })));

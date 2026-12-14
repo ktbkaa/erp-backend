@@ -12,6 +12,7 @@ const { openSession, closeByToken } = require('../src/services/oturumService');
 const { isLicenseCurrent } = require('../src/services/licenseService');
 const crypto = require('crypto');
 const { validateBody, schemas } = require('../src/utils/validate');
+const guvenlik = require('../src/services/hesapGuvenlikService');
 
 const limiters = authRateLimiters();
 
@@ -123,6 +124,26 @@ router.post('/login', limiters.login, validateBody(schemas.login), async (req, r
       });
     }
 
+    const kilitDk = guvenlik.kalanKilitDakika(u);
+    if (kilitDk > 0) {
+      return res.status(423).json({
+        hata: `Hesap geçici olarak kilitli. ${kilitDk} dakika sonra tekrar deneyin veya yöneticiye başvurun.`,
+        kod: 'HESAP_KILITLI',
+        kalan_dakika: kilitDk,
+      });
+    }
+
+    const basarisiz = async (hata, kod) => {
+      const k = await guvenlik.basarisizGirisKaydet(pool, u.id);
+      if (k.kilitli) {
+        return res.status(423).json({
+          hata: `Çok sayıda hatalı deneme. Hesap ${(await guvenlik.kilitAyarlari(pool)).dakika} dakika kilitlendi.`,
+          kod: 'HESAP_KILITLI',
+        });
+      }
+      return res.status(401).json({ hata, kod: kod || null, kalan_deneme: Math.max(0, k.maks - k.sayac) });
+    };
+
     if (useLdap) {
       const ldap = await authenticateLdap(pool, user_code, parola);
       if (!ldap.ok) {
@@ -130,7 +151,16 @@ router.post('/login', limiters.login, validateBody(schemas.login), async (req, r
       }
     } else if (u.password_hash) {
       if (!parola || !dogrulaParola(parola, u.password_hash)) {
-        return res.status(401).json({ hata: 'Parola hatalı.' });
+        return basarisiz('Parola hatalı.', 'PAROLA_HATALI');
+      }
+      if (u.mfa_enabled) {
+        const kod = body.totp || body.mfa_kodu;
+        if (!kod) {
+          return res.status(401).json({ hata: 'İki adımlı doğrulama kodu gerekli.', kod: 'MFA_GEREKLI' });
+        }
+        if (!guvenlik.totpDogrula(u.mfa_secret, kod)) {
+          return basarisiz('Doğrulama kodu hatalı.', 'MFA_HATALI');
+        }
       }
     } else if (await isAuthRequired(req)) {
       // Parolasız kullanıcı, zorunlu kimlikte (production / AUTH_ZORUNLU) hangi parola gelirse gelsin giremez
@@ -140,6 +170,7 @@ router.post('/login', limiters.login, validateBody(schemas.login), async (req, r
       });
     }
 
+    await guvenlik.girisBasariliSifirla(pool, u.id);
     const ttl = Number(await parametreAl(pool, 'JWT_TTL_DK', '480')) || 480;
     const access_token = signAccess({ user_code: u.user_code, id: u.id }, ttl);
     const refresh_token = signRefresh({ user_code: u.user_code, id: u.id });
@@ -309,10 +340,8 @@ router.post('/parola-ayarla', async (req, res, next) => {
     const { parola, yeni_parola } = req.body || {};
     const hedefKod = String(req.body?.user_code || actor.user_code || '').trim();
     if (!yeni_parola) return res.status(400).json({ hata: 'yeni_parola zorunlu.' });
-    const minLen = Number(await parametreAl(pool, 'PAROLA_MIN_UZUNLUK', '8')) || 8;
-    if (String(yeni_parola).length < minLen) {
-      return res.status(400).json({ hata: `Parola en az ${minLen} karakter olmalı.`, kod: 'PAROLA_KISA' });
-    }
+    const politika = await guvenlik.parolaPolitikasiHata(pool, yeni_parola);
+    if (politika) return res.status(400).json(politika);
     const r = await pool.query(`SELECT * FROM users WHERE user_code=$1`, [hedefKod]);
     const hedef = r.rows[0];
     const kendisi = hedef && hedef.id === actor.id;
@@ -325,13 +354,102 @@ router.post('/parola-ayarla', async (req, res, next) => {
       return res.status(403).json({ hata: 'Mevcut parola hatalı.' });
     }
     await pool.query(
-      `UPDATE users SET password_hash=$1, refresh_token_hash=NULL WHERE id=$2`,
+      `UPDATE users SET password_hash=$1, refresh_token_hash=NULL, password_changed_at=now(),
+              failed_login_count=0, locked_until=NULL WHERE id=$2`,
       [hashParola(yeni_parola), hedef.id]
     );
     res.json({ ok: true, user_code: hedef.user_code });
   } catch (err) {
     next(err);
   }
+});
+
+/** MFA ve hesap kilidi yönetimi (oturum gerekir) */
+function oturumluKullanici(req, res) {
+  if (!req.user?.id) {
+    res.status(401).json({ hata: 'Oturum açın.' });
+    return null;
+  }
+  return req.user;
+}
+
+router.get('/mfa/durum', async (req, res, next) => {
+  try {
+    const actor = oturumluKullanici(req, res);
+    if (!actor) return;
+    const r = await pool.query('SELECT mfa_enabled FROM users WHERE id=$1', [actor.id]);
+    res.json({ mfa_etkin: Boolean(r.rows[0]?.mfa_enabled) });
+  } catch (err) { next(err); }
+});
+
+router.post('/mfa/kur', async (req, res, next) => {
+  try {
+    const actor = oturumluKullanici(req, res);
+    if (!actor) return;
+    const secret = guvenlik.yeniMfaSecret();
+    await pool.query('UPDATE users SET mfa_pending_secret=$2 WHERE id=$1', [actor.id, secret]);
+    res.json({ secret, otpauth_url: guvenlik.otpauthUrl({ userCode: actor.user_code, secret }), not: 'Kimlik doğrulayıcı uygulamaya ekleyin, ardından /auth/mfa/etkinlestir ile 6 haneli kodu doğrulayın.' });
+  } catch (err) { next(err); }
+});
+
+router.post('/mfa/etkinlestir', async (req, res, next) => {
+  try {
+    const actor = oturumluKullanici(req, res);
+    if (!actor) return;
+    const r = await pool.query('SELECT mfa_pending_secret FROM users WHERE id=$1', [actor.id]);
+    const secret = r.rows[0]?.mfa_pending_secret;
+    if (!secret) return res.status(400).json({ hata: 'Önce /auth/mfa/kur çağrılmalı.', kod: 'MFA_KURULUM_YOK' });
+    if (!guvenlik.totpDogrula(secret, req.body?.kod)) {
+      return res.status(400).json({ hata: 'Doğrulama kodu hatalı.', kod: 'MFA_HATALI' });
+    }
+    await pool.query('UPDATE users SET mfa_enabled=TRUE, mfa_secret=$2, mfa_pending_secret=NULL WHERE id=$1', [actor.id, secret]);
+    res.json({ ok: true, mfa_etkin: true });
+  } catch (err) { next(err); }
+});
+
+router.post('/mfa/kapat', async (req, res, next) => {
+  try {
+    const actor = oturumluKullanici(req, res);
+    if (!actor) return;
+    const r = await pool.query('SELECT password_hash, mfa_secret, mfa_enabled FROM users WHERE id=$1', [actor.id]);
+    const u = r.rows[0];
+    if (!u?.mfa_enabled) return res.json({ ok: true, mfa_etkin: false });
+    if (!dogrulaParola(req.body?.parola || '', u.password_hash || '') || !guvenlik.totpDogrula(u.mfa_secret, req.body?.kod)) {
+      return res.status(403).json({ hata: 'Parola veya doğrulama kodu hatalı.', kod: 'MFA_KAPATMA_REDDEDILDI' });
+    }
+    await pool.query('UPDATE users SET mfa_enabled=FALSE, mfa_secret=NULL, mfa_pending_secret=NULL WHERE id=$1', [actor.id]);
+    res.json({ ok: true, mfa_etkin: false });
+  } catch (err) { next(err); }
+});
+
+/** Yönetici: kullanıcının MFA kaydını sıfırlar (cihaz kaybı) */
+router.post('/mfa/sifirla', async (req, res, next) => {
+  try {
+    const actor = oturumluKullanici(req, res);
+    if (!actor) return;
+    if (!isAdminUser(actor)) return res.status(403).json({ hata: 'Yalnız yönetici.', kod: 'YETKI_YOK' });
+    const r = await pool.query(
+      `UPDATE users SET mfa_enabled=FALSE, mfa_secret=NULL, mfa_pending_secret=NULL, refresh_token_hash=NULL WHERE user_code=$1 RETURNING user_code`,
+      [String(req.body?.user_code || '')],
+    );
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Kullanıcı yok.' });
+    res.json({ ok: true, user_code: r.rows[0].user_code });
+  } catch (err) { next(err); }
+});
+
+/** Yönetici: kilitli hesabı açar */
+router.post('/hesap-kilidi-ac', async (req, res, next) => {
+  try {
+    const actor = oturumluKullanici(req, res);
+    if (!actor) return;
+    if (!isAdminUser(actor)) return res.status(403).json({ hata: 'Yalnız yönetici.', kod: 'YETKI_YOK' });
+    const r = await pool.query(
+      `UPDATE users SET failed_login_count=0, locked_until=NULL WHERE user_code=$1 RETURNING user_code`,
+      [String(req.body?.user_code || '')],
+    );
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Kullanıcı yok.' });
+    res.json({ ok: true, user_code: r.rows[0].user_code });
+  } catch (err) { next(err); }
 });
 
 module.exports = router;

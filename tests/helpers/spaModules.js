@@ -64,7 +64,14 @@ function extractSpaModules(appJsPath = path.join(__dirname, '..', '..', 'public'
     sectionScreenIds: (m.sections || []).flatMap((s) => s.screenIds || []),
     screens: (m.screens || [])
       .filter((s) => s && s.id)
-      .map((s) => ({ id: s.id, endpoint: typeof s.endpoint === 'string' ? s.endpoint : null })),
+      .map((s) => ({
+        id: s.id,
+        endpoint: typeof s.endpoint === 'string' ? s.endpoint : null,
+        crud: s.crud,
+        readOnly: s.readOnly,
+        noDetail: s.noDetail,
+        listActions: Array.isArray(s.listActions) ? s.listActions : undefined,
+      })),
   }));
 }
 

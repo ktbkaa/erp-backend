@@ -1,11 +1,17 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
+const { companyIdFromReq } = require('../src/utils/firmaScope');
 
 router.get('/', async (req, res, next) => {
   try {
     const params = [];
     const where = [];
+    const firmaId = companyIdFromReq(req) || Number(req.query.company_id) || null;
+    if (firmaId) {
+      params.push(firmaId);
+      where.push(`COALESCE(u.company_id, e.company_id) = $${params.length}`);
+    }
     if (req.query.order_id) {
       params.push(Number(req.query.order_id));
       where.push(`u.order_id = $${params.length}`);
@@ -35,10 +41,13 @@ router.post('/', async (req, res, next) => {
   try {
     const { order_id, rejection_reason_id, quantity, description, corrective_action } = req.body || {};
     if (!order_id) return res.status(400).json({ hata: 'order_id zorunlu.' });
+    const emir = await pool.query('SELECT company_id FROM qc_orders WHERE id=$1', [order_id]);
+    if (!emir.rows[0]) return res.status(404).json({ hata: 'Kalite emri bulunamadı.' });
+    const firmaId = emir.rows[0].company_id || companyIdFromReq(req) || req.body?.company_id || null;
     const r = await pool.query(
-      `INSERT INTO qc_nonconformances (order_id, rejection_reason_id, quantity, description, corrective_action, status)
-       VALUES ($1,$2,$3,$4,$5,'Acik') RETURNING *`,
-      [order_id, rejection_reason_id || null, quantity || null, description || null, corrective_action || null]
+      `INSERT INTO qc_nonconformances (order_id, rejection_reason_id, quantity, description, corrective_action, status, company_id)
+       VALUES ($1,$2,$3,$4,$5,'Acik',$6) RETURNING *`,
+      [order_id, rejection_reason_id || null, quantity || null, description || null, corrective_action || null, firmaId]
     );
     res.status(201).json(r.rows[0]);
   } catch (err) {

@@ -773,6 +773,18 @@ async function calculateMrp(pool, {
 
     const visitedExplosion = new Set();
     let explodeCount = 0;
+    // Üst mamulün eldeki stoku ve planlı üretimi, alt bileşen ihtiyacı patlatılmadan önce netlenir:
+    // havuz = eldeki + planlı üretim − emniyet. Aynı kalem birden çok işte geçerse havuz sırayla tüketilir.
+    const netHavuz = new Map();
+    const havuzAl = (id) => {
+        if (!netHavuz.has(id)) {
+            const st = stokMap.get(id);
+            let emn = st ? num(st.safety_stock) : 0;
+            if (p.ignore_safety_stock) emn = 0;
+            netHavuz.set(id, (kullanilabilir.get(id) || 0) + (planUretim.get(id) || 0) - emn);
+        }
+        return netHavuz.get(id);
+    };
     while (queue.length) {
         const job = queue.shift();
         const key = `${job.stokId}:${job.qty}:${job.depth}`;
@@ -780,7 +792,15 @@ async function calculateMrp(pool, {
         visitedExplosion.add(key);
 
         const covered = job.depth === 0 ? (openWoRemaining.get(String(job.stokId)) || 0) : 0;
-        const explodeQty = Math.max(0, num(job.qty) - covered);
+        let isQty = num(job.qty);
+        let havuz = havuzAl(String(job.stokId));
+        if (havuz < 0) {
+            isQty += -havuz;
+            havuz = 0;
+        }
+        const kullan = Math.min(Math.max(havuz, 0), isQty);
+        netHavuz.set(String(job.stokId), havuz - kullan);
+        const explodeQty = Math.max(0, isQty - kullan - covered);
         if (explodeQty <= 0) continue;
         const children = pickBomLinesForQty(bomByParent.get(String(job.stokId)) || [], explodeQty);
         if (!children.length && p.bulk_explode_warning === 'uyar') {

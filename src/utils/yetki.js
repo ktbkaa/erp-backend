@@ -60,6 +60,8 @@ async function getUser(clientOrPool, kullaniciKodu) {
 }
 
 function reqUserCode(req) {
+    // Doğrulanmış kimlik (JWT / soft oturum) varsa istemci başlığı veya gövdesi asla kimliği belirlemez.
+    if (req.user?.user_code) return req.user.user_code;
     return (
         req.get?.('x-kullanici-kodu') ||
         req.headers?.['x-kullanici-kodu'] ||

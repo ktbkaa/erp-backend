@@ -51,6 +51,8 @@ function sanitizeRow(row) {
   const out = { ...row };
   delete out.password_hash;
   delete out.refresh_token_hash;
+  delete out.mfa_secret;
+  delete out.mfa_pending_secret;
   if (out.parola_var === undefined && row.password_hash !== undefined) {
     out.parola_var = Boolean(row.password_hash);
   }

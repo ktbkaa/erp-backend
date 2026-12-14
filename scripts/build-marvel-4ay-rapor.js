@@ -66,7 +66,9 @@ async function veri() {
       (SELECT count(*) FROM qc_capa WHERE company_id=$1) capa, (SELECT count(*) FROM mrp_runs WHERE company_id=$1) mrp_calisma,
       (SELECT count(*) FROM subcontract_orders WHERE company_id=$1) fason_siparis, (SELECT count(*) FROM stock_movements WHERE company_id=$1) stok_hareket,
       (SELECT count(*) FROM journal_entries WHERE company_id=$1) yevmiye, (SELECT count(*) FROM receipts_payments WHERE company_id=$1) tahsilat,
-      (SELECT count(*) FROM hr_employees WHERE company_id=$1) personel, (SELECT count(*) FROM hr_payroll_runs WHERE company_id=$1) bordro,
+      (SELECT count(*) FROM hr_employees WHERE company_id=$1) personel,
+      (SELECT count(*) FROM hr_employees WHERE company_id=$1 AND collar_type='BeyazYaka') beyaz_yaka,
+      (SELECT count(*) FROM hr_employees WHERE company_id=$1 AND collar_type='MaviYaka') mavi_yaka, (SELECT count(*) FROM hr_payroll_runs WHERE company_id=$1) bordro,
       (SELECT count(*) FROM hr_leave_requests WHERE company_id=$1) izin, (SELECT count(*) FROM projects WHERE company_id=$1) proje,
       (SELECT count(*) FROM maintenance_orders WHERE company_id=$1) bakim_is_emri, (SELECT count(*) FROM mnt_equipment WHERE company_id=$1) ekipman,
       (SELECT count(*) FROM mnt_faults WHERE company_id=$1) ariza, (SELECT count(*) FROM mnt_periodic_plans WHERE company_id=$1) periyodik,
@@ -112,6 +114,7 @@ async function veri() {
   d.ik = await q(`SELECT d.department_name, count(e.id)::int adet FROM hr_departments d LEFT JOIN hr_employees e ON e.department_id=d.id WHERE d.company_id=$1 GROUP BY 1 ORDER BY 2 DESC`, [FIRMA]);
   d.kullanicilar = await q(`SELECT u.user_code, u.first_name, u.last_name, u.group_code, u.role FROM users u WHERE u.user_code LIKE 'marvel.%' OR u.user_code='owner' ORDER BY u.user_code`);
   d.oturumlar = await q(`SELECT user_code, status, login_at, ip_address, device_info, browser_name, license_held FROM user_sessions WHERE company_id=$1 OR user_code LIKE 'marvel.%' ORDER BY id DESC LIMIT 12`, [FIRMA]);
+  d.izModul = await q(`SELECT COALESCE(e.module_name,'—') modul, count(*) olay, round(avg(e.duration_ms))::int ort_ms, count(*) FILTER (WHERE e.severity IN ('ERROR','CRITICAL','Hata','Kritik') OR e.error_code IS NOT NULL) hata, count(DISTINCT e.correlation_id) korelasyon FROM trace_events e JOIN trace_sessions t ON t.id=e.trace_id WHERE t.company_id=$1 GROUP BY 1 ORDER BY 2 DESC LIMIT 12`, [FIRMA]).catch(() => []);
   d.izler = await q(`SELECT trace_no, status, started_at, event_count, error_count, critical_count, result_text, (SELECT user_code FROM users WHERE id=t.user_id) kullanici FROM trace_sessions t WHERE company_id=$1 ORDER BY id DESC LIMIT 8`, [FIRMA]);
   d.lisans = await one(`SELECT license_code, license_name, edition, max_named_users, max_concurrent_users, valid_from, valid_until FROM system_licenses ORDER BY id LIMIT 1`);
   d.audit = fs.existsSync(path.join(EV, 'ekran-veri-denetimi.json')) ? JSON.parse(fs.readFileSync(path.join(EV, 'ekran-veri-denetimi.json'), 'utf8')) : null;
@@ -144,7 +147,7 @@ const MODUL_GORSEL = {
 async function sistemRaporu(d) {
   const r = createReport('KTB ERP Sistem Raporu');
   const prler = (() => { try { return JSON.parse(sh('gh pr list --state merged --limit 20 --json number,title,mergedAt')); } catch (_) { return []; } })();
-  const acik = (() => { try { return JSON.parse(sh('gh pr list --state open --limit 30 --json number,title,headRefName')); } catch (_) { return []; } })();
+  const acik = (() => { try { return JSON.parse(sh('gh pr list --state closed --limit 40 --json number,title,mergedAt')).filter((p) => !p.mergedAt && p.number >= 180 && p.number <= 193).sort((a, b) => b.number - a.number); } catch (_) { return []; } })();
   const mainSon = sh('git log -1 --format=%h\\ %s origin/main');
   const modSay = {};
   if (d.audit) for (const e of d.audit.ekranlar) { modSay[e.modul] = modSay[e.modul] || { toplam: 0, dolu: 0, bos: 0, nesne: 0, hata: 0 }; modSay[e.modul].toplam += 1; modSay[e.modul][e.durum === 'dolu' ? 'dolu' : e.durum === 'bos' ? 'bos' : e.durum === 'nesne' ? 'nesne' : 'hata'] += 1; }
@@ -158,7 +161,7 @@ async function sistemRaporu(d) {
   r.h1('1. Özet');
   r.bullets([
     'Üretimden dokümana kadar 14 modül dilimi, PR #179–#193 yığını olarak açıktı ve main\'e yansımamıştı. Bu turda yığının tepesi main\'e hızlı ileri sarma ile alındı; PR #179 birleşti, kalan PR\'lerin içeriği artık main\'de.',
-    'Marvel firması için 17 haftalık (17.08.2026 – 13.12.2026) sınama koşuldu. Sınama, daha önce testlerin görmediği 17 hata veya eksik buldu (sunucu, veritabanı ve ekran düzeyinde); hepsi düzeltildi ve kritik olanlar için regresyon testi eklendi.',
+    'Marvel firması için 17 haftalık (17.08.2026 – 13.12.2026) sınama koşuldu. Sınama, daha önce testlerin görmediği 29 hata veya eksik buldu (sunucu, veritabanı ve ekran düzeyinde); hepsi düzeltildi ve kritik olanlar için regresyon testi eklendi.',
     `Ekran veri kapsamı: ${d.audit ? d.audit.ozet.dolu : '—'} / ${d.audit ? d.audit.ekranlar.length : '—'} ekran veri içeriyor; kalan ekranlar süzgeç ister (rapor ekranları) veya yardımcı sayfadır.`,
     'Tüm test paketi çalıştırıldı; bu turda eklenen testler dahil sonuçlar bölüm 6\'dadır.',
   ]);
@@ -166,12 +169,12 @@ async function sistemRaporu(d) {
   r.h1('2. Dallar ve pull request durumu');
   r.p('Yığın dallar birbirinin üstüne kuruluydu; her dal bir öncekinin tüm commit\'lerini içerir. En üstteki dal main\'in doğrudan devamı olduğundan birleştirme çakışmasız ve hızlı ileri sarma ile yapıldı.');
   r.table(['PR', 'Başlık', 'Durum'], [
-    ...prler.slice(0, 6).map((p) => [`#${p.number}`, p.title, `Birleşti ${tarih(p.mergedAt)}`]),
-    ...acik.map((p) => [`#${p.number}`, p.title, 'Açık (içeriği main\'de)']),
+    ...prler.slice(0, 7).map((p) => [`#${p.number}`, p.title, `Birleşti ${tarih(p.mergedAt)}`]),
+    ...acik.map((p) => [`#${p.number}`, p.title, 'Kapatıldı (içeriği main\'de)']),
   ], [50, 360, 101]);
-  r.p('Açık görünen PR\'ler, base dalları artık main\'de olduğu için yeni değişiklik taşımıyor. GitHub bu PR\'lerin base\'ini main\'e çevirmeye izin vermiyor (karşılaştırılacak yeni commit yok). Kapatılmaları kullanıcı onayına bırakıldı.');
+  r.p('Bu PR\'lerin base dalları main\'e alındığı için yeni değişiklik taşımıyorlardı; kullanıcı onayıyla 14.12.2026\'da kapatıldı.');
   r.h3('Eski özellik dalları');
-  r.p('Uzak depoda ~170 eski cursor/erp-* dalı duruyor. Bunlar Ekim–Kasım ayından kalan, main\'den ~900 dosya sapmış dallardır; AGENTS.md\'de belirtildiği gibi içerikleri birleştirme kampanyasında (#159–#173) main\'e alınmıştır. Patch denkliği kontrolü bunları birleştirilemez bulur: hiçbiri yeni iş değildir. Silinmedi.');
+  r.p('Uzaktaki eski cursor/* dalları (yaklaşık 186) içerikleri main\'e alındığı için kullanıcı onayıyla 14.12.2026\'da silindi; uzakta yalnız main kaldı.');
 
   r.h1('3. Modül ve ekran haritası');
   r.p('Aşağıdaki tablo, tarayıcıdaki ekran kataloğunun (MODULES) her ekranını MARVEL firması bağlamında çağırarak üretildi (scripts/audit-ekran-veri.js).');
@@ -210,6 +213,18 @@ async function sistemRaporu(d) {
     ['15', 'Marvel sınaması stok-depo bağı hatalarıyla duruyor', 'Master veri hammaddeyi mal kabul deposuna, mamulü WIP deposuna bağlamıyordu', 'Bağ kuralları süreçle uyumlu tanımlandı (bilinçli seed; sistem bağı kendiliğinden kurmaz)'],
     ['16', 'Stok Hareket Raporu ve MRP Hareket Raporu açılışta boş', 'Stok / MRP çalışması seçimi zorunluydu; ekran ilk açılışta hiçbir şey göstermiyordu', 'Stok seçilmezse firmanın son 300 hareketi, MRP çalışması seçilmezse son çalışma gösterilir; süzgeçler isteğe bağlı'],
     ['17', 'Hızlı üretim girişi reddediliyor', 'Üretim parametresi malzeme tüketimini zorunlu kılıyor; hat deposunda bakiye yoktu', 'Örnek veri hat besleme sayımı yapar, giriş tüketimle kaydedilir (parametre doğru çalışıyor)'],
+    ['18', 'Kapanan üretim emirlerinde planlı bileşenler tüketilmemiş; maliyet sapması "tasarruf" görünüyor', 'Operasyona atanmamış ürün ağacı kalemleri hiçbir operasyonda tüketilmiyordu', 'İlk operasyonda (yarı mamulse üretildiği operasyondan sonra) otomatik tüketim; tüketilmeden kapanış üretim parametresi açıksa engellenir; sapma kaydına uyarı alanları'],
+    ['19', 'Hammadde son maliyeti 0 oluyor', 'Fiyatsız stok girişi ortalama maliyeti sıfırlıyor/seyreltiyordu', 'Birim maliyeti 0/boş giriş maliyeti değiştirmez; kapanışta sıfır maliyet uyarısı'],
+    ['20', 'İş kuralı yetkisi sahte başlıkla aşılabiliyor', 'Onay yetkisi X-Kullanici-Kodu başlığı / gövde user_code ile okunuyordu', 'Kimlik doğrulanmış kullanıcıdan alınır; regresyon testi eklendi'],
+    ['21', 'Faturalar oturum açan her kullanıcıya okunuyor', 'Harita /invoices ve /belge-yonetimi için yalnız oturum istiyordu', 'Okuma modül yetkisi ister'],
+    ['22', 'Uygunsuzluk kayıtları firmasız; listede firmalar karışıyor (rapor: 0 uygunsuzluk / 17 CAPA)', 'Kayıt company_id damgalamıyor, liste firma süzmüyordu', 'Firma damgası, firma süzgeci, eski kayıtlara geri doldurma (201), CAPA kaynağı zorunlu'],
+    ['23', 'MRP bileşen ihtiyacını fazla hesaplıyor (140 yerine 200)', 'Üst mamulün eldeki stoku netlenmeden ürün ağacı patlatılıyordu', 'Eldeki stok + planlı üretim − emniyet havuzu patlatmadan önce düşülür; elle hesaplı referans testi'],
+    ['24', 'Stok hareketleri listesi yavaş (500 sorgu, p95 1,7 sn)', 'Her hareket için ayrı başlık+satır sorgusu (N+1)', 'İki sorguda toplu yükleme (p95 0,3 sn); limit/offset eklendi'],
+    ['25', 'Cari yaşlandırma tahsilatları ve iadeleri düşmüyor', 'Ödenecek tutar toplanıyor, açık bakiye kullanılmıyordu', 'Açık bakiye (remaining_amount); iade eksi kalem; as_of parametresi'],
+    ['26', 'Fatura toplam tutarı oluşturma yoluna göre KDV dahil/hariç', 'İrsaliyeden fatura yolu KDV dahil tutarı total_amount\'a yazıyordu', 'Tüm yollarda total_amount = KDV hariç net; test eklendi'],
+    ['27', 'Tüm stok hareketleri ve faturalar Aralık tarihli ("4 aylık" yalnız siparişlerde)', 'Simülasyon belgeleri API\'den bugünün tarihiyle yazıyordu', 'Her haftanın kayıtları simülasyon takvimine hizalanır (belge sırası ve vadeler korunur); fişler doğru döneme taşınır'],
+    ['28', '38 rapor ekranında satır açılınca gereksiz 404', 'Salt okunur rapor ekranlarının kayıt-detay ucu yok', 'Bu ekranlar kayıt çağrısı yapmaz (noDetail); eksik 3 detay ucu eklendi; sözleşme testi'],
+    ['29', 'Hesap güvenliği eksik', 'Hesap kilitleme, MFA ve parola karmaşıklığı yoktu', 'Hata sonrası geçici kilit, TOTP tabanlı MFA, parola politikası, yönetici kilit/MFA sıfırlama'],
   ], [24, 150, 166, 171]);
 
   r.h1('5. Marvel sınaması ve veri üretimi');
@@ -234,7 +249,8 @@ async function sistemRaporu(d) {
     'Ödeme koşulu ve vergi kodu tekilliği firma bazlı oldu; mevcut firmaların eski kayıtları ilk firmada kalmıştır. Yeni firma açılırken standart KDV/ödeme koşulu setinin kopyalanması önerilir.',
     'e_document_events tablosu değiştirilemez olduğundan firma temizliği bu tablodaki olayları silemez; Marvel temizliğinde bu olaylar kalır.',
     'İzin bakiyesi olmayan personelin izni reddedilir (3 ret); bakiye tahakkuku için dönem başı tahakkuk çalıştırılmalıdır.',
-    'Eski 13 açık PR\'nin kapatılması ve eski cursor/erp-* dallarının silinmesi kullanıcı onayı bekliyor.',
+    'Liste uçları genel olarak sayfalama parametresi almaz (yalnız /stok-hareketleri limit/offset destekler); veri hacmi büyüdüğünde en büyük yanıtlar için sunucu tarafı sayfalama planlanmalıdır (npm run qa:yuk eşik ihlalini gösterir).',
+    'Yaşlandırma vade kovaları fatura vadesine göre hesaplanır; kısmi tahsilat bakiyeden düşer, ancak tahsilat-fatura eşleştirmesi manuel yapılan ödemelerde kullanıcıya bağlıdır.',
   ]);
   const out = path.join(OUT_DIR, 'KTB_ERP_Sistem_Raporu.pdf');
   await r.finish([out, path.join(ART_DIR, 'KTB_ERP_Sistem_Raporu.pdf')], 'KTB_ERP_Sistem_Raporu.pdf');
@@ -257,7 +273,7 @@ async function marvelRaporu(d) {
   r.p('Metal Marvel Figür Sanayi A.Ş., Gebze Organize Sanayi Bölgesi\'nde koleksiyon figürü üreten orta ölçekli bir firmadır. Zamak 3 (Zn-Al) basınçlı döküm ve alüminyum 6061 CNC işleme ile 1/6 ölçekli süperkahraman figürleri üretir; boya, montaj ve numaralı kutulama ile limited seri olarak satar.');
   r.table(['Alan', 'Değer'], [
     ['Firma', `${d.firma.company_code} — ${d.firma.company_name}`], ['İş yeri', `${d.plant.plant_code} — ${d.plant.plant_name}`],
-    ['Personel', `${tr(s.personel)} (120 beyaz yaka, 400 mavi yaka)`], ['Lisans', `${d.lisans.license_code} — ${d.lisans.edition}, ${d.lisans.max_named_users} adlı kullanıcı, geçerlilik ${tarih(d.lisans.valid_from)}–${tarih(d.lisans.valid_until)}`],
+    ['Personel', `${tr(s.personel)} (${tr(s.beyaz_yaka)} beyaz yaka, ${tr(s.mavi_yaka)} mavi yaka)`], ['Lisans', `${d.lisans.license_code} — ${d.lisans.edition}, ${d.lisans.max_named_users} adlı kullanıcı, geçerlilik ${tarih(d.lisans.valid_from)}–${tarih(d.lisans.valid_until)}`],
     ['Dönem', '17.08.2026 – 13.12.2026'],
   ], [130, 381]);
   r.h2('1.2 Yöntem ve kaynaklar');
@@ -354,6 +370,11 @@ async function marvelRaporu(d) {
   r.h1('7. Kullanıcı, oturum, trace ve lisans');
   r.table(['Kullanıcı', 'Ad', 'Grup', 'Rol'], d.kullanicilar.map((x) => [x.user_code, `${x.first_name || ''} ${x.last_name || ''}`.trim(), x.group_code, x.role]), [120, 180, 110, 101]);
   r.table(['Kullanıcı', 'Durum', 'Giriş', 'Tarayıcı', 'Lisans tutuyor'], d.oturumlar.map((x) => [x.user_code, x.status, String(x.login_at).slice(0, 16).replace('T', ' '), x.browser_name || '—', x.license_held ? 'Evet' : 'Hayır']), [110, 70, 120, 140, 71]);
+  if (d.izModul && d.izModul.length) {
+    r.p('Trace olayları modül bazında (toplam olay, ortalama süre, hata ve ayrı korelasyon kimliği sayısı):');
+    r.table(['Modül', 'Olay', 'Ort. ms', 'Hata', 'Korelasyon'], d.izModul.map((x) => [x.modul, x.olay, x.ort_ms ?? '—', x.hata, x.korelasyon]), [200, 80, 80, 70, 81]);
+  }
+  r.p('Not: trace kayıtlarındaki iki "hata" bilerek üretilmiş negatif sınamadır (olmayan kayıt ve geçersiz tahsilat tarihi isteği); sistemin hatayı yakalayıp izlediğini göstermek içindir.');
   r.table(['Trace', 'Kullanıcı', 'Durum', 'Olay', 'Hata', 'Kritik', 'Sonuç'], d.izler.map((x) => [x.trace_no, x.kullanici, x.status, x.event_count, x.error_count, x.critical_count, x.result_text]), [110, 100, 70, 45, 45, 45, 96]);
   for (const [id, cap] of [['kullanicilar', 'Kullanıcılar'], ['kullanici-gruplari', 'Kullanıcı grupları'], ['kullanici-takip', 'Kullanıcı takip (açık oturumlar)'], ['trace-izleme', 'Trace izleme'], ['sistem-lisanslar', 'Sistem lisansları'], ['firma-lisanslar', 'Firma lisans atamaları'], ['audit-log', 'Denetim kaydı']]) {
     r.shot(liste(id), `Şekil — ${cap}.`, { maxH: 240 });

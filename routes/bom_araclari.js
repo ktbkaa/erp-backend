@@ -378,6 +378,23 @@ router.get('/malzeme-degisikligi', async (req, res) => {
     }
 });
 
+router.get('/malzeme-degisikligi/:id', async (req, res) => {
+    try {
+        const r = await pool.query(
+            `SELECT l.*, l.id AS islem_kodu, e.item_code AS old_item_code, n.item_code AS yeni_stok_kodu
+             FROM bom_change_logs l
+             LEFT JOIN items e ON e.id = l.old_item_id
+             LEFT JOIN items n ON n.id = l.new_item_id
+             WHERE l.id = $1`,
+            [Number(req.params.id)],
+        );
+        if (!r.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+        res.json(r.rows[0]);
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+});
+
 router.post('/malzeme-degisikligi', async (req, res) => {
     try {
         const { eski_stok_id, yeni_stok_id, agac_id, description } = req.body;
