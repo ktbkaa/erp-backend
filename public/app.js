@@ -1556,6 +1556,26 @@ const MODULES = [
         screenIds: ['transfer-emirleri', 'sayim-belgeleri', 'stok-depo'],
       },
       {
+        id: 'stok-islemleri',
+        title: 'Stok İşlemleri',
+        screenIds: ['stok-transfer', 'stok-donusturme'],
+      },
+      {
+        id: 'depo-raf',
+        title: 'Depo / Raf Yönetimi',
+        screenIds: ['depo-raf-yonetimi', 'saha-depo-operasyon'],
+      },
+      {
+        id: 'ambalaj',
+        title: 'Ambalaj Yönetimi',
+        screenIds: ['ambalaj-tipleri', 'palet-yonetimi'],
+      },
+      {
+        id: 'stok-maliyet',
+        title: 'Stok Maliyetleme',
+        screenIds: ['maliyet-kurallari', 'stok-maliyetlendirme', 'stok-maliyet-izleme'],
+      },
+      {
         id: 'parti-seri',
         title: 'Parti, Seri ve Rezervasyon',
         screenIds: ['stok-partileri', 'stok-serileri', 'stok-rezervasyonlari', 'stok-ikame'],
@@ -2289,6 +2309,369 @@ const MODULES = [
         detailFields: [],
         detailKey: null,
         detailAsFields: true,
+      },
+      {
+        id: 'stok-transfer',
+        techId: 'INV-XFER2-SCR-001',
+        businessNameEn: 'StockTransferVoucherScreen',
+        title: 'Depolar Arası Transfer',
+        endpoint: '/stok-islemleri',
+        listEndpoint: '/stok-islemleri?movement_type=TRANSFER',
+        createEndpoint: '/stok-islemleri/transfer',
+        crud: true,
+        codeField: 'document_no',
+        nameField: 'movement_type',
+        numeratorSeri: 'STOK_ISLEM',
+        toolbarExtras: [{ id: 'etiket-yazdir', label: 'Etiket Yazdır', action: 'etiketYazdir' }],
+        filters: [
+          { key: 'document_no', label: 'Fiş no' },
+          { key: 'status', label: 'Durum' },
+        ],
+        columns: [
+          { key: 'document_no', label: 'Fiş', mono: true },
+          { key: 'movement_date', label: 'Tarih' },
+          { key: 'source_warehouse_id', label: 'Kaynak' },
+          { key: 'target_warehouse_id', label: 'Hedef' },
+          { key: 'status', label: 'Durum' },
+        ],
+        masterFields: [
+          { key: 'document_no', label: 'Fiş no', code: true },
+          { key: 'movement_date', label: 'Tarih', type: 'date' },
+          { key: 'source_warehouse_id', label: 'Kaynak depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true },
+          { key: 'target_warehouse_id', label: 'Hedef depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true },
+          { key: 'container_barcode', label: 'Palet/koli barkodu' },
+          { key: 'description', label: 'Açıklama' },
+          { key: 'status', label: 'Durum', type: 'select', options: ['DRAFT', 'APPROVED', 'CANCELLED'], readOnly: true },
+        ],
+        detailFields: [
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
+          { key: 'uom_code', label: 'Birim' },
+          { key: 'lot_id', label: 'Parti', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no', dependsOn: 'item_id', filterKey: 'item_id' },
+          { key: 'source_bin_id', label: 'Kaynak raf', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code' },
+          { key: 'target_bin_id', label: 'Hedef raf', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code' },
+        ],
+        detailKey: 'lines',
+        detailSlots: 8,
+        defaults: { status: 'APPROVED', lines: [] },
+      },
+      {
+        id: 'stok-donusturme',
+        techId: 'INV-CONV-SCR-001',
+        businessNameEn: 'StockConversionScreen',
+        title: 'Stok Dönüştürme',
+        endpoint: '/stok-islemleri',
+        listEndpoint: '/stok-islemleri?movement_type=CONVERSION',
+        createEndpoint: '/stok-islemleri/donusturme',
+        crud: true,
+        codeField: 'document_no',
+        nameField: 'movement_type',
+        numeratorSeri: 'STOK_DONUSUM',
+        filters: [
+          { key: 'document_no', label: 'Fiş no' },
+          { key: 'status', label: 'Durum' },
+        ],
+        columns: [
+          { key: 'document_no', label: 'Fiş', mono: true },
+          { key: 'movement_date', label: 'Tarih' },
+          { key: 'status', label: 'Durum' },
+        ],
+        masterFields: [
+          { key: 'document_no', label: 'Fiş no', code: true },
+          { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true },
+          { key: 'movement_date', label: 'Tarih', type: 'date' },
+          { key: 'description', label: 'Açıklama' },
+        ],
+        detailSections: [
+          {
+            key: 'outputs',
+            title: 'Çıkan stoklar',
+            fields: [
+              { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+              { key: 'quantity', label: 'Miktar', type: 'number', required: true },
+              { key: 'lot_id', label: 'Parti', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no' },
+            ],
+          },
+          {
+            key: 'inputs',
+            title: 'Giren stoklar',
+            fields: [
+              { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+              { key: 'quantity', label: 'Miktar', type: 'number', required: true },
+              { key: 'cost_share_pct', label: 'Maliyet payı %', type: 'number' },
+            ],
+          },
+        ],
+        detailKey: 'outputs',
+        detailSlots: 6,
+        defaults: { outputs: [], inputs: [] },
+      },
+      {
+        id: 'depo-raf-yonetimi',
+        techId: 'WMS-BIN-SCR-001',
+        businessNameEn: 'WarehouseBinManagementScreen',
+        title: 'Depo & Raf Yönetimi',
+        endpoint: '/wms/raflar',
+        crud: true,
+        codeField: 'bin_code',
+        nameField: 'description',
+        toolbarExtras: [{ id: 'etiket-yazdir', label: 'Etiket Yazdır', action: 'etiketYazdir' }],
+        filters: [
+          { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', queryParam: true },
+          { key: 'bin_role', label: 'Rol' },
+        ],
+        columns: [
+          { key: 'warehouse_code', label: 'Depo', mono: true },
+          { key: 'bin_code', label: 'Raf', mono: true },
+          { key: 'bin_role', label: 'Rol' },
+          { key: 'zone_code', label: 'Zone' },
+          { key: 'aisle', label: 'Koridor' },
+          { key: 'rack', label: 'Raf sıra' },
+          { key: 'level', label: 'Seviye' },
+        ],
+        masterFields: [
+          { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true },
+          { key: 'bin_code', label: 'Raf kodu', required: true },
+          { key: 'bin_role', label: 'Rol', type: 'select', options: ['RECEIVING', 'STORAGE', 'PICKING', 'DISPATCH', 'QUARANTINE'] },
+          { key: 'zone_code', label: 'Zone' },
+          { key: 'aisle', label: 'Koridor' },
+          { key: 'rack', label: 'Raf' },
+          { key: 'level', label: 'Seviye' },
+          { key: 'description', label: 'Açıklama' },
+          { key: 'is_active', label: 'Aktif', type: 'checkbox' },
+        ],
+        detailFields: [],
+        detailKey: null,
+        detailAsFields: true,
+        contextMenu: [
+          { id: 'raf-icerik', label: 'Raf içeriği', openEndpoint: '/wms/raflar/{id}/icerik' },
+          { id: 'raf-tasi', label: 'Başka rafa taşı', openScreen: 'saha-depo-operasyon' },
+        ],
+        defaults: { bin_role: 'STORAGE', is_active: true },
+      },
+      {
+        id: 'saha-depo-operasyon',
+        techId: 'WMS-OPS-SCR-001',
+        businessNameEn: 'WarehouseFloorOpsScreen',
+        title: 'Saha Operasyon',
+        endpoint: '/wms/bekleyen-yerlestirmeler',
+        crud: false,
+        noDetail: true,
+        readOnly: false,
+        toolbarExtras: [{ id: 'etiket-yazdir', label: 'Etiket Yazdır', action: 'etiketYazdir' }],
+        filters: [
+          { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', queryParam: true },
+        ],
+        columns: [
+          { key: 'id', label: '#', mono: true },
+          { key: 'item_code', label: 'Stok', mono: true },
+          { key: 'item_name', label: 'Ad' },
+          { key: 'quantity', label: 'Miktar' },
+          { key: 'remaining_quantity', label: 'Kalan' },
+          { key: 'status', label: 'Durum' },
+        ],
+        formTabs: [
+          { id: 'yerlestirme', label: 'Mal Yerleştirme' },
+          { id: 'hazirlama', label: 'Sevk Emrinden Mal Hazırlama' },
+        ],
+        masterFields: [
+          { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true, tab: 'yerlestirme' },
+          { key: 'item_id', label: 'Stok / barkod', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true, tab: 'yerlestirme' },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true, tab: 'yerlestirme' },
+          { key: 'source_bin_id', label: 'Kaynak raf', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code', tab: 'yerlestirme' },
+          { key: 'target_bin_id', label: 'Hedef raf', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code', tab: 'yerlestirme' },
+          { key: 'task_id', label: 'Görev no', type: 'number', tab: 'yerlestirme' },
+          { key: 'pick_warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', tab: 'hazirlama' },
+          { key: 'pick_item_id', label: 'Stok / barkod', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', tab: 'hazirlama' },
+          { key: 'pick_quantity', label: 'Miktar', type: 'number', tab: 'hazirlama' },
+          { key: 'strategy', label: 'Strateji', type: 'select', options: ['FIFO', 'FEFO'], tab: 'hazirlama' },
+          { key: 'pick_task_id', label: 'Toplama görev', type: 'number', tab: 'hazirlama' },
+        ],
+        approveAction: { label: 'Yerleştir / Hazırla', path: '/wms/mal-yerlestirme' },
+        defaults: { strategy: 'FIFO' },
+      },
+      {
+        id: 'ambalaj-tipleri',
+        techId: 'INV-PKG-SCR-001',
+        businessNameEn: 'ContainerTypeScreen',
+        title: 'Ambalaj & Palet Tipleri',
+        endpoint: '/ambalaj/tipler',
+        crud: true,
+        codeField: 'type_code',
+        nameField: 'type_name',
+        filters: [
+          { key: 'type_code', label: 'Kod' },
+          { key: 'category', label: 'Kategori' },
+        ],
+        columns: [
+          { key: 'type_code', label: 'Kod', mono: true },
+          { key: 'type_name', label: 'Ad' },
+          { key: 'category', label: 'Kategori' },
+          { key: 'tare_weight', label: 'Dara' },
+          { key: 'max_weight', label: 'Azami' },
+          { key: 'barcode_prefix', label: 'Önek' },
+        ],
+        masterFields: [
+          { key: 'type_code', label: 'Tip kodu', required: true },
+          { key: 'type_name', label: 'Tip adı', required: true },
+          { key: 'category', label: 'Kategori', type: 'select', options: ['BOX', 'PALLET', 'CRATE'], required: true },
+          { key: 'tare_weight', label: 'Dara ağırlık', type: 'number' },
+          { key: 'max_weight', label: 'Azami ağırlık', type: 'number' },
+          { key: 'width_mm', label: 'Genişlik mm', type: 'number' },
+          { key: 'length_mm', label: 'Uzunluk mm', type: 'number' },
+          { key: 'height_mm', label: 'Yükseklik mm', type: 'number' },
+          { key: 'barcode_prefix', label: 'Barkod öneki' },
+          { key: 'is_active', label: 'Aktif', type: 'checkbox' },
+        ],
+        detailFields: [],
+        detailKey: null,
+        detailAsFields: true,
+        defaults: { category: 'BOX', is_active: true, tare_weight: 0 },
+      },
+      {
+        id: 'palet-yonetimi',
+        techId: 'INV-PLT-SCR-001',
+        businessNameEn: 'PalletContainerScreen',
+        title: 'Palet & Koli Yönetimi',
+        endpoint: '/ambalaj/konteynerler',
+        crud: true,
+        codeField: 'container_code',
+        nameField: 'barcode',
+        numeratorSeri: 'CONTAINER',
+        toolbarExtras: [{ id: 'etiket-yazdir', label: 'SSCC Etiket Yazdır', action: 'etiketYazdir' }],
+        filters: [
+          { key: 'barcode', label: 'Barkod' },
+          { key: 'status', label: 'Durum' },
+        ],
+        columns: [
+          { key: 'container_code', label: 'Kod', mono: true },
+          { key: 'barcode', label: 'SSCC', mono: true },
+          { key: 'type_code', label: 'Tip' },
+          { key: 'category', label: 'Kategori' },
+          { key: 'status', label: 'Durum' },
+          { key: 'warehouse_id', label: 'Depo' },
+        ],
+        masterFields: [
+          { key: 'container_code', label: 'Konteyner kodu', code: true },
+          { key: 'barcode', label: 'SSCC barkod', readOnly: true },
+          { key: 'container_type_id', label: 'Ambalaj tipi', type: 'lookup', lookup: 'ambalaj-tipleri', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code', required: true },
+          { key: 'parent_container_id', label: 'Üst palet', type: 'lookup', lookup: 'palet-yonetimi', valueKey: 'id', labelKey: 'barcode', codeKey: 'container_code' },
+          { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code' },
+          { key: 'bin_id', label: 'Raf', type: 'lookup', lookup: 'depo-gozleri', valueKey: 'id', labelKey: 'bin_code', codeKey: 'bin_code' },
+          { key: 'status', label: 'Durum', type: 'select', options: ['OPEN', 'SEALED', 'SHIPPED', 'UNPACKED'], readOnly: true },
+          { key: 'description', label: 'Açıklama' },
+        ],
+        detailFields: [
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'lot_id', label: 'Parti', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no' },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
+          { key: 'uom_code', label: 'Birim' },
+        ],
+        detailKey: 'items',
+        detailSlots: 8,
+        approveAction: { label: 'Kapat (SEALED)', path: '/ambalaj/konteynerler/{id}/kapat' },
+        defaults: { status: 'OPEN', items: [] },
+      },
+      {
+        id: 'maliyet-kurallari',
+        techId: 'INV-COST-RULE-SCR-001',
+        businessNameEn: 'CostMovementRuleScreen',
+        title: 'Maliyet Kuralları',
+        endpoint: '/maliyet/kurallar',
+        crud: true,
+        codeField: 'movement_code',
+        nameField: 'movement_name',
+        filters: [
+          { key: 'movement_code', label: 'Hareket kodu' },
+          { key: 'cost_effect', label: 'Etki' },
+        ],
+        columns: [
+          { key: 'movement_code', label: 'Kod', mono: true },
+          { key: 'movement_name', label: 'Ad' },
+          { key: 'cost_effect', label: 'Etki' },
+          { key: 'inventory_account_code', label: 'Stok hesap' },
+          { key: 'cogs_account_code', label: 'SMM hesap' },
+          { key: 'is_active', label: 'Aktif' },
+        ],
+        masterFields: [
+          { key: 'movement_code', label: 'Hareket kodu', required: true },
+          { key: 'movement_name', label: 'Hareket adı' },
+          { key: 'cost_effect', label: 'Maliyet etkisi', type: 'select', options: ['WEIGHTED_AVG_IN', 'MOVING_OUT', 'REVALUATION', 'NO_EFFECT'], required: true },
+          { key: 'inventory_account_code', label: 'Stok hesap kodu' },
+          { key: 'cogs_account_code', label: 'SMM hesap kodu' },
+          { key: 'variance_account_code', label: 'Fark hesap kodu' },
+          { key: 'is_active', label: 'Aktif', type: 'checkbox' },
+        ],
+        detailFields: [],
+        detailKey: null,
+        detailAsFields: true,
+        defaults: { cost_effect: 'NO_EFFECT', is_active: true },
+      },
+      {
+        id: 'stok-maliyetlendirme',
+        techId: 'INV-COST-RUN-SCR-001',
+        businessNameEn: 'PeriodicCostingScreen',
+        title: 'Dönemsel Maliyet & Muhasebeleştirme',
+        endpoint: '/maliyet/calismalar',
+        crud: false,
+        codeField: 'id',
+        nameField: 'costing_method',
+        filters: [
+          { key: 'status', label: 'Durum' },
+          { key: 'costing_method', label: 'Yöntem' },
+        ],
+        columns: [
+          { key: 'id', label: '#', mono: true },
+          { key: 'period_start', label: 'Başlangıç' },
+          { key: 'period_end', label: 'Bitiş' },
+          { key: 'costing_method', label: 'Yöntem' },
+          { key: 'status', label: 'Durum' },
+          { key: 'total_inventory_value', label: 'Stok değeri' },
+          { key: 'total_cogs', label: 'SMM' },
+        ],
+        masterFields: [
+          { key: 'period_start', label: 'Dönem başlangıç', type: 'date', required: true },
+          { key: 'period_end', label: 'Dönem bitiş', type: 'date', required: true },
+          { key: 'costing_method', label: 'Yöntem', type: 'select', options: ['WEIGHTED_AVG', 'FIFO'], required: true },
+          { key: 'status', label: 'Durum', readOnly: true },
+          { key: 'total_inventory_value', label: 'Stok değeri', type: 'number', readOnly: true },
+          { key: 'total_cogs', label: 'SMM', type: 'number', readOnly: true },
+          { key: 'anomalies_json', label: 'Anomaliler', readOnly: true },
+        ],
+        approveAction: { label: 'Maliyeti Hesapla', path: '/maliyet/hesapla' },
+        formActions: [
+          { label: 'Kilitle', path: '/maliyet/calismalar/{id}/kilitle' },
+          { label: 'Muhasebeleştir', path: '/maliyet/calismalar/{id}/muhasebelestir' },
+        ],
+        defaults: { costing_method: 'WEIGHTED_AVG' },
+      },
+      {
+        id: 'stok-maliyet-izleme',
+        techId: 'INV-COST-TRK-SCR-001',
+        businessNameEn: 'StockCostTrackingScreen',
+        title: 'Stok Maliyet İzleme',
+        endpoint: '/maliyet/izleme',
+        crud: false,
+        readOnly: true,
+        hideActions: true,
+        noDetail: true,
+        filters: [
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', queryParam: true },
+          { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', queryParam: true },
+          { key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true },
+          { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true },
+        ],
+        columns: [
+          { key: 'movement_date', label: 'Tarih' },
+          { key: 'movement_no', label: 'Hareket', mono: true },
+          { key: 'warehouse_code', label: 'Depo', mono: true },
+          { key: 'item_code', label: 'Stok', mono: true },
+          { key: 'direction', label: 'Yön' },
+          { key: 'quantity', label: 'Miktar' },
+          { key: 'unit_cost', label: 'Birim maliyet' },
+          { key: 'total_cost', label: 'Toplam' },
+          { key: 'walking_unit_cost', label: 'Yürüyen birim' },
+        ],
       },
     ],
   },
@@ -14023,6 +14406,92 @@ async function openAuthedPdf(path) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+async function openEtiketYazdirModal(screen, rec) {
+  const kindMap = {
+    'palet-yonetimi': 'container',
+    'depo-raf-yonetimi': 'bin',
+    'stok-karti': 'item',
+    'stok-transfer': 'item',
+    'saha-depo-operasyon': 'bin',
+  };
+  const kind = kindMap[screen.id] || 'item';
+  const id = rec?.id || rec?.item_id || rec?.container_id || null;
+  let overlay = document.getElementById('etiketYazdirModal');
+  if (!overlay) {
+    overlay = document.createElement('div');
+    overlay.id = 'etiketYazdirModal';
+    overlay.className = 'modal-overlay';
+    overlay.innerHTML = `
+      <div class="modal-card" role="dialog" aria-modal="true" style="max-width:520px">
+        <header class="modal-head"><strong>Etiket Yazdır</strong>
+          <button type="button" class="icon-btn" data-etiket-close aria-label="Kapat">×</button></header>
+        <div class="modal-body" id="etiketYazdirBody"></div>
+        <footer class="modal-foot" style="display:flex;gap:8px;justify-content:flex-end;padding:12px">
+          <button type="button" class="btn ghost" data-etiket-format="html">PDF / HTML</button>
+          <button type="button" class="btn primary" data-etiket-format="zpl">ZPL İndir</button>
+        </footer>
+      </div>`;
+    document.body.appendChild(overlay);
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay || e.target.closest('[data-etiket-close]')) overlay.hidden = true;
+    });
+    overlay.querySelectorAll('[data-etiket-format]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        try {
+          const format = btn.getAttribute('data-etiket-format');
+          const payload = overlay._etiketPayload || {};
+          const result = await api('/etiket/onizleme', {
+            method: 'POST',
+            body: JSON.stringify({ ...payload, format: format === 'html' ? 'html' : 'zpl' }),
+          });
+          if (format === 'zpl') {
+            const blob = new Blob([result.zpl || ''], { type: 'application/zpl' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = 'etiket.zpl'; a.click();
+            setTimeout(() => URL.revokeObjectURL(url), 30000);
+            toast('ZPL etiket indirildi');
+          } else {
+            const w = window.open('', '_blank', 'noopener');
+            if (w) { w.document.write(result.html || ''); w.document.close(); }
+          }
+        } catch (err) {
+          toast(err.message || 'Etiket alınamadı');
+        }
+      });
+    });
+  }
+  const body = overlay.querySelector('#etiketYazdirBody');
+  const payload = id
+    ? { kind, id: Number(id) }
+    : {
+      title: screen.title || 'Etiket',
+      lines: [
+        rec?.item_code ? `Stok: ${rec.item_code}` : null,
+        rec?.bin_code ? `Raf: ${rec.bin_code}` : null,
+        rec?.barcode ? `Barkod: ${rec.barcode}` : null,
+        rec?.document_no ? `Fiş: ${rec.document_no}` : null,
+      ].filter(Boolean),
+      barcode: rec?.barcode || rec?.bin_code || rec?.item_code || rec?.document_no || null,
+    };
+  overlay._etiketPayload = payload;
+  try {
+    const prev = await api('/etiket/onizleme', {
+      method: 'POST',
+      body: JSON.stringify({ ...payload, format: 'both' }),
+    });
+    body.innerHTML = `
+      <p><strong>${escapeHtml(prev.title || '')}</strong></p>
+      ${(prev.lines || []).map((l) => `<div>${escapeHtml(l)}</div>`).join('')}
+      ${prev.barcode ? `<pre style="margin-top:8px">${escapeHtml(prev.barcode)}</pre>` : ''}
+      <details style="margin-top:10px"><summary>ZPL önizleme</summary>
+        <pre style="white-space:pre-wrap;font-size:11px">${escapeHtml(prev.zpl || '')}</pre></details>`;
+  } catch (err) {
+    body.innerHTML = `<p class="error">${escapeHtml(err.message || 'Önizleme yok')}</p>`;
+  }
+  overlay.hidden = false;
+}
+
 async function openConvertDialog(act, rec, kind) {
   const dialog = act.dialog;
   if (!dialog) return {};
@@ -19196,6 +19665,8 @@ const LOOKUP_ENDPOINTS = {
   'hr-personel': '/hr-personel',
   'olcu-birimleri': '/olcu-birimleri?is_active=true',
   'depo-gozleri': '/depo-gozleri',
+  'ambalaj-tipleri': '/ambalaj/tipler',
+  'palet-yonetimi': '/ambalaj/konteynerler',
   'stok-partileri': '/stok-partileri',
   companies: '/companies',
   'is-yerleri': '/is-yerleri',
@@ -24874,6 +25345,17 @@ function renderFormUnsafe(screen) {
           extraHost.appendChild(btn);
         });
       }
+      const toolbarExtras = Array.isArray(screen.toolbarExtras) ? screen.toolbarExtras : [];
+      toolbarExtras.forEach((act) => {
+        if (act.action !== 'etiketYazdir') return;
+        if (act.requireId !== false && !rec.id) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn action ghost form-act-btn';
+        btn.textContent = act.label || 'Etiket Yazdır';
+        btn.addEventListener('click', () => openEtiketYazdirModal(screen, rec));
+        extraHost.appendChild(btn);
+      });
     }
     if (screen.id === 'crm-gorevler') {
       show = Boolean(screen.approveAction && ['Acik', 'Devam'].includes(rec.status));

@@ -95,6 +95,15 @@ function createApp() {
   app.use('/hr-izin', require('../../routes/hr_leave'));
   app.use('/kk-stok-planlari', require('../../routes/qc_item_plans'));
   app.use('/uretim-emirleri', require('../../routes/production_orders'));
+  app.use('/wms', require('../../routes/wms'));
+  app.use('/stok-islemleri', require('../../routes/stok_islemleri'));
+  app.use('/ambalaj', require('../../routes/ambalaj'));
+  app.use('/maliyet', require('../../routes/maliyet'));
+  app.use('/etiket', require('../../routes/etiket'));
+  app.use('/stok-hareketleri', require('../../routes/stock_movements'));
+  app.use('/depo-gozleri', require('../../routes/warehouse_bins'));
+  app.use('/companies', require('../../routes/companies'));
+  app.use('/is-yerleri', require('../../routes/plants'));
   app.use(auditMiddleware(pool));
 
   const { errorHandler, notFoundHandler } = require('../../src/middleware/errorHandler');
