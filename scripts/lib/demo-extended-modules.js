@@ -359,13 +359,14 @@ async function seedExtendedModules(ctx) {
     try {
       period = await api('POST', '/hr-bordro/donemler', {
         company_id: firma.id,
-        year_no: 2025,
+        year_no: 2026,
         month_no: 3,
+        timesheet_policy: 'Otomatik',
       }, firma.id);
     } catch (_) {
       const periods = await api('GET', '/hr-bordro/donemler', null, firma.id).catch(() => []);
       period = (Array.isArray(periods) ? periods : []).find(
-        (p) => Number(p.year_no) === 2025 && Number(p.month_no) === 3
+        (p) => Number(p.year_no) === 2026 && Number(p.month_no) === 3
       ) || (Array.isArray(periods) ? periods : []).find(
         (p) => Number(p.year_no) === 2026 && Number(p.month_no) === 3
       ) || (Array.isArray(periods) ? periods[0] : null);

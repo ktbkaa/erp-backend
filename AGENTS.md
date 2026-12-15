@@ -117,7 +117,7 @@ node scripts/marvel-stok-10000.js
 
 Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süreci, tarama sonuçları, canlıya geçiş kontrol listesi).
 
-`npm test` şu an tamamı yeşil (443/443). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
+`npm test` şu an tamamı yeşil (523/523). Bilinen-hata listesi (`scripts/ci/known-test-failures.json`) boş; listeye yeni kayıt eklemek kullanıcı onayı gerektirir. Testler bir firmada cari+stok, lot'lu stok için de stok-depo bağı arar; yoksa ilgili test atlanır, bağı sistem kendiliğinden kurmaz.
 
 ## Alan kuralları (kritik)
 
@@ -152,6 +152,14 @@ Son sınama raporu: `docs/qa/marvel-3ay/SINAMA_RAPORU.md` (3 aylık MARVEL süre
 - **MFA (TOTP, isteğe bağlı):** `/auth/mfa/kur` → `/auth/mfa/etkinlestir` → girişte `totp` alanı. Cihaz kaybında yönetici `POST /auth/mfa/sifirla`. `mfa_secret` hiçbir yanıtta dönmez.
 - **Parola politikası:** `PAROLA_MIN_UZUNLUK` (vars. 8) + en az bir harf ve rakam (`PAROLA_KARMASIK=0` ile kapanır).
 - **Fatura okuma:** `/invoices` ve `/belge-yonetimi` okuması artık modül yetkisi ister (yalnız oturum yetmez).
+
+## İK / Bordro (kritik kurallar)
+
+- **Merkezî motor:** `src/services/bordro/motor.js` saf fonksiyondur (DB/HTTP bilmez); veri toplama `hesapService.js`, iş akışı `calismaService.js`, puantaj özeti `puantajService.js`, borç/avans `borcService.js`, tazminat `tazminat.js` + `tazminatDb.js`. Eski `hrPayrollService.js` yalnız izin hak ediş tablosu için kalmıştır; bordro hesabı için **kullanmayın**.
+- **Mevzuat kodda değildir:** `hr_payroll_param_sets/values/tax_brackets` (tarih aralıklı, kaynak etiketli, onaylı). Yeni yıl = "Kopyala" ile yeni sürüm → doğrula → `onayla`. Eksik parametre hata verir (`PARAM_YOK`), sessiz varsayılan yoktur. Kesinleşmiş bordroda kullanılan set değiştirilemez; çalışma `param_snapshot` saklar. Değerler/kaynaklar: `docs/ik-bordro/03_MEVZUAT_PARAMETRELERI.md`; **doğrulanamayan değer eklemeyin**.
+- **Akış:** Dönem (`Hazirlaniyor`) → puantaj özeti üret/onayla (`hr_timesheets`; ham PDKS doğrudan bordroya girmez) → çalışma → hesapla → kontrol → onay → kesinleştir (avans/borç mahsubu yalnız burada işlenir, satırlar kilitlenir) → ödeme listesi → muhasebe fişi (hesap eşlemesi şart). İptal / fark bordrosu ile düzeltilir. Her geçiş `hr_payroll_run_events`'e yazılır.
+- **Gizlilik:** maaş/IBAN/T.C. alanları API'de maskelenir (`hr-hassas-veri` ekran yetkisi veya tam yetki ile açılır); bordro uçları okumada da **ekran** yetkisi ister; onay / kesinleştirme / ödeme / muhasebe ayrı ekran yetkileridir (`permissionMap.js` rules); `hr_user_scopes` iş yeri/departman kapsamı; audit günlüğü HR yollarında tutar/IBAN değerini yazmaz. Yeni HR ucu eklerken bunları unutmayın.
+- **Testler:** `tests/bordro_motor.test.js` (bağımsız referans + resmî asgari ücret tablosu), `bordro_entegrasyon.test.js` (sentetik firma, uçtan uca), `bordro_guvenlik.test.js`, `bordro_puantaj_parametre.test.js`. Gerçek personel verisiyle deneme yapılmaz; sentetik demo: `node scripts/demo-bordro-2026.js [--temizle]`.
 
 ## Arayüz kuralları
 

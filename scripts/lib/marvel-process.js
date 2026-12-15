@@ -644,6 +644,7 @@ async function runWeek3(ctx, client) {
       company_id: firma.id,
       year_no: payDate.getUTCFullYear(),
       month_no: payDate.getUTCMonth() + 1,
+      timesheet_policy: 'Otomatik',
     }, firma.id).catch(() => null);
     if (period?.id) {
       const run = await apiAsUser(ikUser, 'POST', '/hr-bordro/calismalar', {

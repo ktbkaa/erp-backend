@@ -138,8 +138,12 @@ describe('yetki haritası — politika çözümü', () => {
 
   it('en uzun prefix kazanır', () => {
     assert.deepEqual(resolvePolicy('POST', '/fason/siparisler/3/sevk').screens, ['fason-siparisleri', 'fason-operasyon-takip']);
-    assert.deepEqual(resolvePolicy('PUT', '/hr-bordro/ucretler/2').screens, ['hr-ucretler']);
-    assert.equal(resolvePolicy('GET', '/hr-bordro/ucretler').level, 'module');
+    assert.deepEqual(resolvePolicy('PUT', '/hr-bordro/ucretler/2').screens, ['hr-ucretler', 'hr-ucret-gecmisi']);
+    // maaş verisi: modül yetkisi yetmez, ekran yetkisi gerekir
+    assert.equal(resolvePolicy('GET', '/hr-bordro/ucretler').level, 'screen');
+    assert.deepEqual(resolvePolicy('POST', '/hr-bordro/calismalar/4/onayla').screens, ['hr-bordro-onay']);
+    assert.deepEqual(resolvePolicy('POST', '/hr-bordro/calismalar/4/kesinlestir').screens, ['hr-bordro-kesinlestirme']);
+    assert.deepEqual(resolvePolicy('POST', '/hr-bordro/calismalar/4/muhasebelestir').screens, ['hr-bordro-muhasebe']);
   });
 
   it('haritada olmayan uç tam yetki ister', () => {

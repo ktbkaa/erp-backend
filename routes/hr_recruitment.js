@@ -7,6 +7,7 @@ const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { annualLeaveEntitlementDays } = require('../src/services/hrPayrollService');
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { hesaplaTazminatDb } = require('../src/services/bordro/tazminatDb');
 
 // ---- İş ilanları ----
 router.get('/ilanlar', async (req, res) => {
@@ -381,63 +382,44 @@ router.post('/cikislar', async (req, res) => {
         err.status = 404;
         throw err;
       }
-      const hire = new Date(emp.rows[0].hire_date);
-      const term = new Date(b.termination_date);
-      const years = (term - hire) / (365.25 * 24 * 3600 * 1000);
-      // Kıdem: 1 yıl+ ve işveren feshi / haklı neden dışı — uzman onayı gerektirir
-      const reason = b.reason_code;
-      const employerTerm = ['IsverenFeshi', 'Anlasmali', 'Emeklilik'].includes(reason);
-      const severanceEligible = years >= 1 && employerTerm && reason !== 'Istifa';
-      const noticeEligible = ['IsverenFeshi', 'Istifa'].includes(reason);
-      const unusedLeave = Number(b.unused_leave_days || 0);
-
-      let monthlyGross = 0;
-      const sal = await client.query(
-        `SELECT gross_amount FROM hr_employee_salaries
-         WHERE employee_id=$1 AND effective_from <= $2::date
-           AND (effective_to IS NULL OR effective_to >= $2::date)
-         ORDER BY effective_from DESC LIMIT 1`,
-        [b.employee_id, b.termination_date],
-      );
-      if (sal.rows[0]) monthlyGross = Number(sal.rows[0].gross_amount);
-      const daily = monthlyGross / 30;
-      const severance = severanceEligible ? Math.round(years * monthlyGross * 100) / 100 : 0;
-      // İhbar: yaklaşık kıdem dilimine göre (4857 md.17) — kesin hukuk yorumu değildir
-      let noticeWeeks = 0;
-      if (noticeEligible) {
-        if (years < 0.5) noticeWeeks = 2;
-        else if (years < 1.5) noticeWeeks = 4;
-        else if (years < 3) noticeWeeks = 6;
-        else noticeWeeks = 8;
+      if (b.unused_leave_days == null) {
+        const kalan = (await client.query(
+          `SELECT COALESCE(SUM(b.closing_balance),0) AS n FROM hr_leave_balances b JOIN hr_leave_types t ON t.id=b.leave_type_id
+           WHERE b.employee_id=$1 AND b.year_no=$2 AND t.leave_code LIKE '%YILLIK'`, [b.employee_id, Number(String(b.termination_date).slice(0, 4))],
+        )).rows[0].n;
+        b.unused_leave_days = Math.max(0, Number(kalan));
       }
-      const noticeAmt = Math.round(noticeWeeks * 7 * daily * 100) / 100;
-      const unusedAmt = Math.round(unusedLeave * daily * 100) / 100;
+      const calc = await hesaplaTazminatDb(client, { emp: emp.rows[0], body: b });
+      const reason = b.reason_code;
+      const severanceEligible = calc.severance.eligible;
+      const noticeEligible = calc.notice.gross > 0 || calc.notice.employee_owed_amount > 0;
+      const unusedLeave = Number(b.unused_leave_days || 0);
+      const severance = calc.severance.gross;
+      const noticeAmt = calc.notice.gross;
+      const unusedAmt = calc.unused_leave.gross;
       const other = Number(b.other_amount || 0);
       const ded = Number(b.deduction_amount || 0);
-      const net = Math.round((severance + noticeAmt + unusedAmt + other - ded) * 100) / 100;
-      const detail = {
-        service_years: Math.round(years * 100) / 100,
-        monthly_gross: monthlyGross,
-        note: 'Hesaplar ön hesaplamadır; İK uzmanı onayı gerekir. Kıdem tavanı ve vergi kesintileri ayrıca doğrulanmalıdır.',
-        annual_leave_entitlement_ref: annualLeaveEntitlementDays({ serviceYears: Math.floor(years) }),
-      };
+      const net = calc.totals.net;
+      const detail = { ...calc, calc_note: 'Hesap bordro motoru (tazminat/2) ile yapıldı; parametreler ve formüller satır içinde görünür.' };
       const ins = await client.query(
         `INSERT INTO hr_terminations (
            company_id, termination_no, employee_id, notice_date, last_work_date, termination_date,
            reason_code, reason_name, status,
            severance_eligible, notice_eligible, unused_leave_days,
            severance_amount, notice_amount, unused_leave_amount, other_amount, deduction_amount,
-           net_settlement, calc_detail, description
+           net_settlement, calc_detail, description, notice_worked, fringe_monthly,
+           severance_stamp_tax, notice_income_tax, notice_stamp_tax, calc_version
          ) VALUES (
            $1,$2,$3,$4,COALESCE($5::date,$6::date),$6::date,$7,$8,'Taslak',
-           $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19
+           $9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24,$25
          ) RETURNING id`,
         [
           firmaId, no, b.employee_id, b.notice_date || null, b.last_work_date, b.termination_date,
           reason, b.reason_name || reason,
           severanceEligible, noticeEligible, unusedLeave,
           severance, noticeAmt, unusedAmt, other, ded, net,
-          JSON.stringify(detail), b.description || null,
+          JSON.stringify(detail), b.description || null, b.notice_worked === true, Number(b.fringe_monthly || 0),
+          calc.severance.stamp_tax, calc.notice.income_tax, calc.notice.stamp_tax, 'tazminat/2',
         ],
       );
       return ins.rows[0].id;

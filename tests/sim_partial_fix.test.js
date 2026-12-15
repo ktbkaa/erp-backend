@@ -121,6 +121,9 @@ describe('sim partial fix (PR #129)', () => {
     assert.equal(res.status, 201, JSON.stringify(res.json));
     assert.equal(String(res.json.country_code).toUpperCase(), 'TR');
     assert.ok(res.json.effective_from, 'effective_from bekleniyor');
+    assert.equal(res.json.status, 'Taslak', 'kullanıcı seti onaylanana kadar bordro hesabında seçilmez');
+    const sil = await request(app, 'DELETE', `/hr-bordro/parametreler/${res.json.id}`, { headers });
+    assert.equal(sil.status, 200);
   });
 
   it('kk-stok-planlari POST: eksik alan → anlaşılır 400', async () => {
