@@ -48,7 +48,7 @@ async function getParameterSet(id) {
   const set = await pool.query(`SELECT * FROM hr_payroll_param_sets WHERE id=$1`, [id]);
   if (!set.rows[0]) return null;
   const vals = await pool.query(
-    `SELECT id, param_key, param_value, value_text, description, valid_from, valid_to, source_ref, verified_at
+    `SELECT id, param_key, param_value, value_text, description, valid_from, valid_to, source_ref, source_url, verified_at, verification_status
      FROM hr_payroll_param_values WHERE param_set_id=$1 ORDER BY param_key, valid_from NULLS FIRST`,
     [id],
   );
@@ -72,9 +72,9 @@ async function syncParamChildren(client, setId, paramValues, taxBrackets) {
     for (const v of paramValues) {
       if (!v.param_key || v.param_value == null) continue;
       await client.query(
-        `INSERT INTO hr_payroll_param_values (param_set_id, param_key, param_value, value_text, description, valid_from, valid_to, source_ref, verified_at)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [setId, v.param_key, v.param_value, v.value_text || null, v.description || null, v.valid_from || null, v.valid_to || null, v.source_ref || null, v.verified_at || null],
+        `INSERT INTO hr_payroll_param_values (param_set_id, param_key, param_value, value_text, description, valid_from, valid_to, source_ref, source_url, verified_at, verification_status)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+        [setId, v.param_key, v.param_value, v.value_text || null, v.description || null, v.valid_from || null, v.valid_to || null, v.source_ref || null, v.source_url || null, v.verified_at || null, v.verified_at ? 'Dogrulandi' : 'Dogrulanmadi'],
       );
     }
   }
@@ -156,8 +156,8 @@ router.post('/parametreler/:id/kopyala', async (req, res) => {
         [src.country_code, b.set_code, b.set_name, b.effective_from, b.effective_to || null, src.source_url, src.source_note, Number(src.version_no) + 1, src.legal_basis],
       );
       await client.query(
-        `INSERT INTO hr_payroll_param_values (param_set_id, param_key, param_value, value_text, description, valid_from, valid_to, source_ref, verified_at)
-         SELECT $2, param_key, param_value, value_text, description, valid_from, valid_to, source_ref, NULL FROM hr_payroll_param_values WHERE param_set_id=$1`,
+        `INSERT INTO hr_payroll_param_values (param_set_id, param_key, param_value, value_text, description, valid_from, valid_to, source_ref, source_url, verified_at, verification_status)
+         SELECT $2, param_key, param_value, value_text, description, valid_from, valid_to, source_ref, source_url, NULL, 'Dogrulanmadi' FROM hr_payroll_param_values WHERE param_set_id=$1`,
         [src.id, ins.rows[0].id],
       );
       await client.query(
@@ -249,7 +249,7 @@ router.post('/hesapla-sim', async (req, res) => {
     const input = {
       params, year, month,
       insuredType: b.insured_type || 'Normal',
-      incentiveCode: b.incentive_code === undefined ? 'IND5' : b.incentive_code,
+      incentiveCode: b.incentive_code === undefined ? 'IND2' : b.incentive_code,
       paidDays: b.pay_days != null ? Number(b.pay_days) : 30,
       sgkDays: b.sgk_days != null ? Number(b.sgk_days) : undefined,
       wage: { type: b.wage_type || 'Aylik', basis, amount, quantity: b.quantity },

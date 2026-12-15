@@ -258,7 +258,7 @@ async function hesaplaCalisma(client, runId, { userCode = null } = {}) {
     const base = {
       params, year: run.year_no, month: run.month_no,
       insuredType: emp.insured_type || 'Normal',
-      incentiveCode: emp.sgk_incentive_code || 'IND5',
+      incentiveCode: emp.sgk_incentive_code || 'IND2',
       paidDays: payDays, sgkDays,
       previousCumulativeBase: prevCum,
       personalDeductions: farkParent

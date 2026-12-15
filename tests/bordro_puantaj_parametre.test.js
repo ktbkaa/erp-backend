@@ -9,6 +9,8 @@ const { request, createApp } = require('./helpers/app');
 const { dogrula } = require('../src/services/bordro/parametreDogrula');
 const { loadParamContext } = require('../src/services/bordro/parametre');
 
+const DOGRULANMAMIS_BEKLENEN = ['ICRA_MAX_RATIO'];
+
 const period = { start_date: '2026-04-01', end_date: '2026-04-30' };
 const emp = { hire_date: '2020-01-01', termination_date: null };
 const att = (rows) => new Map(rows.map((r) => [r.d, { planned_minutes: 480, actual_minutes: 480, late_minutes: 0, early_leave_minutes: 0, overtime_minutes: 0, overtime_approved_minutes: 0, status: 'Hesaplandi', ...r }]));
@@ -109,7 +111,7 @@ describe('mevzuat parametre seti (veritabanı)', () => {
     const ctx = await loadParamContext(pool, { countryCode: 'TR', onDate: '2026-09-30' });
     assert.equal(ctx.setCode, 'TR-2026');
     for (const [key, v] of Object.entries(VALUES_2026)) {
-      if (key.startsWith('SGK_INCENTIVE_POINTS_IND2') || key === 'MEAL_EXEMPT_DAILY_SGK') continue;
+      if (key === 'MEAL_EXEMPT_DAILY_SGK') continue;
       assert.equal(ctx.value(key, '2026-09-30'), v, key);
     }
     assert.equal(ctx.value('MEAL_EXEMPT_DAILY_SGK', '2026-09-30'), 300);
@@ -119,13 +121,26 @@ describe('mevzuat parametre seti (veritabanı)', () => {
     assert.deepEqual(ctx.brackets.map((b) => [b.up_to_amount, b.rate]), BRACKETS_2026.map((b) => [b.up_to_amount, b.rate]));
   });
 
-  it('her parametre kaynak etiketi taşır; resmî doğrulama tarihi olmayanlar açıkça listelenir', async () => {
+  it('her parametre kaynak etiketi taşır; doğrulanan satırda URL + tarih var, doğrulanamayan açıkça işaretli', async () => {
     const set = (await pool.query(`SELECT id FROM hr_payroll_param_sets WHERE set_code='TR-2026'`)).rows[0];
-    const vals = (await pool.query(`SELECT param_key, source_ref, verified_at FROM hr_payroll_param_values WHERE param_set_id=$1`, [set.id])).rows;
-    assert.ok(vals.length >= 22);
+    const vals = (await pool.query(
+      `SELECT param_key, source_ref, source_url, verified_at, verification_status FROM hr_payroll_param_values WHERE param_set_id=$1`, [set.id],
+    )).rows;
+    assert.ok(vals.length >= 23);
     assert.ok(vals.every((v) => /^\[(RESMI|IKINCIL|KANUN|IÇTIHAT)\]/.test(v.source_ref || '')), 'kaynak etiketi eksik');
-    const dogrulanmamis = vals.filter((v) => !v.verified_at).map((v) => v.param_key).sort();
-    assert.deepEqual(dogrulanmamis, ['HOLIDAY_EXTRA_DAYS', 'ICRA_MAX_RATIO', 'MONTHLY_HOURS_DIVISOR', 'OVERTIME_MULTIPLIER', 'OVERTIME_SHORT_MULTIPLIER', 'SEVERANCE_DAYS_PER_YEAR', 'WEEKLY_REST_EXTRA_DAYS', 'MONTH_DAYS'].sort());
+    for (const v of vals.filter((x) => x.verification_status === 'Dogrulandi')) {
+      assert.ok(v.verified_at, `${v.param_key}: doğrulandı ama tarih yok`);
+    }
+    for (const k of ['SGDP_EMPLOYEE_RATE', 'SGDP_EMPLOYER_RATE', 'SEVERANCE_CEILING', 'OVERTIME_MULTIPLIER', 'MONTHLY_HOURS_DIVISOR',
+      'SGK_INCENTIVE_POINTS_IND2', 'SGK_INCENTIVE_POINTS_IND5']) {
+      for (const v of vals.filter((x) => x.param_key === k)) {
+        assert.equal(v.verification_status, 'Dogrulandi', k);
+        assert.match(v.source_url || '', /^https:\/\//, `${k}: kaynak URL yok`);
+      }
+    }
+    const dogrulanmamis = vals.filter((v) => v.verification_status !== 'Dogrulandi').map((v) => v.param_key).sort();
+    assert.deepEqual(dogrulanmamis, DOGRULANMAMIS_BEKLENEN);
+    assert.ok(vals.filter((v) => v.verification_status !== 'Dogrulandi').every((v) => !v.verified_at), 'doğrulanmamış satıra tarih girilmemeli');
   });
 
   it('boş veya taslak set hiçbir zaman seçilmez; sonraki tarihli boş set 2026 hesabını bozmaz', async () => {
