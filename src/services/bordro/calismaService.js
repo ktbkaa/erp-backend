@@ -173,7 +173,72 @@ async function kesinlestir(client, runId, { userCode }) {
     await mahsuplariUygula(client, { runId });
   }
   await setStatus(client, run, 'Kesin', { userCode, type: 'KESINLESTIRILDI', extra: ', finalized_at=CURRENT_TIMESTAMP, finalized_by=$3', extraVals: [userCode] });
-  return getRun(client, runId, { lock: false });
+  const sonuc = await getRun(client, runId, { lock: false });
+  if (run.run_type === 'Fark') {
+    await client.query('SAVEPOINT ileri_etki');
+    try {
+      sonuc.ileri_etki = await ileriEtkiUygula(client, runId, { userCode });
+      await client.query('RELEASE SAVEPOINT ileri_etki');
+    } catch (err) {
+      await client.query('ROLLBACK TO SAVEPOINT ileri_etki');
+      sonuc.ileri_etki = { hata: err.message, kod: err.code || null };
+      await olayYaz(client, { runId, periodId: run.period_id, companyId: run.company_id, type: 'ILERI_ETKI_HATA', userCode, note: String(err.message).slice(0, 300) });
+    }
+  }
+  return sonuc;
+}
+
+/**
+ * Kesinleşen fark bordrosunun önceki-ay kümülatif matrah değişimi, aynı yılın sonraki aylarında zaten kesinleşmiş
+ * normal bordroların gelir vergisini etkiler. Bu aylar için otomatik "Fark" çalışması açılır ve hesaplanır
+ * (onay/kesinleştirme kullanıcıda kalır). Etkisiz çıkan çalışma iptal edilir; açık/kesin bir fark çalışması olan
+ * aya dokunulmaz (çift sayım olmasın diye elle işlem gerekir). Açık (kesin olmayan) sonraki çalışmalar yalnızca
+ * raporlanır: kesinleştirmeleri KUMULATIF_ESKI ile zaten durur.
+ */
+async function ileriEtkiUygula(client, farkRunId, { userCode }) {
+  const fark = await getRun(client, farkRunId, { lock: false });
+  if (fark.run_type !== 'Fark' || !KESIN_VE_SONRASI.includes(fark.status)) {
+    throw httpErr(409, 'İleri etki yalnızca kesinleşmiş fark bordrosu için hesaplanır.', 'ILERI_ETKI_UYGUN_DEGIL');
+  }
+  const plant = (await client.query(`SELECT plant_id FROM hr_payroll_periods WHERE id=$1`, [fark.period_id])).rows[0]?.plant_id ?? null;
+  const sonraki = (await client.query(
+    `SELECT r.id, r.run_no, r.status, p.id AS period_id, p.month_no, p.period_code
+     FROM hr_payroll_runs r JOIN hr_payroll_periods p ON p.id=r.period_id
+     WHERE r.company_id=$1 AND r.run_type='Normal' AND r.status <> 'Iptal'
+       AND p.year_no=$2 AND p.month_no > $3 AND p.plant_id IS NOT DISTINCT FROM $4
+     ORDER BY p.month_no, r.id`,
+    [fark.company_id, fark.year_no, fark.month_no, plant],
+  )).rows;
+  const sonuc = { acilan: [], etkisiz: [], atlanan: [], yeniden_hesaplanacak: [] };
+  for (const n of sonraki) {
+    if (!KESIN_VE_SONRASI.includes(n.status)) {
+      sonuc.yeniden_hesaplanacak.push({ run_id: n.id, run_no: n.run_no, period_code: n.period_code, durum: n.status });
+      continue;
+    }
+    const mevcut = (await client.query(
+      `SELECT id, run_no, status FROM hr_payroll_runs WHERE parent_run_id=$1 AND run_type='Fark' AND status <> 'Iptal'`, [n.id],
+    )).rows;
+    if (mevcut.length) {
+      sonuc.atlanan.push({ run_id: n.id, period_code: n.period_code, neden: 'FARK_CALISMASI_VAR', fark_run_no: mevcut.map((m) => m.run_no) });
+      continue;
+    }
+    const yeni = await olustur(client, {
+      companyId: fark.company_id, periodId: n.period_id, userCode, runType: 'Fark', parentRunId: n.id,
+      description: `İleri etki: ${fark.period_code} fark bordrosu (${fark.run_no}) sonrası kümülatif vergi farkı`,
+    });
+    const h = await hesaplaCalisma(client, yeni.id, { userCode });
+    if (!h.employee_count) {
+      await iptal(client, yeni.id, { userCode, reason: 'Kümülatif etki yok (otomatik iptal)' });
+      sonuc.etkisiz.push({ period_code: n.period_code, run_no: n.run_no });
+    } else {
+      sonuc.acilan.push({ period_code: n.period_code, parent_run_no: n.run_no, fark_run_id: yeni.id, fark_run_no: yeni.run_no, personel: h.employee_count });
+    }
+  }
+  await olayYaz(client, {
+    runId: farkRunId, periodId: fark.period_id, companyId: fark.company_id, type: 'ILERI_ETKI', userCode,
+    payload: { acilan: sonuc.acilan.length, etkisiz: sonuc.etkisiz.length, atlanan: sonuc.atlanan.length, yeniden_hesaplanacak: sonuc.yeniden_hesaplanacak.length },
+  });
+  return sonuc;
 }
 
 async function odemeListesiOlustur(client, runId, { userCode, izinVerEksikIban = false }) {
@@ -316,6 +381,6 @@ async function farkBordrosuAc(client, runId, { userCode, description }) {
 
 module.exports = {
   olustur, hesapla, puantajBekliyorIsaretle, kontrolListesi, kontrolGonder, onayla, geriAl, kesinlestir,
-  odemeListesiOlustur, odemeTamamla, muhasebelestir, iptal, farkBordrosuAc, getRun,
+  odemeListesiOlustur, odemeTamamla, muhasebelestir, iptal, farkBordrosuAc, ileriEtkiUygula, getRun,
   hesapEslesmesi, MAP_ZORUNLU,
 };

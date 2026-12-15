@@ -5,6 +5,7 @@
  * planlanan / gerçekleşen / bordroya esas süreleri ayrı ayrı üretir. Bordro yalnızca ONAYLI özeti okur.
  */
 const { round2 } = require('./yuvarla');
+const { GECE_AZAMI_DK } = require('./geceCalisma');
 
 const DAY_MS = 86400000;
 
@@ -76,6 +77,12 @@ function hesaplaOzet({ emp, period, calendar, holidays, attendance, leaves, mode
       else if (leaveCat === 'Rapor') t.sick_days += 1;
       else if (type === 'Is') t.paid_leave_days += 1;
       continue;
+    }
+    if (row && row.night_minutes > 0) {
+      t.night_minutes += row.night_minutes;
+      if (row.night_minutes > GECE_AZAMI_DK) {
+        anomalies.push({ code: 'GECE_7_5_SAAT_ASIMI', date: ds, blocking: false, text: `Gece çalışması ${row.night_minutes} dk (4857 md.69: en çok 450 dk; turizm/güvenlik/sağlık/petrol istisnaları hariç)` });
+      }
     }
     if (type === 'Is') {
       t.plan_work_days += 1;
@@ -179,7 +186,7 @@ async function yukleVeri(db, { periodId, employeeIds = null }) {
   )).rows.map((r) => r.d));
   const att = ids.length ? (await db.query(
     `SELECT employee_id, to_char(work_date,'YYYY-MM-DD') AS d, planned_minutes, actual_minutes, late_minutes,
-            early_leave_minutes, overtime_minutes, overtime_approved_minutes, status
+            early_leave_minutes, overtime_minutes, overtime_approved_minutes, night_minutes, status
      FROM hr_attendance_days WHERE employee_id = ANY($1::int[]) AND work_date BETWEEN $2::date AND $3::date`,
     [ids, period.start_date, period.end_date],
   )).rows : [];
