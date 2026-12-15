@@ -84,7 +84,7 @@ Tarih: 14.12.2026 · Dal: `cursor/ik-bordro-4f63` · Analiz: `01_ANALIZ_RAPORU.m
 - **Gece çalışması** artık günlük puantajdan (20:00–06:00) otomatik hesaplanır ve `GECE_CALISMA_PRIMI` ile saat başı prim üretir (bkz. 04 numaralı belge). Prim oranı kanunda yoktur; tutar personel atamasından gelir. Açık: işyerine özgü genişletilmiş gece penceresi, fiili ara dinlenme saati.
 - **Fark bordrosunun sonraki aylara kümülatif vergi etkisi** kesinleşmede otomatik fark çalışması olarak açılır (bkz. 04 numaralı belge); açılan çalışmaların onay/kesinleştirmesi kullanıcıdadır.
 - **Kıdem/ihbar tazminatının** ödeme dosyası ve muhasebe fişi yoktur (hesap ve kayıt vardır); son ay izin ücreti ek kalem olarak bordroya elle eklenir.
-- **SGK/GİB resmî bildirim dosyaları** (aylık prim ve hizmet belgesi, muhtasar) üretilmez; yalnızca iş yeri bazlı özet rapor vardır.
+- **SGK/GİB bildirim dosyaları:** SGK e-Bildirge V2 (`AYLIKBILDIRGELER`) XML'i resmî XSD ile doğrulanarak ve MPHB sigortalı bilgi giriş tablosu (CSV) üretilir; MUHSGK2 (1003B) / 1003A tam XML'i üretilmez. Doğrulanamayan alanlar ve kaynaklar için bkz. 08 numaralı belge.
 - **Kapsam dışı mevzuat:** engelli indirimi, BES/özel sağlık %30 PEK istisnası, nafaka ve diğer haciz türleri, kısa çalışma ödeneği, yabancı uyruklu/4-b/çırak-stajyer özel SGK kuralları, ihbar öneli kullandırma süresi takibi.
 - **TR-2025 parametre seti** yeni motor sözlüğünü içermez; 2025 dönemi için doğrulanmış set girilmeden bordro hesaplanamaz. 17.04.2026 öncesi SGK yemek istisnası parametresi doğrulanamadığı için tanımsızdır.
 - **Onay modülü ve doküman modülü** ile entegrasyon yoktur (bordro kendi ayrı yetkili onay akışını kullanır); pusula doküman arşivine otomatik yazılmaz.
@@ -112,7 +112,8 @@ Tarih: 14.12.2026 · Dal: `cursor/ik-bordro-4f63` · Analiz: `01_ANALIZ_RAPORU.m
 | Bordro motoru | Tamamlandı, test edildi | Bağımsız referans + resmî tablo |
 | Avans / borç / icra | Tamamlandı, test edildi | |
 | Dönem akışı, iptal, fark bordrosu | Tamamlandı, test edildi | Kümülatif ileri etki otomatik açılır, onay kullanıcıda |
-| Pusula, raporlar | Tamamlandı, test edildi | Resmî bildirim dosyası yok |
+| Pusula, raporlar | Tamamlandı, test edildi | |
+| SGK bildirim dosyaları (e-Bildirge XML, MPHB CSV) | Tamamlandı, test edildi | MUHSGK2/1003A yok; doğrulanamayan alanlar 08'de |
 | Ödeme listesi | Tamamlandı, test edildi | Genel CSV |
 | Muhasebeleştirme | Tamamlandı, test edildi | Hesap eşlemesi kullanıcıya bağlı |
 | Kıdem / ihbar / izin ücreti | Hesap tamamlandı, test edildi | Ödeme/fiş otomasyonu yok |

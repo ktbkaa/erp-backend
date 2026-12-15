@@ -17,6 +17,7 @@ const { hesaplaTazminatDb } = require('../src/services/bordro/tazminatDb');
 const { personelKapsami, andKapsam, hassasGorebilir } = require('../src/services/bordro/yetkiKapsam');
 const { round2 } = require('../src/services/bordro/yuvarla');
 const { getRun } = require('../src/services/bordro/calismaService');
+const sgkBildirge = require('../src/services/bordro/sgkBildirge');
 
 function kapsamKoru(table, col = 'company_id') {
   const spec = { sql: directSql({ table, company: col }) };
@@ -582,6 +583,58 @@ router.get('/rapor/sgk-vergi/liste', async (req, res) => {
     const r = await rapor.sgkVergi(pool, { companyId: f, kapsam: await personelKapsami(req, f), q: req.query });
     res.json(r.satirlar.map((x, i) => ({ id: i + 1, ...x })));
   } catch (err) { sendRouteError(res, err); }
+});
+router.get('/rapor/sgk-vergi/bildirge/:runId', async (req, res) => {
+  try {
+    const f = zorunluFirma(req, res);
+    if (!f) return undefined;
+    const bicim = String(req.query.bicim || 'onizleme');
+    if (!['onizleme', 'xml', 'mphb-csv'].includes(bicim)) return bad(res, 'bicim: onizleme | xml | mphb-csv');
+    const kanunEsleme = sgkBildirge.eslemeParse(req.query.kanun, (k, v) => sgkBildirge.kanunNormalize(v) != null);
+    const cikisNedeni = sgkBildirge.eslemeParse(req.query.cikis, (k, v) => /^\d{1,2}$/.test(v));
+    const h = await sgkBildirge.hazirla(pool, {
+      companyId: f, runId: Number(req.params.runId), kapsam: await personelKapsami(req, f), kanunEsleme, cikisNedeni,
+    });
+    const isyerleri = [...h.gruplar.values()];
+    let grup = null;
+    if (req.query.is_yeri) {
+      grup = h.gruplar.get(String(req.query.is_yeri).replace(/\s+/g, '')) || null;
+      if (!grup) return res.status(404).json({ hata: 'Bu SGK işyeri sicili için bildirim satırı yok.', kod: 'ISYERI_YOK' });
+    } else if (isyerleri.length === 1) {
+      [grup] = isyerleri;
+    } else if (isyerleri.length > 1) {
+      return res.status(409).json({
+        hata: 'Birden fazla SGK işyeri sicili var; is_yeri parametresi ile birini seçin.', kod: 'ISYERI_SECIMI_GEREKLI',
+        detay: { isyerleri: isyerleri.map((g) => ({ sicil_maskeli: `${'•'.repeat(18)}${g.isyeri.tam.slice(-8)}`, personel: g.satirlar.length })) },
+      });
+    }
+    const hassas = await hassasGorebilir(req);
+    const taslak = !sgkBildirge.NIHAI_DURUMLAR.includes(h.run.status);
+    if (bicim === 'onizleme') {
+      return res.json({
+        run_id: h.run.id, donem: h.run.period_code, durum: h.run.status, taslak,
+        hatalar: h.hatalar, uyarilar: h.uyarilar,
+        isyeri_sayisi: isyerleri.length, ...(grup ? { onizleme: sgkBildirge.onizleme({ run: h.run, grup, hassas }) } : {}),
+      });
+    }
+    if (!hassas) return res.status(403).json({ hata: 'SGK bildirim dosyası için İK hassas veri yetkisi gerekir.', kod: 'YETKI_YOK' });
+    if (taslak) return res.status(409).json({ hata: 'Bildirim dosyası yalnız kesinleşmiş bordro çalışmasından üretilir.', kod: 'TASLAK_BORDRO' });
+    if (h.hatalar.length) return res.status(422).json({ hata: 'Bildirim verisinde düzeltilmesi gereken kayıtlar var; dosya üretilmedi.', kod: 'SGK_VERI_HATALI', detay: { hatalar: h.hatalar } });
+    if (!grup) return res.status(422).json({ hata: 'Bildirime alınacak personel yok.', kod: 'BILDIRIM_SATIRI_YOK' });
+    res.setHeader('X-Uyari-Sayisi', String(h.uyarilar.length));
+    const donem = `${h.run.year_no}${String(h.run.month_no).padStart(2, '0')}`;
+    if (bicim === 'mphb-csv') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="mphb-sgk-bildirimleri-${donem}.csv"`);
+      return res.send(sgkBildirge.mphbCsv({ run: h.run, grup }));
+    }
+    const { xml } = sgkBildirge.xmlUret({ run: h.run, firma: h.firma, grup });
+    const dogru = await sgkBildirge.xmlDogrula(xml);
+    if (!dogru.gecerli) return res.status(422).json({ hata: 'Üretilen XML SGK şemasına uymuyor; dosya verilmedi.', kod: 'SGK_XSD_HATASI', detay: { hatalar: dogru.hatalar.slice(0, 20) } });
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="AYLIKBILDIRGELER-${donem}.xml"`);
+    return res.send(xml);
+  } catch (err) { return hata(res, err); }
 });
 router.get('/rapor/karsilastirma/liste', async (req, res) => {
   try {
