@@ -176,12 +176,12 @@ async function validateBomRouting(client, { urunAgaciId, rotaId, stokId, quantit
 }
 
 /** BOM satırlarından emir malzemelerini yazar (önce mevcut malzemeleri siler). */
-async function fillOrderMaterials(client, emirId, { urunAgaciId, planlananMiktar, agacMiktar, hammaddeDepoId }) {
+async function fillOrderMaterials(client, emirId, { urunAgaciId, planlananMiktar, agacMiktar, hammaddeDepoId, yariMamulDepoId = null }) {
     await client.query('DELETE FROM production_order_components WHERE order_id=$1', [emirId]);
     const carpan = Number(planlananMiktar) / Number(agacMiktar || 1);
     const satirlar = await client.query(
         `
-        SELECT s.*, st.uom_code AS stok_birim
+        SELECT s.*, st.uom_code AS stok_birim, st.item_type AS stok_tipi
         FROM bom_lines s
         JOIN items st ON st.id = s.component_item_id
         WHERE s.product_bom_id = $1
@@ -203,7 +203,7 @@ async function fillOrderMaterials(client, emirId, { urunAgaciId, planlananMiktar
                 Number(sat.quantity) * carpan,
                 sat.uom_code || sat.stok_birim || null,
                 sat.line_no != null ? sat.line_no : sira,
-                hammaddeDepoId || null,
+                (sat.stok_tipi === 'YariMamul' && yariMamulDepoId) || hammaddeDepoId || null,
             ],
         );
         sira += 1;
@@ -437,13 +437,7 @@ async function createOrder(client, opts) {
     if (fg_warehouse_id) await assertItemWarehouseAllowed(client, item_id, fg_warehouse_id);
     if (wip_warehouse_id) await assertItemWarehouseAllowed(client, item_id, wip_warehouse_id);
     if (component_warehouse_id) {
-      const comps = await client.query(
-        `SELECT DISTINCT component_item_id AS item_id FROM bom_lines WHERE product_bom_id=$1`,
-        [bomId],
-      );
-      for (const c of comps.rows) {
-        if (c.item_id) await assertItemWarehouseAllowed(client, c.item_id, component_warehouse_id);
-      }
+      await assertBomComponentWarehouseLinks(client, bomId, { component_warehouse_id, wip_warehouse_id });
     }
     const providedNo = orderNoOpt != null && String(orderNoOpt).trim() !== ''
         ? String(orderNoOpt).trim()
@@ -513,6 +507,7 @@ async function createOrder(client, opts) {
         planlananMiktar: planned_quantity,
         agacMiktar: agac.quantity,
         hammaddeDepoId: component_warehouse_id,
+        yariMamulDepoId: wip_warehouse_id,
     });
     return emirId;
 }
@@ -931,13 +926,7 @@ async function approveProductionOrder(emirId, { companyId = null, userCode = nul
         if (emir.fg_warehouse_id) await assertItemWarehouseAllowed(pool, emir.item_id, emir.fg_warehouse_id);
         if (emir.wip_warehouse_id) await assertItemWarehouseAllowed(pool, emir.item_id, emir.wip_warehouse_id);
         if (emir.component_warehouse_id && emir.product_bom_id) {
-            const comps = await pool.query(
-                `SELECT DISTINCT component_item_id AS item_id FROM bom_lines WHERE product_bom_id=$1`,
-                [emir.product_bom_id],
-            );
-            for (const c of comps.rows) {
-                if (c.item_id) await assertItemWarehouseAllowed(pool, c.item_id, emir.component_warehouse_id);
-            }
+            await assertBomComponentWarehouseLinks(pool, emir.product_bom_id, emir);
         }
     } catch (whErr) {
         whErr.status = 400;
@@ -1156,6 +1145,7 @@ router.get('/:id', async (req, res) => {
                             planlananMiktar: emir.planned_quantity,
                             agacMiktar: agac.quantity,
                             hammaddeDepoId: emir.component_warehouse_id,
+                            yariMamulDepoId: emir.wip_warehouse_id,
                         });
                     }
                 });
@@ -1375,6 +1365,35 @@ function pickConsumptionWarehouse(emir, stokTipi) {
     return emir.component_warehouse_id;
 }
 
+/**
+ * Tüketim deposu kuralı: hammadde bileşen deposundan, yarı mamul bileşen WIP (yarı mamul) deposundan düşer.
+ * Satırdaki / başlıktaki depo yalnız bilincli bir seçimse (bileşen deposundan farklıysa) korunur; emir
+ * oluşturulurken otomatik damgalanan veya arayüzün öntanımlı doldurduğu bileşen deposu yarı mamulü
+ * hammadde deposuna yönlendirmez. WIP deposu tanımsızsa bileşen deposuna (eski davranış) geri dönülür.
+ */
+function resolveConsumptionWarehouse(emir, stokTipi, ...adaylar) {
+    const secim = adaylar.map(Number).filter((id) => id > 0);
+    if (stokTipi !== 'YariMamul') return secim[0] || Number(emir.component_warehouse_id) || null;
+    const bilincli = secim.find((id) => id !== Number(emir.component_warehouse_id));
+    return bilincli || Number(emir.wip_warehouse_id) || secim[0] || Number(emir.component_warehouse_id) || null;
+}
+
+/** BOM bileşenlerinin tüketim deposuna (hammadde → bileşen deposu, yarı mamul → WIP deposu) stok-depo bağı zorunludur. */
+async function assertBomComponentWarehouseLinks(db, bomId, { component_warehouse_id, wip_warehouse_id }) {
+    const { assertItemWarehouseAllowed } = require('../src/services/stokHareketService');
+    const comps = await db.query(
+        `SELECT DISTINCT l.component_item_id AS item_id, i.item_type
+           FROM bom_lines l JOIN items i ON i.id = l.component_item_id
+          WHERE l.product_bom_id=$1`,
+        [bomId],
+    );
+    for (const c of comps.rows) {
+        if (!c.item_id) continue;
+        const depo = c.item_type === 'YariMamul' && wip_warehouse_id ? wip_warehouse_id : component_warehouse_id;
+        await assertItemWarehouseAllowed(db, c.item_id, depo);
+    }
+}
+
 function pickOutputWarehouse(emir, ciktiStokTipi) {
     if (ciktiStokTipi === 'Mamul') return emir.fg_warehouse_id;
     if (ciktiStokTipi === 'YariMamul') return emir.wip_warehouse_id || emir.fg_warehouse_id;
@@ -1477,9 +1496,7 @@ router.post('/:id/operasyon-tamamla', async (req, res) => {
                     const kalan = Number(c.planned_quantity) - Number(c.consumed_quantity || 0);
                     const qty = Math.min(Number(c.planned_quantity) * rate, kalan);
                     if (!(qty > 0)) continue;
-                    const depoId = c.item_type === 'YariMamul'
-                        ? pickConsumptionWarehouse(emir, c.item_type)
-                        : (Number(c.warehouse_id) || pickConsumptionWarehouse(emir, c.item_type));
+                    const depoId = resolveConsumptionWarehouse(emir, c.item_type, c.warehouse_id);
                     const lotSource = await pushConsumptionLine(client, depoGrup, reservedLots, {
                         depoId,
                         itemId: c.item_id,
@@ -1750,11 +1767,19 @@ async function tamamlaOperasyonInternal(emirId, miktarOrOpts = null) {
                 ? opts.materials.filter((m) => m && m.item_id && Number(m.quantity) > 0 && !m.is_byproduct)
                 : [];
             if (manual.length) {
+                const tipRows = await client.query(
+                    `SELECT id, item_type FROM items WHERE id = ANY($1::int[])`,
+                    [manual.map((m) => Number(m.item_id))],
+                );
+                const manualTip = new Map(tipRows.rows.map((x) => [Number(x.id), x.item_type]));
                 for (const [i, m] of manual.entries()) {
                     const qty = Number(m.quantity);
-                    const depoId = Number(m.warehouse_id)
-                        || Number(opts.material_warehouse_id)
-                        || pickConsumptionWarehouse(emir, m.line_type || m.item_type);
+                    const depoId = resolveConsumptionWarehouse(
+                        emir,
+                        manualTip.get(Number(m.item_id)) || m.line_type || m.item_type,
+                        m.warehouse_id,
+                        opts.material_warehouse_id,
+                    );
                     if (!depoId) throw new Error('Malzeme çıkış deposu gerekli.');
                     const lotSource = await pushConsumptionLine(client, depoGrup, reservedLots, {
                         depoId,
@@ -1798,9 +1823,12 @@ async function tamamlaOperasyonInternal(emirId, miktarOrOpts = null) {
                 }
                 for (const [i, b] of rows.entries()) {
                     const qty = Number(b.planned_quantity) * rate;
-                    const depoId = Number(b.warehouse_id)
-                        || Number(opts.material_warehouse_id)
-                        || pickConsumptionWarehouse(emir, b.item_type);
+                    const depoId = resolveConsumptionWarehouse(
+                        emir,
+                        b.item_type,
+                        b.warehouse_id,
+                        opts.material_warehouse_id,
+                    );
                     if (!depoId) throw new Error('Malzeme çıkış deposu gerekli.');
                     const lotSource = await pushConsumptionLine(client, depoGrup, reservedLots, {
                         depoId,
@@ -2326,6 +2354,7 @@ router.post('/:id/detaylari-doldur', async (req, res) => {
                 planlananMiktar: e.planned_quantity,
                 agacMiktar: agac.quantity,
                 hammaddeDepoId: e.component_warehouse_id,
+                yariMamulDepoId: e.wip_warehouse_id,
             });
             return { operasyon: opN, material: malN };
         });
@@ -2375,6 +2404,7 @@ router.post('/:id/bom-rota-degistir', async (req, res) => {
                     planlananMiktar: e.planned_quantity,
                     agacMiktar: agac.quantity,
                     hammaddeDepoId: e.component_warehouse_id,
+                    yariMamulDepoId: e.wip_warehouse_id,
                 });
             }
         });
