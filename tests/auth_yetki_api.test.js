@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const { createApp, request } = require('./helpers/app');
 const { hashParola } = require('../src/utils/parola');
 const { signAccess } = require('../src/utils/jwt');
+require('./helpers/testVeriTemizligi').kur();
 
 const P = 'Parola-1234';
 const KODLAR = ['YT_ADMIN', 'YT_TAM', 'YT_KISITLI', 'YT_PAROLASIZ', 'YT_PASIF'];

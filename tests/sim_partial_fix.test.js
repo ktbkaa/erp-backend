@@ -8,6 +8,7 @@ const path = require('path');
 const { createApp, request } = require('./helpers/app');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { assertItemWarehouseAllowed, createStockMovement } = require('../src/services/stokHareketService');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('sim partial fix (PR #129)', () => {
   let app, pool, headers, companyId;

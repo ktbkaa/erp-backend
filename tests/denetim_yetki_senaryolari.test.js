@@ -11,6 +11,7 @@ process.env.AUTH_RATE_LIMIT_DISABLED = '1';
 const { request } = require('./helpers/app');
 const { hashParola } = require('../src/utils/parola');
 const { signAccess } = require('../src/utils/jwt');
+require('./helpers/testVeriTemizligi').kur();
 
 const P = 'Depo-Parola-12';
 

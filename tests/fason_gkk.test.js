@@ -9,6 +9,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const fason = require('../src/services/fasonService');
 const { approveQcOrder } = require('../src/services/kaliteService');
 const { createStockMovement } = require('../src/services/stokHareketService');
+require('./helpers/testVeriTemizligi').kur();
 
 async function seedBasics() {
   const company = (await pool.query(`SELECT id FROM companies ORDER BY id LIMIT 1`)).rows[0];

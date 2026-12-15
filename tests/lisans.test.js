@@ -13,6 +13,7 @@ const { request } = require('./helpers/app');
 const { hashParola } = require('../src/utils/parola');
 const { verifyLicenseKey, signLicensePayload } = require('../src/services/licenseCryptoService');
 const { companyContext } = require('../src/middleware/firmaContext');
+require('./helpers/testVeriTemizligi').kur();
 
 function buildApp() {
   const { authOptional, authRequired } = require('../src/middleware/authJwt');

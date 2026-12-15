@@ -18,6 +18,7 @@ const {
   DEMO_SEED_MIGRATIONS,
 } = require('../src/bootstrap/demoSeedPolicy');
 const { isFirmaAdmin } = require('../src/utils/firmaYetki');
+require('./helpers/testVeriTemizligi').kur();
 
 function createIsolatedApp({ central = true } = {}) {
   const { authOptional, authRequired } = require('../src/middleware/authJwt');

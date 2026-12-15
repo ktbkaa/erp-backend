@@ -16,6 +16,7 @@ const { resolveDocumentRate, normalizeInvoiceCurrencyFields } = require('../src/
 const {
   gerceklesenFark, degerlemeOnizleme, degerlemeKaydet, degerlemeTersle,
 } = require('../src/services/kurFarkiService');
+require('./helpers/testVeriTemizligi').kur();
 
 const BUGUN = new Date().toISOString().slice(0, 10);
 const SUFFIX = `${Date.now()}`.slice(-8);

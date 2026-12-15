@@ -8,6 +8,7 @@ process.env.AUTH_RATE_LIMIT_DISABLED = '1';
 const { createApp, request } = require('./helpers/app');
 const { hashParola } = require('../src/utils/parola');
 const g = require('../src/services/hesapGuvenlikService');
+require('./helpers/testVeriTemizligi').kur();
 
 const P = 'Guvenli-Parola-1';
 

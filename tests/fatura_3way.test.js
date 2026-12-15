@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const { createApp, request } = require('./helpers/app');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { matchInvoice } = require('../src/services/faturaEslestirmeService');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('fatura 3-way match', () => {
   let app, pool;

@@ -20,6 +20,7 @@ const { errorHandler, notFoundHandler } = require('../src/middleware/errorHandle
 const { hashParola } = require('../src/utils/parola');
 const { signAccess } = require('../src/utils/jwt');
 const { SECRET_MASK } = require('../src/utils/securityConfig');
+require('./helpers/testVeriTemizligi').kur();
 
 const ENV_KEYS = [
   'NODE_ENV', 'ENABLE_SQL_CONSOLE', 'SQL_CONSOLE_READONLY', 'SQL_CONSOLE_ALLOW_EXTERNAL_DB',

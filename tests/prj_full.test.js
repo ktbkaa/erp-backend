@@ -1,6 +1,7 @@
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp, request } = require('./helpers/app');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('prj full stages 4-7', () => {
   let app, pool, headers, companyId, userId, project;

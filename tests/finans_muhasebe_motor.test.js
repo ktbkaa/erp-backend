@@ -15,6 +15,7 @@ const {
   hasSourceJournalEntry,
 } = require('../src/services/muhasebeMotorService');
 const { faturadanMuhasebe } = require('../src/services/muhasebeEntegrasyonService');
+require('./helpers/testVeriTemizligi').kur();
 
 async function accountId(kod) {
   const r = await pool.query(`SELECT id FROM gl_accounts WHERE account_code=$1`, [kod]);

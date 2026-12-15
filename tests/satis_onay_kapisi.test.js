@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const express = require('express');
 const pool = require('../db');
 const { request } = require('./helpers/app');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('satış onay kapısı', () => {
   let app;
