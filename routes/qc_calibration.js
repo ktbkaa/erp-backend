@@ -132,6 +132,10 @@ router.post('/cihazlar', async (req, res) => {
 router.put('/cihazlar/:id', async (req, res) => {
   try {
     const b = req.body || {};
+    const mevcutCihaz = await pool.query('SELECT instrument_code, status FROM qc_instruments WHERE id=$1', [req.params.id]);
+    if (!mevcutCihaz.rows[0]) return res.status(404).json({ hata: 'Cihaz bulunamadı.' });
+    require('../src/utils/tanimKod').assertTanimKodSabit(mevcutCihaz.rows[0].instrument_code, b.instrument_code, 'Cihaz kodu');
+    require('../src/utils/putDurum').assertPutDurumSabit(mevcutCihaz.rows[0].status, b);
     const r = await pool.query(
       `UPDATE qc_instruments SET
          instrument_name = COALESCE($2, instrument_name),
@@ -143,7 +147,6 @@ router.put('/cihazlar/:id', async (req, res) => {
          accuracy_class = COALESCE($8, accuracy_class),
          location_code = COALESCE($9, location_code),
          responsible_user_id = COALESCE($10, responsible_user_id),
-         status = COALESCE($11, status),
          next_calibration_date = COALESCE($12::date, next_calibration_date),
          calibration_interval_days = COALESCE($13, calibration_interval_days),
          plant_id = COALESCE($14, plant_id),
@@ -154,7 +157,7 @@ router.put('/cihazlar/:id', async (req, res) => {
       [
         req.params.id, b.instrument_name, b.instrument_type, b.serial_no,
         b.manufacturer, b.model_name, b.measurement_range, b.accuracy_class,
-        b.location_code, b.responsible_user_id, b.status, b.next_calibration_date,
+        b.location_code, b.responsible_user_id, null, b.next_calibration_date,
         b.calibration_interval_days, b.plant_id, b.is_active, b.description,
       ],
     );
@@ -254,6 +257,13 @@ router.post('/kalibrasyonlar', async (req, res) => {
 router.put('/kalibrasyonlar/:id', async (req, res) => {
   try {
     const b = req.body || {};
+    const { assertPutDurumSabit } = require('../src/utils/putDurum');
+    const mevcut = await pool.query('SELECT status FROM qc_calibrations WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Kalibrasyon bulunamadı.' });
+    assertPutDurumSabit(mevcut.rows[0].status, b);
+    if (['Tamamlandi', 'Iptal'].includes(String(mevcut.rows[0].status))) {
+      return res.status(409).json({ hata: 'Kapanmış kalibrasyon düzeltilemez.', kod: 'BELGE_KILITLI' });
+    }
     const r = await pool.query(
       `UPDATE qc_calibrations SET
          result_status = COALESCE($2, result_status),
@@ -263,14 +273,13 @@ router.put('/kalibrasyonlar/:id', async (req, res) => {
          deviation_note = COALESCE($6, deviation_note),
          next_due_date = COALESCE($7::date, next_due_date),
          cost_amount = COALESCE($8, cost_amount),
-         status = COALESCE($9, status),
-         description = COALESCE($10, description),
+         description = COALESCE($9, description),
          updated_at = CURRENT_TIMESTAMP
        WHERE id=$1 RETURNING id, instrument_id, next_due_date`,
       [
         req.params.id, b.result_status, b.performed_by, b.lab_name,
         b.certificate_no, b.deviation_note, b.next_due_date, b.cost_amount,
-        b.status, b.description,
+        b.description,
       ],
     );
     if (!r.rows[0]) return res.status(404).json({ hata: 'Kalibrasyon bulunamadı.' });
@@ -282,8 +291,27 @@ router.put('/kalibrasyonlar/:id', async (req, res) => {
     }
     res.json(await getCalibration(r.rows[0].id));
   } catch (err) {
-    res.status(400).json({ hata: err.message });
+    sendRouteError(res, err);
   }
 });
+
+async function kalibrasyonGecis(req, res, hedef) {
+  try {
+    const { durumGecis } = require('../src/utils/durumGecis');
+    await durumGecis(pool, {
+      table: 'qc_calibrations',
+      id: req.params.id,
+      hedef,
+      izin: { Tamamlandi: ['Planlandi'], Iptal: ['Planlandi'] },
+      notFound: 'Kalibrasyon bulunamadı.',
+    });
+    res.json(await getCalibration(req.params.id));
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+}
+
+router.post('/kalibrasyonlar/:id/tamamla', (req, res) => kalibrasyonGecis(req, res, 'Tamamlandi'));
+router.post('/kalibrasyonlar/:id/iptal', (req, res) => kalibrasyonGecis(req, res, 'Iptal'));
 
 module.exports = router;

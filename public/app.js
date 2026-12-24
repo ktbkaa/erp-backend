@@ -5578,8 +5578,8 @@ const MODULES = [
         nameField: 'equipment_name',
         approveAction: { label: 'Kapat', path: '/bakim-emirleri/{id}/kapat', method: 'POST' },
         extraActions: [
-          { label: 'Devam', path: '/bakim-emirleri/{id}', method: 'PUT', body: { status: 'Devam' }, when: ['Acik'] },
-          { label: 'İptal Et', path: '/bakim-emirleri/{id}', method: 'PUT', body: { status: 'Iptal' }, when: ['Acik', 'Devam'] },
+          { label: 'Devam', path: '/bakim-emirleri/{id}/devam', method: 'POST', when: ['Acik'] },
+          { label: 'İptal Et', path: '/bakim-emirleri/{id}/iptal', method: 'POST', when: ['Acik', 'Devam'] },
         ],
         filters: [
           { key: 'order_no', label: 'Emir no' },
@@ -6469,8 +6469,8 @@ const MODULES = [
         codeField: 'calibration_no',
         nameField: 'certificate_no',
         extraActions: [
-          { label: 'Tamamla', path: '/kk-kalite/kalibrasyonlar/{id}', method: 'PUT', body: { status: 'Tamamlandi' }, when: ['Planlandi'] },
-          { label: 'İptal Et', path: '/kk-kalite/kalibrasyonlar/{id}', method: 'PUT', body: { status: 'Iptal' }, when: ['Planlandi'] },
+          { label: 'Tamamla', path: '/kk-kalite/kalibrasyonlar/{id}/tamamla', method: 'POST', when: ['Planlandi'] },
+          { label: 'İptal Et', path: '/kk-kalite/kalibrasyonlar/{id}/iptal', method: 'POST', when: ['Planlandi'] },
         ],
         filters: [
           { key: 'instrument_id', label: 'Cihaz' },
@@ -6512,8 +6512,8 @@ const MODULES = [
         codeField: 'id',
         nameField: 'description',
         extraActions: [
-          { label: 'Kapat', path: '/kk-uygunsuzluklar/{id}', method: 'PUT', body: { status: 'Kapali' }, when: ['Acik'] },
-          { label: 'İptal Et', path: '/kk-uygunsuzluklar/{id}', method: 'PUT', body: { status: 'Iptal' }, when: ['Acik'] },
+          { label: 'Kapat', path: '/kk-uygunsuzluklar/{id}/kapat', method: 'POST', when: ['Acik'] },
+          { label: 'İptal Et', path: '/kk-uygunsuzluklar/{id}/iptal', method: 'POST', when: ['Acik'] },
         ],
         filters: [
           { key: 'order_no', label: 'Emir no' },
@@ -6552,9 +6552,9 @@ const MODULES = [
         nameField: 'title',
         numeratorSeri: 'CAPA',
         extraActions: [
-          { label: 'Devam', path: '/kk-capa/{id}', method: 'PUT', body: { status: 'Devam' }, when: ['Acik'] },
-          { label: 'Kapat', path: '/kk-capa/{id}', method: 'PUT', body: { status: 'Kapali' }, when: ['Acik', 'Devam'] },
-          { label: 'İptal Et', path: '/kk-capa/{id}', method: 'PUT', body: { status: 'Iptal' }, when: ['Acik', 'Devam'] },
+          { label: 'Devam', path: '/kk-capa/{id}/devam', method: 'POST', when: ['Acik'] },
+          { label: 'Kapat', path: '/kk-capa/{id}/kapat', method: 'POST', when: ['Acik', 'Devam'] },
+          { label: 'İptal Et', path: '/kk-capa/{id}/iptal', method: 'POST', when: ['Acik', 'Devam'] },
         ],
         filters: [
           { key: 'capa_no', label: 'CAPA no' },
@@ -7552,8 +7552,8 @@ const MODULES = [
           openTarget: { screenId: 'cari-kartlari', mode: 'duzelt', resultIdPath: 'cari.id' },
         },
         extraActions: [
-          { label: 'Nitelikli', path: '/crm-adaylar/{id}', method: 'PUT', body: { status: 'Nitelikli' }, when: ['Yeni'] },
-          { label: 'Kaybedildi', path: '/crm-adaylar/{id}', method: 'PUT', body: { status: 'Kaybedildi' }, when: ['Yeni', 'Nitelikli'] },
+          { label: 'Nitelikli', path: '/crm-adaylar/{id}/nitelikli', method: 'POST', when: ['Yeni'] },
+          { label: 'Kaybedildi', path: '/crm-adaylar/{id}/kaybedildi', method: 'POST', when: ['Yeni', 'Nitelikli'] },
         ],
         filters: [
           { key: 'lead_code', label: 'Kod' },
@@ -7712,9 +7712,9 @@ const MODULES = [
         endpoint: '/crm-faaliyet-planlari',
         crud: true,
         extraActions: [
-          { label: 'Başlat', path: '/crm-faaliyet-planlari/{id}', method: 'PUT', body: { status: 'Devam' }, when: ['Planlandi'] },
-          { label: 'Tamamla', path: '/crm-faaliyet-planlari/{id}', method: 'PUT', body: { status: 'Tamamlandi' }, when: ['Planlandi', 'Devam'] },
-          { label: 'İptal Et', path: '/crm-faaliyet-planlari/{id}', method: 'PUT', body: { status: 'Iptal' }, when: ['Planlandi', 'Devam'] },
+          { label: 'Başlat', path: '/crm-faaliyet-planlari/{id}/baslat', method: 'POST', when: ['Planlandi'] },
+          { label: 'Tamamla', path: '/crm-faaliyet-planlari/{id}/tamamla', method: 'POST', when: ['Planlandi', 'Devam'] },
+          { label: 'İptal Et', path: '/crm-faaliyet-planlari/{id}/iptal', method: 'POST', when: ['Planlandi', 'Devam'] },
         ],
         numeratorSeri: 'CRM_PLAN',
         codeField: 'plan_code',
@@ -7768,8 +7768,8 @@ const MODULES = [
         codeField: 'activity_code',
         nameField: 'subject',
         extraActions: [
-          { label: 'Tamamla', path: '/crm-faaliyetler/{id}', method: 'PUT', body: { status: 'Tamamlandi' }, when: ['Acik', 'Devam'] },
-          { label: 'İptal Et', path: '/crm-faaliyetler/{id}', method: 'PUT', body: { status: 'Iptal' }, when: ['Acik', 'Devam'] },
+          { label: 'Tamamla', path: '/crm-faaliyetler/{id}/tamamla', method: 'POST', when: ['Acik', 'Devam'] },
+          { label: 'İptal Et', path: '/crm-faaliyetler/{id}/iptal', method: 'POST', when: ['Acik', 'Devam'] },
         ],
         filters: [
           { key: 'activity_code', label: 'Kod' },
@@ -7821,7 +7821,7 @@ const MODULES = [
           path: '/crm-gorevler/{id}/tamamla',
         },
         extraActions: [
-          { label: 'İptal Et', path: '/crm-gorevler/{id}', method: 'PUT', body: { status: 'Iptal' }, when: ['Acik', 'Devam'] },
+          { label: 'İptal Et', path: '/crm-gorevler/{id}/iptal', method: 'POST', when: ['Acik', 'Devam'] },
         ],
         filters: [
           { key: 'task_code', label: 'Kod' },
@@ -12245,6 +12245,13 @@ function normalizeScreen(raw, moduleId, moduleTitle) {
   // Filtreleri form alanlarından zenginleştir (select/lookup → açılır liste)
   enrichFiltersFromForm(s);
 
+  // company_id sorgu parametresi firma bağlamını değiştirebilir; o süzgeç istemcide kalır.
+  s.filters = (s.filters || []).map((f) => {
+    if (!f || f.queryParam != null) return f;
+    if (f.key === 'company_id') return f;
+    return { ...f, queryParam: true };
+  });
+
   return s;
 }
 
@@ -15655,9 +15662,9 @@ function updateFormCrudButtons(screen) {
   );
   // İş akışı (crud:false): formda Yeni/Kopyala/Sil yok; İncele→Düzelt geçişi kalabilir
   const canYeni = listActs.has('yeni') && screen.crud !== false;
-  const canDuzelt = !screen.readOnly && !screen.approvalInbox && (listActs.has('duzelt') || listActs.has('incele'));
+  const canDuzelt = !screen.readOnly && !screen.approvalInbox && !belgeKaydiKapali(state.formRecord) && (listActs.has('duzelt') || listActs.has('incele'));
   const canKopyala = listActs.has('kopyala') && screen.crud !== false;
-  const canSil = listActs.has('sil') && screen.crud !== false;
+  const canSil = listActs.has('sil') && screen.crud !== false && !belgeKaydiKapali(state.formRecord);
 
   const showYeni = canYeni && (mode === 'incele' || mode === 'duzelt');
   const showDuzelt = canDuzelt && mode === 'incele' && hasId;
@@ -17053,10 +17060,12 @@ function buildListEndpoint(screen) {
       const on = String(st.a || '').toLowerCase() === 'evet' || st.a === '1' || st.a === true;
       if (st.op === 'esit' && !on && String(st.a || '').trim() === '') return;
       extras.push(`${encodeURIComponent(f.key)}=${on ? '1' : '0'}`);
+      extras.push(`${encodeURIComponent(f.key + '_op')}=esit`);
       return;
     }
     if (st.a != null && String(st.a).trim() !== '') {
       extras.push(`${encodeURIComponent(f.key)}=${encodeURIComponent(st.a)}`);
+      if (st.op) extras.push(`${encodeURIComponent(f.key + '_op')}=${encodeURIComponent(st.op)}`);
     }
     if (st.op === 'arasinda' && st.b != null && String(st.b).trim() !== '') {
       extras.push(`${encodeURIComponent(f.key + '_max')}=${encodeURIComponent(st.b)}`);
@@ -25368,8 +25377,10 @@ function renderForm(screen) {
 function renderFormUnsafe(screen) {
   // Segment radio name sayacı — her render’da sıfırla
   if (typeof fieldControl === 'function') fieldControl._segSeq = 0;
-  const readonly = state.formMode === 'incele';
   const rec = state.formRecord || {};
+  const kayitKapali = belgeKaydiKapali(rec);
+  if (kayitKapali && state.formMode === 'duzelt') state.formMode = 'incele';
+  const readonly = state.formMode === 'incele' || kayitKapali;
   applyFormLayoutChrome(screen);
   const mod = findScreenModule(screen);
   const modEl = $('#formModuleLabel');
@@ -29919,9 +29930,18 @@ async function finishSaveForm(screen, saved, after = 'stay') {
   await openScreen(listScreenId);
 }
 
+function belgeKaydiKapali(rec) {
+  const d = String(rec?.status || rec?.durum || '');
+  return ['Iptal', 'Kapali', 'Kapatildi', 'Tamamlandi', 'Donusturuldu'].includes(d);
+}
+
 async function saveForm({ after = 'stay' } = {}) {
   const screen = findScreen(state.screenId);
   if (!screen || state.formMode === 'incele' || state.formMode === 'workspace') return;
+  if (belgeKaydiKapali(state.formRecord)) {
+    toast('İptal veya kapalı belge kaydedilemez.');
+    return;
+  }
 
   const master = readTabbedPayload(screen);
 

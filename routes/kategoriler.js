@@ -4,6 +4,7 @@ const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertTanimKodSabit } = require('../src/utils/tanimKod');
 
 const TIPLER = ['ABC', 'Marka', 'TeminSekli', 'Sektor', 'Bolge', 'Cari'];
 
@@ -123,6 +124,9 @@ router.put('/:id', async (req, res) => {
                 hatalar: [{ alan: 'category_name', hata: 'Kategori adı zorunludur.' }],
             });
         }
+        const mevcutKat = await pool.query('SELECT category_code FROM categories WHERE id=$1', [req.params.id]);
+        if (!mevcutKat.rows[0]) return res.status(404).json({ hata: 'Kategori bulunamadı.' });
+        assertTanimKodSabit(mevcutKat.rows[0].category_code, trimOrNull(req.body.category_code), 'Kategori kodu');
         const category_type = trimOrNull(req.body.category_type);
         if (category_type && !TIPLER.includes(category_type)) {
             const tipOk = await pool.query(

@@ -155,6 +155,9 @@ function createPrjDefRouter(resourceKey) {
 
   router.put('/:id', async (req, res, next) => {
     try {
+      const mevcut = await pool.query(`SELECT ${codeCol} FROM ${table} WHERE id=$1`, [req.params.id]);
+      if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+      require('../src/utils/tanimKod').assertTanimKodSabit(mevcut.rows[0][codeCol], req.body[codeCol]);
       const sets = [];
       const params = [req.params.id];
       const bump = (col, val) => {

@@ -5,6 +5,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 
 async function getPlan(id) {
     const r = await pool.query(
@@ -167,10 +168,13 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
     try {
+        const mevcut = await pool.query('SELECT status FROM production_plans WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Üretim planı bulunamadı.' });
+        assertPutDurumSabit(mevcut.rows[0].status, req.body);
         const fields = [
             'company_id', 'plant_id', 'item_id', 'quantity', 'uom_code',
             'planned_start', 'delivery_date', 'is_fixed',
-            'status', 'material', 'mrp_result_id', 'description',
+            'material', 'mrp_result_id', 'description',
         ];
         const sets = [];
         const params = [req.params.id];
@@ -180,10 +184,6 @@ router.put('/:id', async (req, res) => {
                 sets.push(`${f}=$${params.length}`);
             }
         }
-        if (req.body.is_started !== undefined && req.body.status === undefined) {
-            params.push(req.body.is_started ? 'Baslatildi' : 'Acik');
-            sets.push(`status=$${params.length}`);
-        }
         if (!sets.length) return res.status(400).json({ hata: 'Güncellenecek alan yok.' });
         const r = await pool.query(
             `UPDATE production_plans SET ${sets.join(',')} WHERE id=$1 RETURNING id`,
@@ -192,7 +192,7 @@ router.put('/:id', async (req, res) => {
         if (!r.rows[0]) return res.status(404).json({ hata: 'Üretim planı bulunamadı.' });
         res.json(await getPlan(req.params.id));
     } catch (err) {
-        res.status(400).json({ hata: err.message });
+        sendRouteError(res, err);
     }
 });
 

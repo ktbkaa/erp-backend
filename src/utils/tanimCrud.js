@@ -8,6 +8,7 @@ const { withTransaction } = require('./withTransaction');
 const { nextSequenceCode } = require('./kodUretici');
 const { parametreAl } = require('./yetki');
 const { companyIdFromReq } = require('./firmaScope');
+const { assertTanimKodSabit } = require('./tanimKod');
 
 const companyColumnCache = new Map();
 async function hasCompanyColumn(table) {
@@ -124,6 +125,9 @@ function createDefinitionRouter(opts) {
     try {
       const name = trimOrNull(req.body[nameCol]);
       if (!name) return res.status(400).json({ hata: `${nameCol} zorunlu.` });
+      const mevcut = await pool.query(`SELECT ${codeCol} FROM ${table} WHERE id=$1`, [req.params.id]);
+      if (!mevcut.rows[0]) return res.status(404).json({ hata: notFound });
+      assertTanimKodSabit(mevcut.rows[0][codeCol], trimOrNull(req.body[codeCol]));
       const sets = [`${nameCol} = $2`];
       const params = [req.params.id, name];
       for (const c of extraCols) {

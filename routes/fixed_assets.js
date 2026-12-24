@@ -80,19 +80,22 @@ router.post('/', async (req, res) => {
 router.put('/:id', requireCompanyRecord('fixed_assets'), async (req, res) => {
   try {
     const b = req.body || {};
+    const { assertPutDurumSabit } = require('../src/utils/putDurum');
+    const mevcut = await pool.query('SELECT status FROM fixed_assets WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Sabit kıymet bulunamadı.' });
+    assertPutDurumSabit(mevcut.rows[0].status, b);
     const r = await pool.query(
       `UPDATE fixed_assets SET
         asset_name=COALESCE($2, asset_name),
         class_code=COALESCE($3, class_code),
         depreciation_method=COALESCE($4, depreciation_method),
         useful_life_months=COALESCE($5, useful_life_months),
-        status=COALESCE($6, status),
-        gl_account_id=COALESCE($7, gl_account_id)
+        gl_account_id=COALESCE($6, gl_account_id)
        WHERE id=$1 RETURNING *`,
       [
         req.params.id, b.asset_name, b.class_code, b.depreciation_method,
         b.useful_life_months != null ? Number(b.useful_life_months) : null,
-        b.status, b.gl_account_id || null,
+        b.gl_account_id || null,
       ],
     );
     if (!r.rows[0]) return res.status(404).json({ hata: 'Sabit kıymet bulunamadı.' });

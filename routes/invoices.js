@@ -286,6 +286,7 @@ router.put('/:id', async (req, res, next) => {
       }
       const kilit = await belgeGuncellemeKontrol(client, 'invoices', Number(req.params.id), req.body, { req });
       if (kilit.uygulandi) return Number(req.params.id);
+      delete ekstra.status;
       Object.assign(ekstra, await normalizeInvoiceCurrencyFields(client, ekstra));
       if (mevcut.rows[0].is_posted) {
         const pbDegisti = ekstra.currency_code !== undefined

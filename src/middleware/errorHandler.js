@@ -98,7 +98,7 @@ function sendRouteError(res, err, req = res.req) {
   if (status >= 500) console.error('[API]', req?.method, req?.originalUrl, err);
   return res.status(status).json({
     hata: err?.message || 'Sunucu hatası',
-    kod: err?.kod || (BUSINESS_ERROR_CODES.has(err?.code) ? err.code : defaultErrorCode(status)),
+    kod: err?.kod || (err?.code && !/^[0-9A-Z]{5}$/.test(String(err.code)) ? err.code : defaultErrorCode(status)),
   });
 }
 

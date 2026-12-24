@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertTanimKodSabit, assertTanimKullanilmiyor } = require('../src/utils/tanimKod');
 
 router.get('/', async (req, res) => {
     try {
@@ -71,6 +72,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
     try {
         const { stage_name, line_no, is_won, is_lost, is_active } = req.body;
+        const mevcut = await pool.query('SELECT stage_code FROM crm_opportunity_stages WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Aşama bulunamadı.' });
+        assertTanimKodSabit(mevcut.rows[0].stage_code, req.body.stage_code, 'Aşama kodu');
         const r = await pool.query(
             `
             UPDATE crm_opportunity_stages SET
@@ -98,6 +102,12 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
     try {
+        await assertTanimKullanilmiyor(
+            pool,
+            'SELECT 1 FROM crm_opportunities WHERE stage_id=$1 LIMIT 1',
+            [req.params.id],
+            'Aşama fırsatta kullanılıyor; silinemez. Pasife alın.',
+        );
         const r = await pool.query('DELETE FROM crm_opportunity_stages WHERE id=$1 RETURNING id', [req.params.id]);
         if (!r.rows[0]) return res.status(404).json({ hata: 'Aşama bulunamadı.' });
         res.json({ is_deleted: true, id: Number(req.params.id) });

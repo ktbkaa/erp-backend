@@ -5,6 +5,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { durumGecis, assertPutDurumSabit } = require('../src/utils/durumGecis');
 
 async function getPlan(id) {
     const r = await pool.query(
@@ -157,6 +158,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
     try {
         const b = req.body;
+        const mevcut = await pool.query('SELECT status FROM crm_activity_plans WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Faaliyet planı bulunamadı.' });
+        assertPutDurumSabit(mevcut.rows[0].status, b);
         const r = await pool.query(
             `
             UPDATE crm_activity_plans SET
@@ -180,7 +184,7 @@ router.put('/:id', async (req, res) => {
                 req.params.id, b.customer_type || null, b.partner_id || null, b.lead_id || null,
                 b.opportunity_id || null, b.contact_id || null, b.activity_type_id || null,
                 b.entered_by_id || null, b.assignee_id || null, b.plant_id || null,
-                b.start_date || null, b.end_date || null, b.status || null,
+                b.start_date || null, b.end_date || null, null,
                 b.subject ?? null, b.description ?? null,
             ]
         );
@@ -196,6 +200,24 @@ router.put('/:id', async (req, res) => {
         sendRouteError(res, err);
     }
 });
+
+async function planGecis(req, res, hedef) {
+    try {
+        await durumGecis(pool, {
+            table: 'crm_activity_plans',
+            id: req.params.id,
+            hedef,
+            izin: { Devam: ['Planlandi'], Tamamlandi: ['Planlandi', 'Devam'], Iptal: ['Planlandi', 'Devam'] },
+            notFound: 'Faaliyet planı bulunamadı.',
+        });
+        res.json(await getPlan(req.params.id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+}
+router.post('/:id/baslat', (req, res) => planGecis(req, res, 'Devam'));
+router.post('/:id/tamamla', (req, res) => planGecis(req, res, 'Tamamlandi'));
+router.post('/:id/iptal', (req, res) => planGecis(req, res, 'Iptal'));
 
 /** Plandan faaliyet oluştur */
 router.post('/:id/faaliyet-olustur', async (req, res) => {

@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertTanimKodSabit, assertTanimKullanilmiyor } = require('../src/utils/tanimKod');
 
 router.get('/', async (req, res) => {
     try {
@@ -69,6 +70,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
     try {
         const { type_name, is_active } = req.body;
+        const mevcut = await pool.query('SELECT type_code FROM crm_activity_types WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Faaliyet tipi bulunamadı.' });
+        assertTanimKodSabit(mevcut.rows[0].type_code, req.body.type_code, 'Faaliyet tipi kodu');
         const r = await pool.query(
             `
             UPDATE crm_activity_types SET
@@ -93,6 +97,16 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
     try {
+        await assertTanimKullanilmiyor(
+            pool,
+            `SELECT 1 FROM (
+               SELECT 1 FROM crm_activities WHERE activity_type_id=$1
+               UNION ALL
+               SELECT 1 FROM crm_activity_plans WHERE activity_type_id=$1
+             ) k LIMIT 1`,
+            [req.params.id],
+            'Faaliyet tipi kullanımda; silinemez. Pasife alın.',
+        );
         const r = await pool.query('DELETE FROM crm_activity_types WHERE id=$1 RETURNING id', [req.params.id]);
         if (!r.rows[0]) return res.status(404).json({ hata: 'Faaliyet tipi bulunamadı.' });
         res.json({ is_deleted: true, id: Number(req.params.id) });

@@ -4,6 +4,10 @@ const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
+const { sendRouteError } = require('../src/middleware/errorHandler');
+const { durumGecis, assertPutDurumSabit } = require('../src/utils/durumGecis');
+
+const CAPA_GECIS = { Devam: ['Acik'], Kapali: ['Acik', 'Devam'], Iptal: ['Acik', 'Devam'] };
 
 const CAPA_STATUSES = ['Acik', 'Devam', 'Kapali', 'Iptal'];
 const CAPA_KAYNAKLARI = ['MusteriSikayeti', 'IcDenetim', 'TedarikciUygunsuzlugu', 'SurekliIyilestirme'];
@@ -108,7 +112,13 @@ router.post('/', async (req, res, next) => {
 
 router.put('/:id', async (req, res, next) => {
   try {
-    const fields = ['title', 'description', 'nonconformance_id', 'owner_user_id', 'target_date', 'status', 'source_type', 'source_ref'];
+    const mevcut = await pool.query('SELECT status FROM qc_capa WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'CAPA bulunamadı.' });
+    assertPutDurumSabit(mevcut.rows[0].status, req.body);
+    if (['Kapali', 'Iptal'].includes(String(mevcut.rows[0].status))) {
+      return res.status(409).json({ hata: 'Kapanmış CAPA düzeltilemez.', kod: 'BELGE_KILITLI' });
+    }
+    const fields = ['title', 'description', 'nonconformance_id', 'owner_user_id', 'target_date', 'source_type', 'source_ref'];
     const sets = [];
     const params = [req.params.id];
     for (const f of fields) {
@@ -118,9 +128,6 @@ router.put('/:id', async (req, res, next) => {
       }
     }
     if (!sets.length) return res.status(400).json({ hata: 'Güncellenecek alan yok.' });
-    if (invalidStatus(req.body.status)) {
-      return res.status(400).json({ hata: `Geçersiz durum: ${req.body.status}. İzin verilenler: ${CAPA_STATUSES.join(', ')}.` });
-    }
     const r = await pool.query(
       `UPDATE qc_capa SET ${sets.join(',')} WHERE id=$1 RETURNING id`,
       params
@@ -131,6 +138,21 @@ router.put('/:id', async (req, res, next) => {
     next(err);
   }
 });
+
+async function capaGecis(req, res, hedef) {
+  try {
+    await durumGecis(pool, {
+      table: 'qc_capa', id: req.params.id, hedef, izin: CAPA_GECIS, notFound: 'CAPA bulunamadı.',
+    });
+    res.json(await fetchById(req.params.id));
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+}
+
+router.post('/:id/devam', (req, res) => capaGecis(req, res, 'Devam'));
+router.post('/:id/kapat', (req, res) => capaGecis(req, res, 'Kapali'));
+router.post('/:id/iptal', (req, res) => capaGecis(req, res, 'Iptal'));
 
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
 registerIdCrud(router, pool, {

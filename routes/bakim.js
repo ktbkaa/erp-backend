@@ -12,7 +12,7 @@ function companyOf(req, body = {}) {
 
 function sendErr(res, err) {
   const status = err.status || 400;
-  res.status(status).json({ hata: err.message, kod: err.kod || 'BAKIM_HATA' });
+  res.status(status).json({ hata: err.message, kod: err.kod || err.code || 'BAKIM_HATA' });
 }
 
 async function withTx(fn) {
@@ -278,11 +278,10 @@ router.put('/is-emirleri/:id', async (req, res) => {
   try {
     const b = req.body || {};
     const row = await withTx(async (client) => {
-      if (b.status) {
-        const changed = await svc.changeStatus(client, req.params.id, b.status, svc.userCode(req), { close_reason: b.close_reason });
-        await syncOrderLines(client, req.params.id, b);
-        return changed;
-      }
+      const mevcut = await client.query('SELECT status FROM maintenance_orders WHERE id=$1', [req.params.id]);
+      if (!mevcut.rows[0]) return null;
+      const { assertPutDurumSabit } = require('../src/utils/putDurum');
+      assertPutDurumSabit(mevcut.rows[0].status, b);
       const r = await client.query(
         `UPDATE maintenance_orders SET description=COALESCE($2::text, description), team_id=COALESCE($3::int, team_id),
           planned_start=COALESCE($4::timestamptz, planned_start), planned_end=COALESCE($5::timestamptz, planned_end),
@@ -1121,7 +1120,14 @@ for (const [name, def] of Object.entries(RESOURCES)) {
   router.put(`/${name}/:id`, async (req, res) => {
     try {
       const body = req.body || {};
-      const fields = def.fields.filter((f) => f !== 'company_id' && body[f] !== undefined && f !== 'location_code' && f !== 'equipment_code');
+      const kodAlanlari = def.fields.filter((f) => f.endsWith('_code'));
+      if (kodAlanlari.some((f) => body[f] !== undefined)) {
+        const mevcutKod = await pool.query(`SELECT * FROM ${def.table} WHERE id=$1`, [req.params.id]);
+        if (!mevcutKod.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+        const { assertTanimKodSabit } = require('../src/utils/tanimKod');
+        for (const f of kodAlanlari) assertTanimKodSabit(mevcutKod.rows[0][f], body[f], 'Tanım kodu');
+      }
+      const fields = def.fields.filter((f) => f !== 'company_id' && body[f] !== undefined && !f.endsWith('_code'));
       if (!fields.length) {
         const current = await pool.query(`SELECT * FROM ${def.table} WHERE id=$1`, [req.params.id]);
         if (!current.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });

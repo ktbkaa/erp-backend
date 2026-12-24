@@ -2166,10 +2166,11 @@ router.put('/:id', async (req, res) => {
                 err.status = 404;
                 throw err;
             }
+            const { assertPutDurumSabit } = require('../src/utils/putDurum');
+            assertPutDurumSabit(mevcut.rows[0].status, b);
             const kilit = await belgeGuncellemeKontrol(client, 'production_orders', Number(req.params.id), b, { req });
             if (kilit.uygulandi) return Number(req.params.id);
             const m = mevcut.rows[0];
-            await assertManualStatusChange(client, 'URETIM_EMRI', m, b.status);
             const yeniAgac = b.product_bom_id != null ? Number(b.product_bom_id) : Number(m.product_bom_id);
             const yeniRota = b.route_id != null ? Number(b.route_id) : Number(m.route_id);
             const yeniStok = b.item_id != null ? Number(b.item_id) : Number(m.item_id);
@@ -2185,10 +2186,7 @@ router.put('/:id', async (req, res) => {
                 });
             }
 
-            let acikKapali = b.is_open || null;
-            if (!acikKapali && b.status) {
-                acikKapali = ['Kapali', 'Iptal'].includes(b.status) ? 'Kapali' : 'Acik';
-            }
+            const acikKapali = b.is_open || null;
 
             const upd = await client.query(
                 `
@@ -2230,7 +2228,7 @@ router.put('/:id', async (req, res) => {
                 [
                     req.params.id,
                     b.planned_quantity ?? null,
-                    b.status || null,
+                    null,
                     b.sales_order_id !== undefined ? b.sales_order_id : null,
                     b.order_type_id || null,
                     tipPlanli,
@@ -2292,6 +2290,13 @@ router.put('/:id', async (req, res) => {
             if (Array.isArray(b.operasyonlar)) {
                 for (const op of b.operasyonlar) {
                     if (!op?.id) continue;
+                    if (op.status != null && op.status !== '') {
+                        const opMevcut = await client.query(
+                            'SELECT status FROM production_order_operations WHERE id=$1 AND order_id=$2',
+                            [op.id, req.params.id],
+                        );
+                        if (opMevcut.rows[0]) assertPutDurumSabit(opMevcut.rows[0].status, op);
+                    }
                     await client.query(
                         `
                         UPDATE production_order_operations SET
@@ -2306,7 +2311,7 @@ router.put('/:id', async (req, res) => {
                             op.planned_quantity ?? null,
                             op.operation_name || null,
                             op.work_center_id || null,
-                            op.status || null,
+                            null,
                             req.params.id,
                         ],
                     );
@@ -2474,6 +2479,18 @@ router.post('/:id/baslat', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
+        sendRouteError(res, err);
+    }
+});
+
+router.post('/:id/kapat', async (req, res) => {
+    try {
+        const { belgeDurumGecisi } = require('../src/services/belgeKilitService');
+        const sonuc = await withTransaction(pool, (client) => belgeDurumGecisi(client, 'production_orders', Number(req.params.id), 'Kapali', { req }));
+        if (!sonuc) return res.status(404).json({ hata: 'Üretim emri bulunamadı.' });
+        res.json(await getQcOrder(req.params.id));
+    } catch (err) {
+        if (kilitHatasiYanit(res, err, req)) return;
         sendRouteError(res, err);
     }
 });

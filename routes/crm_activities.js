@@ -4,6 +4,7 @@ const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
+const { durumGecis, assertPutDurumSabit } = require('../src/utils/durumGecis');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getActivity(id) {
@@ -166,6 +167,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
     try {
         const b = req.body;
+        const mevcut = await pool.query('SELECT status FROM crm_activities WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Faaliyet bulunamadı.' });
+        assertPutDurumSabit(mevcut.rows[0].status, b);
         const r = await pool.query(
             `
             UPDATE crm_activities SET
@@ -192,7 +196,7 @@ router.put('/:id', async (req, res) => {
                 b.opportunity_id || null, b.plan_id || null, b.contact_id || null,
                 b.activity_type_id || null, b.entered_by_id || null, b.plant_id || null,
                 b.start_date || null, b.end_date || null, b.spent_minutes ?? null,
-                b.subject ?? null, b.description ?? null, b.rating ?? null, b.status || null,
+                b.subject ?? null, b.description ?? null, b.rating ?? null, null,
             ]
         );
         if (!r.rows[0]) return res.status(404).json({ hata: 'Faaliyet bulunamadı.' });
@@ -207,6 +211,23 @@ router.put('/:id', async (req, res) => {
         sendRouteError(res, err);
     }
 });
+
+async function faaliyetGecis(req, res, hedef) {
+    try {
+        await durumGecis(pool, {
+            table: 'crm_activities',
+            id: req.params.id,
+            hedef,
+            izin: { Tamamlandi: ['Acik', 'Devam'], Iptal: ['Acik', 'Devam'] },
+            notFound: 'Faaliyet bulunamadı.',
+        });
+        res.json(await getActivity(req.params.id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+}
+router.post('/:id/tamamla', (req, res) => faaliyetGecis(req, res, 'Tamamlandi'));
+router.post('/:id/iptal', (req, res) => faaliyetGecis(req, res, 'Iptal'));
 
 router.delete('/:id', async (req, res) => {
     try {

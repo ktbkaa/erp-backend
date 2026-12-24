@@ -73,6 +73,12 @@ router.put('/:id', async (req, res) => {
     try {
         const country_name = trimOrNull(req.body.country_name);
         if (!country_name) return res.status(400).json({ hata: 'country_name zorunludur.' });
+        const mevcut = await pool.query('SELECT country_code FROM countries WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Ülke bulunamadı.' });
+        const gelenKod = trimOrNull(req.body.country_code);
+        if (gelenKod && gelenKod !== mevcut.rows[0].country_code) {
+            return res.status(409).json({ hata: 'Ülke kodu değiştirilemez.', kod: 'TANIM_KOD_SABIT' });
+        }
         const upd = await pool.query(
             `UPDATE countries SET country_name=$2, is_active=COALESCE($3,is_active) WHERE id=$1 RETURNING *`,
             [req.params.id, country_name, typeof req.body.is_active === 'boolean' ? req.body.is_active : null]
@@ -92,6 +98,12 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
     try {
+        const mevcut = await pool.query('SELECT country_code FROM countries WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Ülke bulunamadı.' });
+        const bagli = await pool.query('SELECT 1 FROM cities WHERE country_code=$1 LIMIT 1', [mevcut.rows[0].country_code]);
+        if (bagli.rows[0]) {
+            return res.status(409).json({ hata: 'Ülkeye bağlı şehir var; silinemez. Pasife alın.', kod: 'TANIM_KULLANIMDA' });
+        }
         const r = await pool.query('DELETE FROM countries WHERE id=$1 RETURNING id', [req.params.id]);
         if (!r.rows[0]) return res.status(404).json({ hata: 'Ülke bulunamadı.' });
         res.json({ is_deleted: true, id: Number(req.params.id) });

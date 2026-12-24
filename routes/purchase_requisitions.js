@@ -8,6 +8,7 @@ const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { assertPermission, reqUserCode } = require('../src/utils/yetki');
 const { epostaKuyrugaAl, gonderBir } = require('../src/services/epostaService');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 
 const TALEP_BASLIK_KEYS = [
   'plant_id', 'description', 'supplier_partner_id', 'company_id', 'status',
@@ -231,7 +232,7 @@ router.put('/:id', async (req, res) => {
 
     const id = await withTransaction(pool, async (client) => {
       const mevcut = await client.query(
-        'SELECT id FROM purchase_requisitions WHERE id=$1 FOR UPDATE',
+        'SELECT id, status FROM purchase_requisitions WHERE id=$1 FOR UPDATE',
         [req.params.id]
       );
       if (!mevcut.rows[0]) {
@@ -239,6 +240,7 @@ router.put('/:id', async (req, res) => {
         err.status = 404;
         throw err;
       }
+      assertPutDurumSabit(mevcut.rows[0].status, body);
       await client.query(
         `UPDATE purchase_requisitions SET
             description = COALESCE($2, description),

@@ -497,6 +497,10 @@ router.post('/siparisler', async (req, res) => {
 router.put('/siparisler/:id', async (req, res) => {
   try {
     const b = req.body;
+    const { assertPutDurumSabit } = require('../src/utils/putDurum');
+    const mevcut = await pool.query('SELECT status FROM subcontract_orders WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Sipariş yok.' });
+    assertPutDurumSabit(mevcut.rows[0].status, b);
     const r = await pool.query(
       `
       UPDATE subcontract_orders SET
@@ -510,7 +514,7 @@ router.put('/siparisler/:id', async (req, res) => {
       WHERE id=$1 RETURNING id
       `,
       [
-        req.params.id, b.planned_delivery_date, b.description, b.status,
+        req.params.id, b.planned_delivery_date, b.description, null,
         b.currency_code, b.exchange_rate, userCode(req),
       ],
     );

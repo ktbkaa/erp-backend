@@ -184,7 +184,14 @@ router.put('/:id', async (req, res) => {
                 err.status = 404;
                 throw err;
             }
-            const newCode = trimOrNull(req.body.city_code) || existing.rows[0].city_code;
+            const gelenKod = trimOrNull(req.body.city_code);
+            if (gelenKod && gelenKod !== existing.rows[0].city_code) {
+                const err = new Error('Şehir kodu değiştirilemez.');
+                err.status = 409;
+                err.code = 'TANIM_KOD_SABIT';
+                throw err;
+            }
+            const newCode = existing.rows[0].city_code;
             const upd = await client.query(
                 `UPDATE cities SET
                     city_name = $2,
@@ -210,6 +217,7 @@ router.put('/:id', async (req, res) => {
         res.json(row);
     } catch (err) {
         if (err.status === 404) return res.status(404).json({ hata: err.message });
+        if (err.status === 409) return res.status(409).json({ hata: err.message, kod: err.code });
         if (err.code === '23505') return res.status(409).json({ hata: 'Şehir veya ilçe kodu çakışması.' });
         sendRouteError(res, err);
     }
@@ -223,7 +231,13 @@ router.delete('/:id', async (req, res) => {
                 [req.params.id]
             );
             if (!existing.rows[0]) return null;
-            await client.query('DELETE FROM districts WHERE city_code = $1', [existing.rows[0].city_code]);
+            const ilce = await client.query('SELECT 1 FROM districts WHERE city_code=$1 LIMIT 1', [existing.rows[0].city_code]);
+            if (ilce.rows[0]) {
+                const err = new Error('Şehre bağlı ilçe var; silinemez. Pasife alın.');
+                err.status = 409;
+                err.code = 'TANIM_KULLANIMDA';
+                throw err;
+            }
             const r = await client.query('DELETE FROM cities WHERE id=$1 RETURNING id', [req.params.id]);
             return r.rows[0];
         });

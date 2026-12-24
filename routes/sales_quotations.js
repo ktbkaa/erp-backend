@@ -9,6 +9,7 @@ const { getUser, reqUserCode } = require('../src/utils/yetki');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { calculateLine, belgelerToplam } = require('../src/utils/kalemHesap');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 
 async function getQuotation(id) {
     const t = await pool.query(
@@ -229,6 +230,7 @@ router.put('/:id', async (req, res) => {
                 e.status = 404;
                 throw e;
             }
+            assertPutDurumSabit(mevcut.rows[0].status, req.body);
             let toplam = null;
             let satirlar = null;
             let top = null;
@@ -281,7 +283,7 @@ router.put('/:id', async (req, res) => {
                 `,
                 [
                     req.params.id, partner_id || null, quotation_date || null, valid_date || null,
-                    currency_code || null, status || null, movement_code_id || null, description ?? null, toplam,
+                    currency_code || null, null, movement_code_id || null, description ?? null, toplam,
                     opportunity_id || null, lead_id || null,
                     firmaId, plantId !== undefined ? plantId : null,
                     payment_term_code || null, payment_method || null, delivery_term_code || null,

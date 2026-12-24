@@ -3,6 +3,7 @@ const router = express.Router();
 const pool = require('../db');
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertTanimKodSabit } = require('../src/utils/tanimKod');
 
 router.get('/', async (_req, res) => {
     try {
@@ -42,6 +43,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
     try {
         const { reason_name, is_active } = req.body;
+        const mevcut = await pool.query('SELECT reason_code FROM qc_rejection_reasons WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Kayıt yok.' });
+        assertTanimKodSabit(mevcut.rows[0].reason_code, req.body.reason_code, 'Ret nedeni kodu');
         const r = await pool.query(
             `UPDATE qc_rejection_reasons SET reason_name=COALESCE($2,reason_name), is_active=COALESCE($3,is_active) WHERE id=$1 RETURNING *`,
             [req.params.id, reason_name, is_active]
