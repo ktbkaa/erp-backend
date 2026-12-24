@@ -4,7 +4,7 @@ const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { sendRouteError } = require('../src/middleware/errorHandler');
-const { assertTanimKodSabit } = require('../src/utils/tanimKod');
+const { assertTanimKodSabit, assertTanimKayitKullanilmiyor } = require('../src/utils/tanimKod');
 
 const TIPLER = ['ABC', 'Marka', 'TeminSekli', 'Sektor', 'Bolge', 'Cari'];
 
@@ -170,6 +170,14 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
     try {
+        const mevcut = await pool.query('SELECT id, category_code FROM categories WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Kategori bulunamadı.' });
+        await assertTanimKayitKullanilmiyor(pool, {
+            table: 'categories',
+            id: mevcut.rows[0].id,
+            code: mevcut.rows[0].category_code,
+            mesaj: 'Kategori kullanımda; silinemez. Pasife alın.',
+        });
         const result = await pool.query(
             'DELETE FROM categories WHERE id = $1 RETURNING id',
             [req.params.id]

@@ -3643,7 +3643,7 @@ const MODULES = [
           { key: 'exchange_rate', label: 'Kur', type: 'number', lead: true },
           { key: 'rate_type', label: 'Kur tipi', type: 'select', options: ['TCMB-ALIS', 'TCMB-SATIS', 'EFKT-ALIS', 'EFKT-SATIS', 'Serbest'] },
           { key: 'rate_option', label: 'Kur seçeneği', type: 'select', options: ['SevkTarihi', 'BelgeTarihi', 'Serbest'] },
-          { key: 'e_document_status', label: 'e-Belge durumu', type: 'select', options: ['Hazir', 'Kuyrukta', 'Bekliyor', 'Gonderildi', 'Red', 'Hata', 'Iptal'], lead: true },
+          { key: 'e_document_status', label: 'e-Belge durumu', type: 'select', options: ['Hazir', 'Kuyrukta', 'Bekliyor', 'Gonderildi', 'Red', 'Hata', 'Iptal'], lead: true, readOnly: true },
           { key: 'actual_ship_date', label: 'Fiili sevk tarihi', type: 'date', lead: true },
           { key: 'actual_ship_time', label: 'Fiili sevk saati' },
           { key: 'due_date', label: 'Vade tarihi', type: 'date' },
@@ -3654,7 +3654,7 @@ const MODULES = [
           { key: 'sales_rep', label: 'Satış temsilcisi' },
           { key: 'project_code', label: 'Proje', type: 'lookup', lookup: 'prj-projeler', valueKey: 'project_code', labelKey: 'project_name', codeKey: 'project_code' },
           { key: 'region', label: 'Bölge' },
-          { key: 'invoice_status', label: 'Fatura durumu', type: 'select', options: ['Irsaliye', 'Kismi', 'Faturalandi'] },
+          { key: 'invoice_status', label: 'Fatura durumu', type: 'select', options: ['Irsaliye', 'Kismi', 'Faturalandi'], readOnly: true },
           { key: 'is_printed', label: 'Yazdırıldı', type: 'checkbox' },
           { key: 'print_local_currency', label: 'Çıktı yerel PB', type: 'checkbox' },
           { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'FaturayaDonustu', 'Iptal', 'Kapali'], lead: true, readOnly: true },
@@ -4590,6 +4590,9 @@ const MODULES = [
         mrpCalistirAction: true,
         mrpTalepAction: true,
         mrpUretimAction: true,
+        extraActions: [
+          { label: 'İptal Et', path: '/mrp/calismalar/{id}/iptal', when: ['Taslak', 'Tamamlandi', 'Hata'] },
+        ],
         openFormOnEnter: 'workspace',
         codeField: 'run_no',
         filters: [
@@ -7992,6 +7995,13 @@ const MODULES = [
         numeratorSeri: 'PRJ_PROJECT',
         codeField: 'project_code',
         nameField: 'project_name',
+        extraActions: [
+          { label: 'Planla', path: '/prj-projeler/{id}/durum', body: { status_code: '20' } },
+          { label: 'Başlat', path: '/prj-projeler/{id}/durum', body: { status_code: '30' } },
+          { label: 'Beklet', path: '/prj-projeler/{id}/durum', body: { status_code: '40' } },
+          { label: 'Tamamla', path: '/prj-projeler/{id}/durum', body: { status_code: '80' } },
+          { label: 'İptal Et', path: '/prj-projeler/{id}/durum', body: { status_code: '90' } },
+        ],
         filters: [
           { key: 'project_code', label: 'Proje kodu' },
           { key: 'project_name', label: 'Proje adı' },
@@ -8023,7 +8033,7 @@ const MODULES = [
           { key: 'sponsor_user_id', label: 'Sponsor', type: 'lookup', lookup: 'users', valueKey: 'id', labelKey: 'first_name', codeKey: 'user_code', group: 'organizasyon', groupLabel: 'Organizasyon' },
           { key: 'department_code', label: 'Departman', group: 'organizasyon', groupLabel: 'Organizasyon' },
           { key: 'portfolio_code', label: 'Portföy kodu', group: 'organizasyon', groupLabel: 'Organizasyon' },
-          { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-project-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', group: 'plan', groupLabel: 'Plan ve durum' },
+          { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-project-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', group: 'plan', groupLabel: 'Plan ve durum', readOnly: true },
           { key: 'priority_id', label: 'Öncelik', type: 'lookup', lookup: 'prj-project-priorities', valueKey: 'id', labelKey: 'priority_name', codeKey: 'priority_code', group: 'plan', groupLabel: 'Plan ve durum' },
           { key: 'plan_start_date', label: 'Plan başlangıç', type: 'date', group: 'plan', groupLabel: 'Plan ve durum' },
           { key: 'plan_end_date', label: 'Plan bitiş', type: 'date', group: 'plan', groupLabel: 'Plan ve durum' },
@@ -8077,7 +8087,7 @@ const MODULES = [
               { key: 'work_item_no', label: 'İş no', code: true, size: 'short', readOnly: true },
               { key: 'title', label: 'Başlık', required: true },
               { key: 'type_id', label: 'Tür', type: 'lookup', lookup: 'prj-work-item-types', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code', size: 'short' },
-              { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-work-item-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', size: 'short' },
+              { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-work-item-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', size: 'short', readOnly: true },
               { key: 'priority_id', label: 'Öncelik', type: 'lookup', lookup: 'prj-work-item-priorities', valueKey: 'id', labelKey: 'priority_name', codeKey: 'priority_code', size: 'short' },
               { key: 'assignee_user_id', label: 'Sorumlu', type: 'lookup', lookup: 'users', valueKey: 'id', labelKey: 'first_name', codeKey: 'user_code' },
               { key: 'plan_start_date', label: 'Başlangıç', type: 'date', size: 'short' },
@@ -8113,6 +8123,12 @@ const MODULES = [
         numeratorSeri: 'PRJ_WORK_ITEM',
         codeField: 'work_item_no',
         nameField: 'title',
+        extraActions: [
+          { label: 'Devam', path: '/prj-isler/{id}/durum', body: { status_code: 'IN_PROGRESS' } },
+          { label: 'İncelemeye Al', path: '/prj-isler/{id}/durum', body: { status_code: 'REVIEW' } },
+          { label: 'Tamamla', path: '/prj-isler/{id}/durum', body: { status_code: 'DONE' } },
+          { label: 'İptal Et', path: '/prj-isler/{id}/durum', body: { status_code: 'CANCELLED' } },
+        ],
         filters: [
           { key: 'q', label: 'Ara' },
           { key: 'project_id', label: 'Proje id' },
@@ -8136,7 +8152,7 @@ const MODULES = [
           { key: 'title', label: 'Başlık', name: true, required: true },
           { key: 'project_id', label: 'Proje', type: 'lookup', lookup: 'prj-projeler', valueKey: 'id', labelKey: 'project_name', codeKey: 'project_code', required: true },
           { key: 'type_id', label: 'İş türü', type: 'lookup', lookup: 'prj-work-item-types', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' },
-          { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-work-item-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code' },
+          { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-work-item-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', readOnly: true },
           { key: 'priority_id', label: 'Öncelik', type: 'lookup', lookup: 'prj-work-item-priorities', valueKey: 'id', labelKey: 'priority_name', codeKey: 'priority_code' },
           { key: 'parent_id', label: 'Üst iş', type: 'lookup', lookup: 'prj-isler', valueKey: 'id', labelKey: 'title', codeKey: 'work_item_no' },
           { key: 'assignee_user_id', label: 'Sorumlu', type: 'lookup', lookup: 'users', valueKey: 'id', labelKey: 'user_code', codeKey: 'user_code' },
@@ -8876,6 +8892,12 @@ const MODULES = [
         numeratorSeri: 'HR_EMPLOYEE',
         codeField: 'employee_no',
         nameField: 'first_name',
+        extraActions: [
+          { label: 'İzne Al', path: '/hr-personel/{id}/durum', body: { employment_status: 'Izinli' }, whenField: 'employment_status', when: ['Aktif'] },
+          { label: 'Askıya Al', path: '/hr-personel/{id}/durum', body: { employment_status: 'Askida' }, whenField: 'employment_status', when: ['Aktif', 'Izinli'] },
+          { label: 'Aktife Al', path: '/hr-personel/{id}/durum', body: { employment_status: 'Aktif' }, whenField: 'employment_status', when: ['Izinli', 'Askida', 'Ayrildi', 'Pasif'] },
+          { label: 'İşten Çıkar', path: '/hr-personel/{id}/durum', body: { employment_status: 'Ayrildi' }, whenField: 'employment_status', when: ['Aktif', 'Izinli', 'Askida'] },
+        ],
         filters: [
           { key: 'q', label: 'Ara' },
           { key: 'employment_status', label: 'Durum' },
@@ -8926,7 +8948,7 @@ const MODULES = [
           { key: 'cost_center_code', label: 'Maliyet merkezi', group: 'org' },
           { key: 'hire_date', label: 'İşe giriş', type: 'date', required: true, lead: true, group: 'istihdam' },
           { key: 'contract_type', label: 'Sözleşme', type: 'select', options: ['BelirsizSureli', 'BelirliSureli', 'KismiSureli', 'Stajyer'], group: 'istihdam' },
-          { key: 'employment_status', label: 'Durum', type: 'select', options: ['Aktif', 'Izinli', 'Ayrildi', 'Askida'], lead: true, group: 'istihdam' },
+          { key: 'employment_status', label: 'Durum', type: 'select', options: ['Aktif', 'Izinli', 'Ayrildi', 'Askida'], lead: true, group: 'istihdam', readOnly: true },
           { key: 'probation_end_date', label: 'Deneme bitiş', type: 'date', group: 'istihdam' },
           { key: 'contract_end_date', label: 'Sözleşme bitiş', type: 'date', group: 'istihdam' },
           { key: 'work_calendar_id', label: 'Çalışma takvimi', type: 'lookup', lookup: 'hr-calisma-takvimleri', valueKey: 'id', labelKey: 'calendar_name', codeKey: 'calendar_code', group: 'istihdam' },
@@ -9090,14 +9112,16 @@ const MODULES = [
       },
       {
         id: 'hr-puantaj',
-        noDetail: true,
         techId: 'HR-ATT-SCR-001',
         businessNameEn: 'AttendanceDayScreen',
         title: 'Günlük Puantaj',
         endpoint: '/hr-puantaj/gunluk',
-        listActions: [],
+        listActions: ['incele'],
         crud: false,
         readOnly: true,
+        extraActions: [
+          { label: 'Manuel Düzelt', path: '/hr-puantaj/gunluk/{id}/duzelt', body: { correction_reason: 'Manuel düzeltme' }, when: ['Hesaplandi', 'EksikKayit', 'ManuelDuzeltme'] },
+        ],
         columns: [
           { key: 'work_date', label: 'Tarih' },
           { key: 'employee_no', label: 'Sicil', mono: true },
@@ -9920,15 +9944,17 @@ const MODULES = [
       },
       {
         id: 'hr-puantaj-ozet',
-        noDetail: true,
         techId: 'HR-TSH-SCR-001',
         businessNameEn: 'PayrollTimesheetScreen',
         title: 'Puantaj Özeti (Bordro)',
         endpoint: '/hr-bordro/puantaj-ozet',
         crud: false,
         readOnly: true,
-        hideActions: true,
-        banner: 'Planlanan, fiili ve bordroya esas süreler ayrı gösterilir. Üret/Onayla işlemleri Bordro Dönemleri ekranından yapılır; ham PDKS kayıtları doğrudan bordroya girmez.',
+        listActions: ['incele'],
+        extraActions: [
+          { label: 'Onayla', path: '/hr-bordro/puantaj-ozet/{id}/onayla', when: ['Taslak'] },
+        ],
+        banner: 'Planlanan, fiili ve bordroya esas süreler ayrı gösterilir. Özet üretimi dönem ekranından, satır onayı bu formdaki Onayla işleminden yapılır; ham PDKS kayıtları doğrudan bordroya girmez.',
         filters: [ { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', codeKey: 'period_code', queryParam: true }, { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true }, { key: 'department_id', label: 'Departman', type: 'lookup', lookup: 'hr-departmanlar', valueKey: 'id', labelKey: 'department_name', codeKey: 'department_code', queryParam: true }, { key: 'status', label: 'Durum', queryParam: true } ],
         columns: [
           { key: 'period_code', label: 'Dönem' },
@@ -9948,6 +9974,12 @@ const MODULES = [
           { key: 'pay_days', label: 'Bordro günü' },
           { key: 'anomaly_count', label: 'Uyarı' },
           { key: 'status', label: 'Durum' },
+        ],
+        masterFields: [
+          { key: 'period_code', label: 'Dönem', readOnly: true },
+          { key: 'employee_no', label: 'Sicil', readOnly: true },
+          { key: 'pay_days', label: 'Bordro günü', readOnly: true },
+          { key: 'status', label: 'Durum', readOnly: true },
         ],
       },
       {
@@ -12245,10 +12277,8 @@ function normalizeScreen(raw, moduleId, moduleTitle) {
   // Filtreleri form alanlarından zenginleştir (select/lookup → açılır liste)
   enrichFiltersFromForm(s);
 
-  // company_id sorgu parametresi firma bağlamını değiştirebilir; o süzgeç istemcide kalır.
   s.filters = (s.filters || []).map((f) => {
     if (!f || f.queryParam != null) return f;
-    if (f.key === 'company_id') return f;
     return { ...f, queryParam: true };
   });
 
@@ -25560,7 +25590,7 @@ function renderFormUnsafe(screen) {
       const extras = Array.isArray(screen.extraActions) ? screen.extraActions : [];
       if (rec.id && state.formMode !== 'yeni') {
         extras.forEach((act) => {
-          if (Array.isArray(act.when) && !act.when.includes(String(rec.status || ''))) return;
+          if (Array.isArray(act.when) && !act.when.includes(String(rec[act.whenField || 'status'] || ''))) return;
           if (act.permission && !screenPermission(act.permission, 'islem')) return;
           const btn = document.createElement('button');
           btn.type = 'button';

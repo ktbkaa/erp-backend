@@ -84,6 +84,26 @@ router.post('/ham', async (req, res) => {
   }
 });
 
+router.get('/gunluk/:id', async (req, res) => {
+  try {
+    const firmaId = companyIdFromReq(req);
+    const r = await pool.query(
+      `SELECT d.*, e.employee_no, e.first_name, e.last_name
+       FROM hr_attendance_days d
+       JOIN hr_employees e ON e.id = d.employee_id
+       WHERE d.id=$1`,
+      [req.params.id],
+    );
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Puantaj günü bulunamadı.' });
+    if (firmaId && Number(r.rows[0].company_id) !== Number(firmaId)) {
+      return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
+    }
+    res.json(r.rows[0]);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
 router.get('/gunluk', async (req, res) => {
   try {
     const firmaId = companyIdFromReq(req);

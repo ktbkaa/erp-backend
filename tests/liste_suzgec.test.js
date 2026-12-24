@@ -23,4 +23,13 @@ describe('liste süzgeci', () => {
     const out = listeSuz(rows, { invoice_type: 'Satis', page_size: '10' });
     assert.equal(out.length, 3);
   });
+
+  it('company_id süzgecini satır üzerinde uygular', () => {
+    const firmali = [
+      { id: 1, company_id: 7, item_code: 'A' },
+      { id: 2, company_id: 8, item_code: 'B' },
+    ];
+    const out = listeSuz(firmali, { company_id: '7', company_id_op: 'esit' });
+    assert.deepEqual(out.map((r) => r.id), [1]);
+  });
 });

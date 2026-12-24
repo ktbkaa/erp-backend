@@ -219,6 +219,10 @@ router.get('/calismalar/:id', async (req, res, next) => {
     try {
         const c = await pool.query('SELECT * FROM mrp_runs WHERE id=$1', [req.params.id]);
         if (!c.rows[0]) return res.status(404).json({ hata: 'MRP çalışması bulunamadı.' });
+        const firmaId = companyIdFromReq(req);
+        if (firmaId && Number(c.rows[0].company_id) !== Number(firmaId)) {
+            return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
+        }
         const s = await pool.query(
             `SELECT ms.*, st.item_code, st.item_name, st.procurement_type,
                     ks.item_code AS kaynak_stok_kodu
@@ -850,6 +854,27 @@ router.get('/:stokId', async (req, res, next) => {
 
 router.put('/calismalar/:id', (req, res) => {
   res.status(409).json({ hata: 'MRP çalışması düzeltilemez. Parametreleri değiştirip yeniden çalıştırın.' });
+});
+
+router.post('/calismalar/:id/iptal', async (req, res, next) => {
+  try {
+    const firmaId = companyIdFromReq(req);
+    const c = await pool.query('SELECT * FROM mrp_runs WHERE id=$1', [req.params.id]);
+    if (!c.rows[0]) return res.status(404).json({ hata: 'MRP çalışması bulunamadı.' });
+    if (firmaId && Number(c.rows[0].company_id) !== Number(firmaId)) {
+      return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
+    }
+    if (!['Taslak', 'Tamamlandi', 'Hata'].includes(String(c.rows[0].status))) {
+      return res.status(409).json({ hata: `MRP çalışması bu durumda iptal edilemez: ${c.rows[0].status}`, kod: 'BELGE_DURUM_GECISI' });
+    }
+    const upd = await pool.query(
+      `UPDATE mrp_runs SET status='Iptal', end_ts=COALESCE(end_ts, CURRENT_TIMESTAMP) WHERE id=$1 RETURNING *`,
+      [req.params.id],
+    );
+    res.json(upd.rows[0]);
+  } catch (err) {
+    next(err);
+  }
 });
 
 module.exports = router;

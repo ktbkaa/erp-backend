@@ -5,6 +5,8 @@ const { companyIdFromReq, andCompany } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { notifyAssigneeOnAssign } = require('../src/services/prjAutomationService');
+const { transitionWorkItem } = require('../src/services/prjWorkflowService');
+const { assertPutAlanSabit } = require('../src/utils/putDurum');
 
 function trimOrNull(v) {
   if (v === undefined || v === null) return null;
@@ -261,6 +263,7 @@ router.put('/:id', async (req, res, next) => {
     if (firmaId && Number(cur.company_id) !== Number(firmaId)) {
       return res.status(403).json({ hata: 'Bu firma için erişim yok.' });
     }
+    assertPutAlanSabit(cur.status_id, req.body, 'status_id', 'İş durumu');
     const pick = (key, transform = (v) => v) =>
       (Object.prototype.hasOwnProperty.call(req.body, key) ? transform(req.body[key]) : cur[key]);
 
@@ -277,8 +280,7 @@ router.put('/:id', async (req, res, next) => {
           throw Object.assign(new Error('Döngüsel üst-alt ilişkisi engellendi.'), { status: 400 });
         }
       }
-      const oldStatus = cur.status_id;
-      const newStatus = pick('status_id');
+      const newStatus = cur.status_id;
       await client.query(
         `
         UPDATE work_items SET
@@ -314,15 +316,6 @@ router.put('/:id', async (req, res, next) => {
           req.user?.id || null,
         ]
       );
-      if (Number(oldStatus) !== Number(newStatus)) {
-        await client.query(
-          `
-          INSERT INTO work_item_history (work_item_id, user_id, field_name, old_value, new_value)
-          VALUES ($1,$2,'status_id',$3,$4)
-          `,
-          [cur.id, req.user?.id || null, String(oldStatus), String(newStatus)]
-        );
-      }
       return { newAssignee: pick('assignee_user_id'), oldAssignee: cur.assignee_user_id };
     });
 
@@ -337,6 +330,36 @@ router.put('/:id', async (req, res, next) => {
     res.json(await workItemDetail(req.params.id));
   } catch (err) {
     if (err.status) return res.status(err.status).json({ hata: err.message });
+    next(err);
+  }
+});
+
+router.post('/:id/durum', async (req, res, next) => {
+  try {
+    const curR = await pool.query(`SELECT * FROM work_items WHERE id=$1`, [req.params.id]);
+    if (!curR.rows[0]) return res.status(404).json({ hata: 'İş kaydı bulunamadı.' });
+    const firmaId = companyIdFromReq(req);
+    if (firmaId && Number(curR.rows[0].company_id) !== Number(firmaId)) {
+      return res.status(403).json({ hata: 'Bu firma için erişim yok.' });
+    }
+    let toStatusId = req.body?.status_id != null ? Number(req.body.status_id) : (req.body?.to_status_id != null ? Number(req.body.to_status_id) : null);
+    if (!toStatusId && req.body?.status_code) {
+      const st = await pool.query(
+        `SELECT id FROM prj_work_item_statuses WHERE status_code=$1 AND COALESCE(is_active,TRUE)=TRUE`,
+        [String(req.body.status_code)],
+      );
+      toStatusId = st.rows[0]?.id || null;
+    }
+    if (!toStatusId) return res.status(400).json({ hata: 'status_id veya status_code zorunlu.' });
+    await transitionWorkItem(pool, {
+      workItemId: Number(req.params.id),
+      toStatusId,
+      note: req.body?.note || null,
+      userId: req.user?.id,
+    });
+    res.json(await workItemDetail(req.params.id));
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.kod || err.code });
     next(err);
   }
 });

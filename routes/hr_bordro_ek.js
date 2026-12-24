@@ -322,9 +322,41 @@ router.post('/puantaj-ozet/onayla', async (req, res) => {
     res.json(out);
   } catch (err) { hata(res, err); }
 });
+router.post('/puantaj-ozet/:id/onayla', async (req, res) => {
+  try {
+    const f = zorunluFirma(req, res);
+    if (!f) return undefined;
+    const cur = (await pool.query(
+      `SELECT t.id, t.period_id, t.employee_id, t.status, p.company_id, p.status AS ps
+       FROM hr_timesheets t JOIN hr_payroll_periods p ON p.id=t.period_id WHERE t.id=$1`,
+      [req.params.id],
+    )).rows[0];
+    if (!cur) return res.status(404).json({ hata: 'Puantaj özeti bulunamadı.' });
+    if (Number(cur.company_id) !== Number(f)) return res.status(404).json({ hata: 'Puantaj özeti bulunamadı.' });
+    if (['Kesin', 'OdemeAktarildi', 'Muhasebelesti', 'Iptal'].includes(cur.ps)) {
+      return res.status(409).json({ hata: `Dönem durumunda puantaj onaylanamaz: ${cur.ps}` });
+    }
+    const out = await withTransaction(pool, async (client) => onaylaOzetler(client, {
+      periodId: cur.period_id,
+      employeeIds: [cur.employee_id],
+      userCode: reqUserCode(req),
+      force: req.body?.force === true,
+      note: req.body?.note || null,
+    }));
+    const row = (await pool.query(`SELECT * FROM hr_timesheets WHERE id=$1`, [req.params.id])).rows[0];
+    res.json({ ...row, ...out });
+  } catch (err) { hata(res, err); }
+});
+
 router.put('/puantaj-ozet/:id', async (req, res) => {
   try {
     const b = req.body || {};
+    if (b.status != null && b.status !== '') {
+      const mevcut = (await pool.query(`SELECT status FROM hr_timesheets WHERE id=$1`, [req.params.id])).rows[0];
+      if (mevcut && String(b.status) !== String(mevcut.status)) {
+        return res.status(409).json({ hata: 'Puantaj durumu PUT ile değiştirilemez. Onay işlemini kullanın.', kod: 'BELGE_DURUM_GECISI' });
+      }
+    }
     if (!b.override_note) return bad(res, 'Elle düzeltme için override_note (gerekçe) zorunlu.');
     const cols = ['pay_days', 'sgk_days', 'overtime_minutes', 'weekly_rest_work_days', 'holiday_work_days', 'meal_days', 'night_minutes', 'absence_days', 'unpaid_leave_days', 'sick_days'];
     const sets = [];

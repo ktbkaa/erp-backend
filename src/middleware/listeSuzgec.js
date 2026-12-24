@@ -4,7 +4,7 @@
  * Yalnız dizi yanıtlarda ve satırda bulunan alanlarda uygulanır. Sayfalamadan önce çalışır.
  */
 const ATLA = new Set([
-  'limit', 'offset', 'page', 'page_size', 'company_id', 'invoice_type',
+  'limit', 'offset', 'page', 'page_size', 'invoice_type',
   'q', 'search', 'sort', 'order', 'include_lines', 'with_lines', 'expand',
 ]);
 

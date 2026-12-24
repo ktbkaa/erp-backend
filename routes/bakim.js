@@ -1149,6 +1149,14 @@ for (const [name, def] of Object.entries(RESOURCES)) {
 
   router.delete(`/${name}/:id`, async (req, res) => {
     try {
+      const tanim = def.fields.some((f) => /_code$/.test(f)) && !def.fields.includes('status');
+      if (tanim) {
+        await require('../src/utils/tanimKod').assertTanimKayitKullanilmiyor(pool, {
+          table: def.table,
+          id: Number(req.params.id),
+          mesaj: 'Tanım kullanımda; silinemez. Pasife alın.',
+        });
+      }
       if (def.fields.includes('is_active')) {
         const r = await pool.query(`UPDATE ${def.table} SET is_active=false WHERE id=$1 RETURNING id`, [req.params.id]);
         if (!r.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });

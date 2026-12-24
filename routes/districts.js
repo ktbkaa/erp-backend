@@ -154,6 +154,14 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
     try {
+        const mevcut = await pool.query('SELECT id, district_code FROM districts WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'İlçe bulunamadı.' });
+        await require('../src/utils/tanimKod').assertTanimKayitKullanilmiyor(pool, {
+            table: 'districts',
+            id: mevcut.rows[0].id,
+            code: mevcut.rows[0].district_code,
+            mesaj: 'İlçe kullanımda; silinemez. Pasife alın.',
+        });
         const r = await pool.query('DELETE FROM districts WHERE id=$1 RETURNING id', [req.params.id]);
         if (!r.rows[0]) return res.status(404).json({ hata: 'İlçe bulunamadı.' });
         res.json({ is_deleted: true, id: Number(req.params.id) });

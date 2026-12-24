@@ -4,6 +4,7 @@ const pool = require('../db');
 const { companyIdFromReq, andCompany } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
+const { assertPutAlanSabit } = require('../src/utils/putDurum');
 
 function trimOrNull(v) {
   if (v === undefined || v === null) return null;
@@ -160,6 +161,16 @@ async function syncWorkItems(client, projectId, companyId, rows, userId) {
     const itemId = raw.id ? Number(raw.id) : null;
 
     if (itemId) {
+      const mevcutIs = await client.query(
+        `SELECT status_id FROM work_items WHERE id=$1 AND project_id=$2`,
+        [itemId, projectId],
+      );
+      if (mevcutIs.rows[0] && raw.status_id != null && Number(raw.status_id) !== Number(mevcutIs.rows[0].status_id)) {
+        throw Object.assign(new Error('İş durumu PUT ile değiştirilemez. Durum işlemini kullanın.'), {
+          status: 409,
+          kod: 'BELGE_DURUM_GECISI',
+        });
+      }
       const upd = await client.query(
         `
         UPDATE work_items SET
@@ -176,7 +187,7 @@ async function syncWorkItems(client, projectId, companyId, rows, userId) {
           title,
           description,
           typeId,
-          statusId,
+          mevcutIs.rows[0] ? mevcutIs.rows[0].status_id : statusId,
           priorityId,
           assignee,
           planStart,
@@ -571,6 +582,7 @@ router.put('/:id', async (req, res, next) => {
     if (cur.is_archived && req.body.is_archived !== false) {
       return res.status(400).json({ hata: 'Arşivlenmiş proje düzenlenemez (önce arşivden çıkarın).' });
     }
+    assertPutAlanSabit(cur.status_id, req.body, 'status_id', 'Proje durumu');
 
     const pick = (key, transform = (v) => v) =>
       (Object.prototype.hasOwnProperty.call(req.body, key) ? transform(req.body[key]) : cur[key]);
@@ -600,7 +612,7 @@ router.put('/:id', async (req, res, next) => {
           pick('description', trimOrNull),
           pick('type_id'),
           pick('category_id'),
-          pick('status_id'),
+          cur.status_id,
           pick('priority_id'),
           pick('partner_id'),
           pick('manager_user_id'),
@@ -645,6 +657,39 @@ router.put('/:id', async (req, res, next) => {
     res.json(await projectDetail(req.params.id));
   } catch (err) {
     if (err.status) return res.status(err.status).json({ hata: err.message });
+    next(err);
+  }
+});
+
+router.post('/:id/durum', async (req, res, next) => {
+  try {
+    await loadProjectForFirma(req, req.params.id);
+    const mevcut = await pool.query(`SELECT id, status_id, is_archived FROM projects WHERE id=$1`, [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Proje bulunamadı.' });
+    if (mevcut.rows[0].is_archived) {
+      return res.status(409).json({ hata: 'Arşivlenmiş projenin durumu değiştirilemez.', kod: 'BELGE_DURUM_GECISI' });
+    }
+    let statusId = req.body?.status_id != null ? Number(req.body.status_id) : null;
+    if (!statusId && req.body?.status_code) {
+      const st = await pool.query(
+        `SELECT id FROM prj_project_statuses WHERE status_code=$1 AND COALESCE(is_active,TRUE)=TRUE`,
+        [String(req.body.status_code)],
+      );
+      statusId = st.rows[0]?.id || null;
+    }
+    if (!statusId) return res.status(400).json({ hata: 'status_id veya status_code zorunlu.' });
+    const hedef = await pool.query(
+      `SELECT id FROM prj_project_statuses WHERE id=$1 AND COALESCE(is_active,TRUE)=TRUE`,
+      [statusId],
+    );
+    if (!hedef.rows[0]) return res.status(400).json({ hata: 'Proje durumu bulunamadı.' });
+    await pool.query(
+      `UPDATE projects SET status_id=$2, updated_by=$3, updated_at=CURRENT_TIMESTAMP WHERE id=$1`,
+      [req.params.id, statusId, req.user?.id || null],
+    );
+    res.json(await projectDetail(req.params.id));
+  } catch (err) {
+    if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.kod || err.code });
     next(err);
   }
 });
