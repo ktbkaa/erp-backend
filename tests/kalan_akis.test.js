@@ -30,6 +30,7 @@ describe('Kalan tanım, durum ve süzgeç kuralları', () => {
     app.use('/delivery_notes', require('../routes/delivery_notes'));
     app.use('/mrp', require('../routes/mrp'));
     app.use('/hr-bordro', require('../routes/hr_bordro_ek'));
+    app.use('/invoices', require('../routes/invoices'));
     app.use(errorHandler);
   });
 
@@ -60,13 +61,20 @@ describe('Kalan tanım, durum ve süzgeç kuralları', () => {
   });
 
   it('proje status_id PUT ile değişmez, POST durum yazar', async (t) => {
-    const prj = await pool.query(`SELECT id, status_id, project_name FROM projects ORDER BY id DESC LIMIT 1`);
-    if (!prj.rows[0]) return t.skip('proje yok');
-    const hedef = await pool.query(
-      `SELECT id FROM prj_project_statuses WHERE id <> $1 AND COALESCE(is_active,TRUE)=TRUE ORDER BY id LIMIT 1`,
-      [prj.rows[0].status_id],
+    const prj = await pool.query(
+      `SELECT p.id, p.status_id, p.project_name, s.status_code
+       FROM projects p JOIN prj_project_statuses s ON s.id=p.status_id
+       ORDER BY p.id DESC LIMIT 1`,
     );
-    if (!hedef.rows[0]) return t.skip('ikinci proje durumu yok');
+    if (!prj.rows[0]) return t.skip('proje yok');
+    const izin = { 10: '20', 20: '30', 30: '40', 40: '30' };
+    const hedefKod = izin[String(prj.rows[0].status_code)];
+    if (!hedefKod) return t.skip('proje geçişe kapalı durumda');
+    const hedef = await pool.query(
+      `SELECT id FROM prj_project_statuses WHERE status_code=$1 AND COALESCE(is_active,TRUE)=TRUE`,
+      [hedefKod],
+    );
+    if (!hedef.rows[0]) return t.skip('hedef proje durumu yok');
     const put = await request(app, 'PUT', `/prj-projeler/${prj.rows[0].id}`, {
       body: { project_name: prj.rows[0].project_name, status_id: hedef.rows[0].id },
     });
@@ -80,9 +88,7 @@ describe('Kalan tanım, durum ve süzgeç kuralları', () => {
     });
     assert.equal(post.status, 200, post.text);
     assert.equal(Number(post.json.status_id), Number(hedef.rows[0].id));
-    await request(app, 'POST', `/prj-projeler/${prj.rows[0].id}/durum`, {
-      body: { status_id: prj.rows[0].status_id },
-    });
+    await pool.query(`UPDATE projects SET status_id=$2 WHERE id=$1`, [prj.rows[0].id, prj.rows[0].status_id]);
   });
 
   it('iş status_id PUT ile değişmez', async (t) => {
@@ -150,17 +156,126 @@ describe('Kalan tanım, durum ve süzgeç kuralları', () => {
   });
 
   it('MRP çalışması PUT ile değişmez, POST iptal Iptal yazar', async (t) => {
-    const run = await pool.query(
-      `SELECT id, status, company_id FROM mrp_runs WHERE status IN ('Tamamlandi','Hata','Taslak') ORDER BY id DESC LIMIT 1`,
+    const ornek = await pool.query(
+      `SELECT company_id, plant_id FROM mrp_runs ORDER BY id DESC LIMIT 1`,
     );
-    if (!run.rows[0]) return t.skip('iptal edilebilir MRP yok');
+    if (!ornek.rows[0]) return t.skip('MRP firması yok');
+    const runIns = await pool.query(
+      `INSERT INTO mrp_runs (run_no, company_id, plant_id, status, description)
+       VALUES ($1,$2,$3,'Tamamlandi','MRP iptal testi') RETURNING id, status, company_id`,
+      [`MRP-IPT-${Date.now().toString(36).slice(-8)}`, ornek.rows[0].company_id, ornek.rows[0].plant_id],
+    );
+    const run = { rows: runIns.rows };
     const put = await request(app, 'PUT', `/mrp/calismalar/${run.rows[0].id}`, { body: { status: 'Iptal' } });
     assert.equal(put.status, 409, put.text);
+    const talepNo = `MRP-T-${Date.now().toString(36).slice(-6)}`;
+    const plant = await pool.query(`SELECT id FROM plants WHERE company_id=$1 ORDER BY id LIMIT 1`, [run.rows[0].company_id]);
+    const talep = await pool.query(
+      `INSERT INTO purchase_requisitions (requisition_no, plant_id, status, description, company_id, source_document_type, source_document_id)
+       VALUES ($1,$2,'SipariseDonustu','MRP iptal testi',$3,'MRP',$4) RETURNING id`,
+      [talepNo, plant.rows[0]?.id || null, run.rows[0].company_id, run.rows[0].id],
+    );
+    const sipNo = `MRP-S-${Date.now().toString(36).slice(-6)}`;
+    const cari = await pool.query(
+      `SELECT id FROM partners WHERE company_id=$1 OR company_id IS NULL ORDER BY id LIMIT 1`,
+      [run.rows[0].company_id],
+    );
+    if (!cari.rows[0]) return t.skip('cari yok');
+    const siparis = await pool.query(
+      `INSERT INTO purchase_orders (order_no, partner_id, requisition_id, status, company_id, source_document_type, source_document_id)
+       VALUES ($1,$2,$3,'Taslak',$4,'MRP',$5) RETURNING id`,
+      [sipNo, cari.rows[0].id, talep.rows[0].id, run.rows[0].company_id, run.rows[0].id],
+    );
     const post = await request(app, 'POST', `/mrp/calismalar/${run.rows[0].id}/iptal`, {
       headers: { 'X-Firma-Id': String(run.rows[0].company_id) },
     });
     assert.equal(post.status, 200, post.text);
     assert.equal(post.json.status, 'Iptal');
-    await pool.query(`UPDATE mrp_runs SET status=$2 WHERE id=$1`, [run.rows[0].id, run.rows[0].status]);
+    const talepSonra = await pool.query(`SELECT status FROM purchase_requisitions WHERE id=$1`, [talep.rows[0].id]);
+    assert.equal(talepSonra.rows[0].status, 'Iptal');
+    const sipSonra = await pool.query(`SELECT status FROM purchase_orders WHERE id=$1`, [siparis.rows[0].id]);
+    assert.equal(sipSonra.rows[0].status, 'Iptal');
+  });
+
+  it('kategori kodu cari category_slots içindeyse silinemez', async (t) => {
+    const kod = `JS${Date.now().toString(36).slice(-5).toUpperCase()}`;
+    const created = await request(app, 'POST', '/kategoriler', {
+      body: { category_type: 'Cari', category_code: kod, category_name: `Kat ${kod}` },
+    });
+    assert.equal(created.status, 201, created.text);
+    const cari = await pool.query(`SELECT id, category_slots FROM partners ORDER BY id LIMIT 1`);
+    if (!cari.rows[0]) return t.skip('cari yok');
+    const onceki = cari.rows[0].category_slots || {};
+    await pool.query(
+      `UPDATE partners SET category_slots = COALESCE(category_slots, '{}'::jsonb) || $2::jsonb WHERE id=$1`,
+      [cari.rows[0].id, JSON.stringify({ category_01: kod })],
+    );
+    const del = await request(app, 'DELETE', `/kategoriler/${created.json.id}`);
+    assert.equal(del.status, 409, del.text);
+    assert.equal(del.json.kod, 'TANIM_KULLANIMDA');
+    await pool.query(`UPDATE partners SET category_slots=$2::jsonb WHERE id=$1`, [cari.rows[0].id, JSON.stringify(onceki)]);
+    const sil = await request(app, 'DELETE', `/kategoriler/${created.json.id}`);
+    assert.equal(sil.status, 200, sil.text);
+  });
+
+  it('fatura e_document_status PUT ile değişmez', async (t) => {
+    const fat = await pool.query(
+      `SELECT id, e_document_status, partner_id FROM invoices WHERE COALESCE(status,'Taslak')='Taslak' ORDER BY id DESC LIMIT 1`,
+    );
+    if (!fat.rows[0]) return t.skip('taslak fatura yok');
+    const hedef = fat.rows[0].e_document_status === 'Gonderildi' ? 'Hazir' : 'Gonderildi';
+    const put = await request(app, 'PUT', `/invoices/${fat.rows[0].id}`, {
+      body: { partner_id: fat.rows[0].partner_id, e_document_status: hedef },
+    });
+    assert.equal(put.status, 409, put.text);
+    assert.equal(put.json.kod, 'BELGE_DURUM_GECISI');
+    const sonra = await pool.query(`SELECT e_document_status FROM invoices WHERE id=$1`, [fat.rows[0].id]);
+    assert.equal(sonra.rows[0].e_document_status, fat.rows[0].e_document_status);
+  });
+
+  it('puantaj özeti POST onayla Onaylandi yazar', async (t) => {
+    const emp = await pool.query(
+      `SELECT e.id, e.company_id, p.id AS period_id
+       FROM hr_employees e
+       JOIN hr_payroll_periods p ON p.company_id=e.company_id
+       WHERE p.status NOT IN ('Kesin','OdemeAktarildi','Muhasebelesti','Iptal')
+       ORDER BY e.id LIMIT 1`,
+    );
+    if (!emp.rows[0]) return t.skip('puantaj dönemi yok');
+    const mevcut = await pool.query(
+      `SELECT id FROM hr_timesheets WHERE period_id=$1 AND employee_id=$2`,
+      [emp.rows[0].period_id, emp.rows[0].id],
+    );
+    if (mevcut.rows[0]) return t.skip('personelin puantaj özeti zaten var');
+    const ins = await pool.query(
+      `INSERT INTO hr_timesheets (company_id, period_id, employee_id, status, pay_days, sgk_days)
+       VALUES ($1,$2,$3,'Taslak',30,30) RETURNING id`,
+      [emp.rows[0].company_id, emp.rows[0].period_id, emp.rows[0].id],
+    );
+    const post = await request(app, 'POST', `/hr-bordro/puantaj-ozet/${ins.rows[0].id}/onayla`, {
+      headers: { 'X-Firma-Id': String(emp.rows[0].company_id) },
+      body: {},
+    });
+    assert.equal(post.status, 200, post.text);
+    const sonra = await pool.query(`SELECT status FROM hr_timesheets WHERE id=$1`, [ins.rows[0].id]);
+    assert.equal(sonra.rows[0].status, 'Onaylandi');
+    const put = await request(app, 'PUT', `/hr-bordro/puantaj-ozet/${ins.rows[0].id}`, {
+      headers: { 'X-Firma-Id': String(emp.rows[0].company_id) },
+      body: { status: 'Taslak', override_note: 'kilit', pay_days: 29 },
+    });
+    assert.equal(put.status, 409, put.text);
+  });
+
+  it('iş geçersiz durum geçişini reddeder', async (t) => {
+    const wi = await pool.query(
+      `SELECT w.id, s.status_code FROM work_items w
+       JOIN prj_work_item_statuses s ON s.id=w.status_id
+       WHERE s.status_code='OPEN' ORDER BY w.id DESC LIMIT 1`,
+    );
+    if (!wi.rows[0]) return t.skip('açık iş yok');
+    const post = await request(app, 'POST', `/prj-isler/${wi.rows[0].id}/durum`, {
+      body: { status_code: 'REVIEW' },
+    });
+    assert.equal(post.status, 409, post.text);
   });
 });

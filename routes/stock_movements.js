@@ -240,8 +240,11 @@ async function saveBarcodeScans(client, {
 router.get('/', async (req, res) => {
     try {
         const { type, warehouse_id } = req.query;
+        const { suzgecAktif } = require('../src/utils/listeSiniri');
+        const filtreli = suzgecAktif(req);
         const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 500, 1), 2000);
         const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+        const sayfaSql = filtreli ? '' : `LIMIT ${limit} OFFSET ${offset}`;
         const where = [];
         const params = [];
         if (type) {
@@ -262,7 +265,7 @@ router.get('/', async (req, res) => {
             FROM stock_movements h
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
             ORDER BY h.id DESC
-            LIMIT ${limit} OFFSET ${offset}
+            ${sayfaSql}
         `;
         const liste = await pool.query(sql, params);
         res.json(await getStockMovements(liste.rows.map((r) => r.id)));

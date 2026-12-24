@@ -105,6 +105,18 @@ async function assertTanimKayitKullanilmiyor(db, { table, id, codeCol, code, mes
       );
       if (hit.rows[0]) throw tanimHata(msg, 'TANIM_KULLANIMDA');
     }
+    if (table === 'categories' && (await kolonVar(db, 'partners', 'category_slots'))) {
+      const jsonHit = await db.query(
+        `SELECT 1 FROM partners
+         WHERE EXISTS (
+           SELECT 1 FROM jsonb_each_text(COALESCE(category_slots, '{}'::jsonb)) kv
+           WHERE kv.value = $1
+         )
+         LIMIT 1`,
+        [kod],
+      );
+      if (jsonHit.rows[0]) throw tanimHata(msg, 'TANIM_KULLANIMDA');
+    }
   }
 }
 

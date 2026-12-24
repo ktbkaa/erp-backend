@@ -431,7 +431,7 @@ router.get('/', async (req, res, next) => {
       LEFT JOIN users mu ON mu.id = p.manager_user_id
       ${where}
       ORDER BY p.id DESC
-      LIMIT 500
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
     `;
     res.json((await pool.query(sql, params)).rows);
   } catch (err) {
@@ -679,10 +679,28 @@ router.post('/:id/durum', async (req, res, next) => {
     }
     if (!statusId) return res.status(400).json({ hata: 'status_id veya status_code zorunlu.' });
     const hedef = await pool.query(
-      `SELECT id FROM prj_project_statuses WHERE id=$1 AND COALESCE(is_active,TRUE)=TRUE`,
+      `SELECT id, status_code FROM prj_project_statuses WHERE id=$1 AND COALESCE(is_active,TRUE)=TRUE`,
       [statusId],
     );
     if (!hedef.rows[0]) return res.status(400).json({ hata: 'Proje durumu bulunamadı.' });
+    const kaynak = await pool.query(
+      `SELECT status_code FROM prj_project_statuses WHERE id=$1`,
+      [mevcut.rows[0].status_id],
+    );
+    const izin = {
+      10: ['20', '30', '90'],
+      20: ['30', '90'],
+      30: ['40', '80', '90'],
+      40: ['30', '80', '90'],
+    };
+    const fromKod = String(kaynak.rows[0]?.status_code || '');
+    const toKod = String(hedef.rows[0].status_code || '');
+    if (fromKod !== toKod && !(izin[fromKod] || []).includes(toKod)) {
+      return res.status(409).json({
+        hata: `Proje durumu ${fromKod || '—'} iken ${toKod || '—'} geçişi yok.`,
+        kod: 'BELGE_DURUM_GECISI',
+      });
+    }
     await pool.query(
       `UPDATE projects SET status_id=$2, updated_by=$3, updated_at=CURRENT_TIMESTAMP WHERE id=$1`,
       [req.params.id, statusId, req.user?.id || null],

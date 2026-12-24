@@ -54,7 +54,7 @@ router.get('/', async (req, res, next) => {
     }
     const liste = await pool.query(
       `SELECT te.id FROM transfer_orders te
-       WHERE ${where.join(' AND ')} ORDER BY te.id DESC LIMIT 200`,
+       WHERE ${where.join(' AND ')} ORDER BY te.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}`,
       params
     );
     const out = [];

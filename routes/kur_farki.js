@@ -39,7 +39,7 @@ router.get('/', async (req, res, next) => {
       `SELECT e.*, p.partner_code, p.partner_name
        FROM exchange_difference_entries e JOIN partners p ON p.id = e.partner_id
        ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-       ORDER BY e.rate_date DESC, e.id DESC LIMIT 500`,
+       ORDER BY e.rate_date DESC, e.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
       params
     );
     res.json(r.rows);

@@ -86,7 +86,7 @@ router.get('/', async (req, res) => {
       LEFT JOIN hr_positions p ON p.id = e.position_id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}${kapsamSql}
       ORDER BY e.employee_no
-      LIMIT 5000
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 5000')}
     `;
     const r = await pool.query(sql, params);
     res.json(r.rows);

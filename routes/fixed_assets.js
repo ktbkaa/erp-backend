@@ -28,7 +28,7 @@ router.get('/', async (req, res) => {
     }
     const r = await pool.query(
       `SELECT * FROM fixed_assets ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-       ORDER BY asset_code LIMIT 500`,
+       ORDER BY asset_code ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
       params,
     );
     res.json(r.rows);

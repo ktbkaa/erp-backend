@@ -33,7 +33,7 @@ router.get('/', async (req, res) => {
       LEFT JOIN work_centers w ON w.id = m.work_center_id
       LEFT JOIN plants p ON p.id = m.plant_id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-      ORDER BY m.id DESC LIMIT 300
+      ORDER BY m.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}
       `,
       params,
     );

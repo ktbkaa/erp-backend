@@ -206,7 +206,7 @@ router.get('/calismalar', async (req, res, next) => {
         const r = await pool.query(
             `SELECT * FROM mrp_runs WHERE ${where.join(' AND ')}
              ORDER BY CASE WHEN status = 'Tamamlandi' THEN 0 ELSE 1 END, id DESC
-             LIMIT 100`,
+             ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 100')}`,
             params,
         );
         res.json(r.rows);
@@ -792,13 +792,14 @@ router.post('/uretim-emri-olustur', async (req, res, next) => {
                     `INSERT INTO production_orders
                         (order_no, item_id, product_bom_id, route_id, plant_id, company_id,
                          component_warehouse_id, wip_warehouse_id, fg_warehouse_id, planned_quantity, status, planned_firm,
-                         description)
-                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'Acik','Planli',$11)
+                         description, source_document_type, source_document_id)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'Acik','Planli',$11,'MRP',$12)
                      RETURNING id, order_no`,
                     [
                       no, a.item_id, bom.rows[0].id, rota.rows[0].id, isYeriId, firmaId,
                       hmDepo, wipDepo, mamDepo, quantity,
                       `MRP üretim emri ${a.item_code || a.item_id}`,
+                      calismaId,
                     ]
                 );
                 // bileşenler BOM'dan
@@ -858,21 +859,106 @@ router.put('/calismalar/:id', (req, res) => {
 
 router.post('/calismalar/:id/iptal', async (req, res, next) => {
   try {
+    const { belgeIptal } = require('../src/services/belgeKilitService');
     const firmaId = companyIdFromReq(req);
-    const c = await pool.query('SELECT * FROM mrp_runs WHERE id=$1', [req.params.id]);
-    if (!c.rows[0]) return res.status(404).json({ hata: 'MRP çalışması bulunamadı.' });
-    if (firmaId && Number(c.rows[0].company_id) !== Number(firmaId)) {
-      return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
-    }
-    if (!['Taslak', 'Tamamlandi', 'Hata'].includes(String(c.rows[0].status))) {
-      return res.status(409).json({ hata: `MRP çalışması bu durumda iptal edilemez: ${c.rows[0].status}`, kod: 'BELGE_DURUM_GECISI' });
-    }
-    const upd = await pool.query(
-      `UPDATE mrp_runs SET status='Iptal', end_ts=COALESCE(end_ts, CURRENT_TIMESTAMP) WHERE id=$1 RETURNING *`,
-      [req.params.id],
-    );
-    res.json(upd.rows[0]);
+    const runId = Number(req.params.id);
+    const sonuc = await withTransaction(pool, async (client) => {
+      const c = await client.query('SELECT * FROM mrp_runs WHERE id=$1 FOR UPDATE', [runId]);
+      if (!c.rows[0]) {
+        const err = new Error('MRP çalışması bulunamadı.');
+        err.status = 404;
+        throw err;
+      }
+      if (firmaId && Number(c.rows[0].company_id) !== Number(firmaId)) {
+        const err = new Error('Kayıt bulunamadı (firma kapsamı).');
+        err.status = 404;
+        err.kod = 'FIRMA_KAPSAM';
+        throw err;
+      }
+      if (!['Taslak', 'Tamamlandi', 'Hata'].includes(String(c.rows[0].status))) {
+        const err = new Error(`MRP çalışması bu durumda iptal edilemez: ${c.rows[0].status}`);
+        err.status = 409;
+        err.kod = 'BELGE_DURUM_GECISI';
+        throw err;
+      }
+
+      const talepler = await client.query(
+        `SELECT id, status FROM purchase_requisitions
+         WHERE (source_document_type='MRP' AND source_document_id=$1)
+            OR id IN (
+              SELECT donusum_document_id FROM mrp_results
+              WHERE run_id=$1 AND donusum_type='SatinAlmaTalep' AND donusum_document_id IS NOT NULL
+            )`,
+        [runId],
+      );
+      const talepIds = talepler.rows.map((r) => r.id);
+      const siparisler = await client.query(
+        `SELECT id, status FROM purchase_orders
+         WHERE (source_document_type='MRP' AND source_document_id=$1)
+            OR (cardinality($2::int[]) > 0 AND requisition_id = ANY($2::int[]))`,
+        [runId, talepIds],
+      );
+      const emirler = await client.query(
+        `SELECT id, status FROM production_orders
+         WHERE (source_document_type='MRP' AND source_document_id=$1)
+            OR id IN (
+              SELECT donusum_document_id FROM mrp_results
+              WHERE run_id=$1 AND donusum_type='UretimEmri' AND donusum_document_id IS NOT NULL
+            )`,
+        [runId],
+      );
+
+      for (const po of siparisler.rows) {
+        if (String(po.status) === 'Iptal') continue;
+        await belgeIptal(client, 'purchase_orders', po.id, { req, aciklama: `MRP ${c.rows[0].run_no} iptali` });
+      }
+      for (const emir of emirler.rows) {
+        if (String(emir.status) === 'Iptal') continue;
+        await belgeIptal(client, 'production_orders', emir.id, { req, aciklama: `MRP ${c.rows[0].run_no} iptali` });
+      }
+      for (const talep of talepler.rows) {
+        if (String(talep.status) === 'Iptal') continue;
+        const acikSiparis = await client.query(
+          `SELECT id, status FROM purchase_orders
+           WHERE requisition_id=$1 AND COALESCE(status,'') <> 'Iptal'
+           LIMIT 1`,
+          [talep.id],
+        );
+        if (acikSiparis.rows[0]) {
+          const err = new Error(`Bağlı satınalma siparişi iptal edilemedi (durum: ${acikSiparis.rows[0].status}).`);
+          err.status = 409;
+          err.kod = 'MRP_IPTAL_BAGLI';
+          throw err;
+        }
+        const ipt = await client.query(
+          `UPDATE purchase_requisitions SET status='Iptal'
+           WHERE id=$1 AND status IN ('Acik', 'Onayli', 'SipariseDonustu') RETURNING id`,
+          [talep.id],
+        );
+        if (!ipt.rows[0]) {
+          const err = new Error(`Bağlı satınalma talebi iptal edilemez (durum: ${talep.status}).`);
+          err.status = 409;
+          err.kod = 'MRP_IPTAL_BAGLI';
+          throw err;
+        }
+      }
+
+      await client.query(
+        `UPDATE mrp_results SET
+            converted_quantity=0, donusturuldu=FALSE,
+            donusum_type=NULL, donusum_document_id=NULL, donusum_document_no=NULL
+         WHERE run_id=$1`,
+        [runId],
+      );
+      const upd = await client.query(
+        `UPDATE mrp_runs SET status='Iptal', end_ts=COALESCE(end_ts, CURRENT_TIMESTAMP) WHERE id=$1 RETURNING *`,
+        [runId],
+      );
+      return upd.rows[0];
+    });
+    res.json(sonuc);
   } catch (err) {
+    if (err.status) return res.status(err.status).json({ hata: err.message, kod: err.kod || err.code });
     next(err);
   }
 });

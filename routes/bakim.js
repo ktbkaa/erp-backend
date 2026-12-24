@@ -221,7 +221,7 @@ router.get('/is-emirleri', async (req, res) => {
                WHERE 1=1`;
     if (companyId) { params.push(companyId); sql += ` AND m.company_id=$${params.length}`; }
     if (req.query.status) { params.push(req.query.status); sql += ` AND m.status=$${params.length}`; }
-    sql += ' ORDER BY m.id DESC LIMIT 500';
+    sql += ` ORDER BY m.id DESC${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`;
     const r = await pool.query(sql, params);
     res.json(r.rows);
   } catch (err) { sendErr(res, err); }
@@ -456,7 +456,7 @@ router.get('/toplu-ariza', async (req, res) => {
   try {
     const companyId = companyOf(req);
     const r = await pool.query(
-      `SELECT * FROM mnt_fault_batches WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id DESC LIMIT 200`,
+      `SELECT * FROM mnt_fault_batches WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}`,
       [companyId],
     );
     res.json(r.rows);
@@ -494,7 +494,7 @@ router.get('/olcum-kayitlari', async (req, res) => {
   try {
     const companyId = companyOf(req);
     const r = await pool.query(
-      `SELECT * FROM mnt_measurement_readings WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id DESC LIMIT 300`,
+      `SELECT * FROM mnt_measurement_readings WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}`,
       [companyId],
     );
     res.json(r.rows);

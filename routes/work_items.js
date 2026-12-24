@@ -135,7 +135,7 @@ router.get('/', async (req, res, next) => {
       LEFT JOIN users a ON a.id = w.assignee_user_id
       ${where}
       ORDER BY w.backlog_rank NULLS LAST, w.id DESC
-      LIMIT 500
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
     `;
     res.json((await pool.query(sql, params)).rows);
   } catch (err) {
@@ -356,6 +356,7 @@ router.post('/:id/durum', async (req, res, next) => {
       toStatusId,
       note: req.body?.note || null,
       userId: req.user?.id,
+      requireTransition: true,
     });
     res.json(await workItemDetail(req.params.id));
   } catch (err) {

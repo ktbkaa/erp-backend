@@ -106,7 +106,7 @@ router.get('/calismalar', async (req, res) => {
     const companyId = firmaZorunlu(req, res);
     if (!companyId) return;
     const r = await pool.query(
-      `SELECT * FROM cost_calculation_runs WHERE company_id=$1 ORDER BY id DESC LIMIT 500`,
+      `SELECT * FROM cost_calculation_runs WHERE company_id=$1 ORDER BY id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
       [companyId],
     );
     res.json(r.rows);

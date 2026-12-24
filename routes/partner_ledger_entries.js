@@ -38,7 +38,7 @@ router.get('/', async (req, res, next) => {
          JOIN partners c ON c.id = h.partner_id
          ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
          ORDER BY h.movement_date DESC, h.id DESC
-         LIMIT 500`,
+         ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
         params
       );
       if (format === 'html' || format === 'pdf') {

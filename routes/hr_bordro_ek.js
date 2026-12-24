@@ -844,7 +844,7 @@ function bekleyenListe(statuses, { odemeYok = false, fisYok = false } = {}) {
       const r = await pool.query(
         `SELECT r.id, r.run_no, r.run_type, r.status, r.employee_count, r.total_gross, r.total_net, r.total_employer_cost, r.calculated_at, r.approved_by, r.approved_at,
                 p.period_code
-         FROM hr_payroll_runs r JOIN hr_payroll_periods p ON p.id=r.period_id ${w} ORDER BY r.id DESC LIMIT 500`,
+         FROM hr_payroll_runs r JOIN hr_payroll_periods p ON p.id=r.period_id ${w} ORDER BY r.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
         params,
       );
       res.json(r.rows);
@@ -916,7 +916,7 @@ router.get('/tazminat', async (req, res) => {
               (t.calc_detail->'notice'->>'weeks')::int AS ihbar_hafta, t.notice_amount AS ihbar_brut, t.notice_income_tax AS ihbar_gv, t.notice_stamp_tax AS ihbar_damga,
               (t.calc_detail->'notice'->>'net')::numeric AS ihbar_net, t.unused_leave_days AS izin_gun, t.unused_leave_amount AS izin_brut,
               t.deduction_amount AS kesinti, t.net_settlement AS net_odenecek, t.calc_version
-       FROM hr_terminations t JOIN hr_employees e ON e.id=t.employee_id ${w} ORDER BY t.id DESC LIMIT 1500`,
+       FROM hr_terminations t JOIN hr_employees e ON e.id=t.employee_id ${w} ORDER BY t.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 1500')}`,
       params,
     );
     res.json(r.rows);

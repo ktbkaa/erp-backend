@@ -79,7 +79,7 @@ router.get('/', async (req, res) => {
             SELECT gk.id FROM incoming_inspections gk
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
             ORDER BY gk.id DESC
-            LIMIT 500
+            ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
             `,
             params
         );

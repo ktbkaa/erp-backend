@@ -1,7 +1,7 @@
 const { withTransaction } = require('../utils/withTransaction');
 const { runAutomation } = require('./prjAutomationService');
 
-async function transitionWorkItem(pool, { workItemId, transitionCode, toStatusId, note, userId }) {
+async function transitionWorkItem(pool, { workItemId, transitionCode, toStatusId, note, userId, requireTransition = false }) {
   const result = await withTransaction(pool, async (client) => {
     const wiR = await client.query(`SELECT * FROM work_items WHERE id=$1 FOR UPDATE`, [workItemId]);
     if (!wiR.rows[0]) throw Object.assign(new Error('İş kaydı bulunamadı.'), { status: 404 });
@@ -33,6 +33,9 @@ async function transitionWorkItem(pool, { workItemId, transitionCode, toStatusId
         `,
         [wfId, toStatusId, wi.status_id]
       );
+      if (!t.rows[0] && requireTransition) {
+        throw Object.assign(new Error('Geçersiz veya yetkisiz geçiş.'), { status: 409, kod: 'BELGE_DURUM_GECISI' });
+      }
       tr = t.rows[0] || {
         to_status_id: toStatusId,
         block_if_open_children: true,

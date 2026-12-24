@@ -1038,7 +1038,7 @@ router.get('/onay-adaylari', async (req, res) => {
             SELECT ue.id FROM production_orders ue
             WHERE ${where.join(' AND ')}
             ORDER BY ue.id DESC
-            LIMIT 500
+            ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
             `,
             params
         );

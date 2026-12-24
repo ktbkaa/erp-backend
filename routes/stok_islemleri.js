@@ -38,7 +38,7 @@ router.get('/', async (req, res) => {
       `SELECT t.* FROM stock_transactions t
        WHERE ${where.join(' AND ')}
        ORDER BY t.id DESC
-       LIMIT 1500`,
+       ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 1500')}`,
       params,
     );
     res.json(r.rows);

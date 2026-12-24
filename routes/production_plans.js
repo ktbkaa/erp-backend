@@ -58,7 +58,7 @@ router.get('/', async (req, res) => {
             JOIN items s ON s.id = up.item_id
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
             ORDER BY up.id DESC
-            LIMIT 500
+            ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
         `;
         const liste = await pool.query(sql, params);
         const result = [];

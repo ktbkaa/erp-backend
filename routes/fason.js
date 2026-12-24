@@ -378,7 +378,7 @@ router.get('/siparisler', async (req, res) => {
       params.push(req.query.status);
       sql += ` AND status=$${params.length}`;
     }
-    sql += ' ORDER BY id DESC LIMIT 500';
+    sql += ` ORDER BY id DESC${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`;
     const ids = await pool.query(sql, params);
     const out = [];
     for (const row of ids.rows) out.push(await fason.fetchOrder(pool, row.id));
@@ -669,7 +669,7 @@ router.get('/sevkiyatlar', async (req, res) => {
       JOIN partners c ON c.id=s.partner_id
       JOIN subcontract_orders o ON o.id=s.order_id
       WHERE ($1::int IS NULL OR s.company_id = $1)
-      ORDER BY s.id DESC LIMIT 300
+      ORDER BY s.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}
       `,
       [companyId(req) || null],
     );
@@ -688,7 +688,7 @@ router.get('/tuketimler', async (req, res) => {
       JOIN partners c ON c.id=t.partner_id
       JOIN subcontract_orders o ON o.id=t.order_id
       WHERE ($1::int IS NULL OR t.company_id = $1)
-      ORDER BY t.id DESC LIMIT 300
+      ORDER BY t.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}
       `,
       [companyId(req) || null],
     );
@@ -764,7 +764,7 @@ router.get('/teslimatlar', async (req, res) => {
       JOIN subcontract_orders o ON o.id=t.order_id
       LEFT JOIN qc_orders q ON q.id=t.qc_order_id
       ${where}
-      ORDER BY t.id DESC LIMIT 300
+      ORDER BY t.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}
       `,
       params,
     );

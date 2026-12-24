@@ -82,7 +82,7 @@ router.get('/', async (req, res) => {
       FROM partners p
       WHERE ${whereCari.join(' AND ')}
       ORDER BY p.partner_code
-      LIMIT 500
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
     `;
 
     // firmaJoinFilter unused intentionally kept for clarity; company filter is inlined with $1

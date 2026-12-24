@@ -23,7 +23,7 @@ router.get('/', async (req, res) => {
     }
     const r = await pool.query(
       `SELECT * FROM gl_budgets ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-       ORDER BY fiscal_year DESC, budget_code LIMIT 200`,
+       ORDER BY fiscal_year DESC, budget_code ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}`,
       params,
     );
     res.json(r.rows);

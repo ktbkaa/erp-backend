@@ -71,7 +71,7 @@ router.get('/cihazlar', async (req, res) => {
       FROM qc_instruments i
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY i.instrument_code
-      LIMIT 500`;
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`;
     res.json((await pool.query(sql, params)).rows);
   } catch (err) {
     sendRouteError(res, err);
@@ -190,7 +190,7 @@ router.get('/kalibrasyonlar', async (req, res) => {
       JOIN qc_instruments i ON i.id = k.instrument_id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY k.calibration_date DESC, k.id DESC
-      LIMIT 500`;
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`;
     res.json((await pool.query(sql, params)).rows);
   } catch (err) {
     sendRouteError(res, err);

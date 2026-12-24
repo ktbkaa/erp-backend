@@ -1,6 +1,9 @@
 const { describe, it } = require('node:test');
 const assert = require('node:assert/strict');
-const { listeSuz } = require('../src/middleware/listeSuzgec');
+const { listeSuz, listeSuzgec } = require('../src/middleware/listeSuzgec');
+const { sinir } = require('../src/utils/listeSiniri');
+const express = require('express');
+const { request } = require('./helpers/app');
 
 describe('liste süzgeci', () => {
   const rows = [
@@ -31,5 +34,30 @@ describe('liste süzgeci', () => {
     ];
     const out = listeSuz(firmali, { company_id: '7', company_id_op: 'esit' });
     assert.deepEqual(out.map((r) => r.id), [1]);
+  });
+
+  it('süzgeç varken SQL kuyruğu boş kalır', () => {
+    const kapali = sinir({ query: {} });
+    assert.match(kapali.tail, /LIMIT/);
+    const acik = sinir({ query: { status: 'Iptal', status_op: 'esit' } });
+    assert.equal(acik.tail, '');
+  });
+
+  it('süzgeç LIMIT öncesi tüm satırlara uygulanır', async () => {
+    const app = express();
+    app.use(listeSuzgec);
+    app.get('/liste', (req, res) => {
+      const hepsi = [
+        { id: 1, status: 'Acik' },
+        { id: 2, status: 'Iptal' },
+        { id: 3, status: 'Iptal' },
+      ];
+      const { tail } = sinir(req, 1);
+      res.json(tail ? hepsi.slice(0, 1) : hepsi);
+    });
+    const kesik = await request(app, 'GET', '/liste');
+    assert.equal(kesik.json.length, 1);
+    const suzulmus = await request(app, 'GET', '/liste?status=Iptal&status_op=esit');
+    assert.deepEqual(suzulmus.json.map((r) => r.id), [2, 3]);
   });
 });

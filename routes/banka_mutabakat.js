@@ -19,7 +19,7 @@ router.get('/', async (req, res) => {
       where = `WHERE company_id=$${params.length}`;
     }
     const r = await pool.query(
-      `SELECT * FROM bank_statements ${where} ORDER BY statement_date DESC, id DESC LIMIT 200`,
+      `SELECT * FROM bank_statements ${where} ORDER BY statement_date DESC, id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}`,
       params
     );
     res.json(r.rows);

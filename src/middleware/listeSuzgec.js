@@ -63,9 +63,20 @@ function listeSuzgec(req, res, next) {
   const orijinal = res.json.bind(res);
   res.json = (govde) => {
     if (!Array.isArray(govde) || res.statusCode >= 400) return orijinal(govde);
-    return orijinal(listeSuz(govde, req.query));
+    const anahtarlar = suzgecAnahtarlari(req.query);
+    const suzulmus = listeSuz(govde, req.query);
+    if (!anahtarlar.length) return orijinal(suzulmus);
+    res.setHeader('X-Total-Count', String(suzulmus.length));
+    res.setHeader('Access-Control-Expose-Headers', 'X-Total-Count');
+    const { MAKS } = require('../utils/listeSiniri');
+    if (req.query.limit != null || req.query.offset != null) {
+      const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || MAKS, 1), MAKS);
+      const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+      return orijinal(suzulmus.slice(offset, offset + limit));
+    }
+    return orijinal(suzulmus);
   };
   return next();
 }
 
-module.exports = { listeSuzgec, listeSuz, karsilastir };
+module.exports = { listeSuzgec, listeSuz, karsilastir, suzgecAnahtarlari };

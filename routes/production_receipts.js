@@ -237,7 +237,7 @@ router.get('/', async (req, res) => {
             SELECT ug.id FROM production_receipts ug
             JOIN production_orders ue ON ue.id = ug.order_id
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-            ORDER BY ug.id DESC LIMIT 500
+            ORDER BY ug.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
             `,
             params
         );
