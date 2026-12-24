@@ -8124,6 +8124,7 @@ const MODULES = [
         codeField: 'work_item_no',
         nameField: 'title',
         extraActions: [
+          { label: 'Başlat', path: '/prj-isler/{id}/durum', body: { status_code: 'OPEN' }, whenField: 'status_code', when: ['DRAFT'] },
           { label: 'Devam', path: '/prj-isler/{id}/durum', body: { status_code: 'IN_PROGRESS' }, whenField: 'status_code', when: ['OPEN', 'TODO', 'REOPENED', 'BLOCKED'] },
           { label: 'İncelemeye Al', path: '/prj-isler/{id}/durum', body: { status_code: 'REVIEW' }, whenField: 'status_code', when: ['IN_PROGRESS'] },
           { label: 'Tamamla', path: '/prj-isler/{id}/durum', body: { status_code: 'DONE' }, whenField: 'status_code', when: ['IN_PROGRESS', 'APPROVAL'] },
@@ -9952,7 +9953,7 @@ const MODULES = [
         readOnly: true,
         listActions: ['incele'],
         extraActions: [
-          { label: 'Onayla', path: '/hr-bordro/puantaj-ozet/{id}/onayla', when: ['Taslak'] },
+          { label: 'Onayla', path: '/hr-bordro/puantaj-ozet/{id}/onayla', when: ['Taslak'], reload: true },
         ],
         banner: 'Planlanan, fiili ve bordroya esas süreler ayrı gösterilir. Özet üretimi dönem ekranından, satır onayı bu formdaki Onayla işleminden yapılır; ham PDKS kayıtları doğrudan bordroya girmez.',
         filters: [ { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', codeKey: 'period_code', queryParam: true }, { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true }, { key: 'department_id', label: 'Departman', type: 'lookup', lookup: 'hr-departmanlar', valueKey: 'id', labelKey: 'department_name', codeKey: 'department_code', queryParam: true }, { key: 'status', label: 'Durum', queryParam: true } ],

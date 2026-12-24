@@ -116,7 +116,7 @@ router.get('/konteynerler', async (req, res) => {
        FROM containers c
        JOIN container_types t ON t.id=c.container_type_id
        WHERE ${where.join(' AND ')}
-       ORDER BY c.id DESC LIMIT 1500`,
+       ORDER BY c.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 1500')}`,
       params,
     );
     res.json(r.rows);

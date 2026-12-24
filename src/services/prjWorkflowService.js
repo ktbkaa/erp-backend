@@ -1,7 +1,7 @@
 const { withTransaction } = require('../utils/withTransaction');
 const { runAutomation } = require('./prjAutomationService');
 
-async function transitionWorkItem(pool, { workItemId, transitionCode, toStatusId, note, userId, requireTransition = false }) {
+async function transitionWorkItem(pool, { workItemId, transitionCode, toStatusId, note, userId, requireTransition = true }) {
   const result = await withTransaction(pool, async (client) => {
     const wiR = await client.query(`SELECT * FROM work_items WHERE id=$1 FOR UPDATE`, [workItemId]);
     if (!wiR.rows[0]) throw Object.assign(new Error('İş kaydı bulunamadı.'), { status: 404 });

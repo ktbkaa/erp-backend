@@ -333,7 +333,7 @@ router.get('/', async (req, res, next) => {
          LEFT JOIN movement_codes hk ON hk.id = h.movement_code_id
          WHERE ${where.join(' AND ')}
          ORDER BY COALESCE(h.movement_date, h.physical_date, h.created_at::date), h.id, s.id
-         LIMIT 8000`,
+         ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 8000')}`,
         params
       );
       for (const r of hv.rows) {

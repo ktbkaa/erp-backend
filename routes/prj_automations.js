@@ -54,7 +54,7 @@ router.get('/logs', async (req, res, next) => {
       FROM prj_automation_logs l
       LEFT JOIN prj_automations a ON a.id = l.automation_id
       ${where}
-      ORDER BY l.id DESC LIMIT 100
+      ORDER BY l.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 100')}
       `,
       params
     );

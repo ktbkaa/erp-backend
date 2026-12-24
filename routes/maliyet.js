@@ -238,7 +238,7 @@ router.get('/izleme', async (req, res) => {
        LEFT JOIN warehouses w ON w.id=h.warehouse_id
        WHERE ${where.join(' AND ')}
        ORDER BY h.movement_date, h.id, s.id
-       LIMIT 5000`,
+       ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 5000')}`,
       params,
     );
     res.json(r.rows);

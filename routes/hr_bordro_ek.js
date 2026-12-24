@@ -287,7 +287,11 @@ router.get('/puantaj-ozet', async (req, res) => {
 router.get('/puantaj-ozet/:id', async (req, res) => {
   try {
     const r = await pool.query(
-      `SELECT t.*, e.employee_no, e.first_name, e.last_name FROM hr_timesheets t JOIN hr_employees e ON e.id=t.employee_id WHERE t.id=$1`, [req.params.id],
+      `SELECT t.*, e.employee_no, e.first_name, e.last_name, p.period_code
+       FROM hr_timesheets t
+       JOIN hr_employees e ON e.id=t.employee_id
+       JOIN hr_payroll_periods p ON p.id=t.period_id
+       WHERE t.id=$1`, [req.params.id],
     );
     if (!r.rows[0]) return res.status(404).json({ hata: 'Puantaj özeti bulunamadı.' });
     res.json(r.rows[0]);
@@ -343,7 +347,14 @@ router.post('/puantaj-ozet/:id/onayla', async (req, res) => {
       force: req.body?.force === true,
       note: req.body?.note || null,
     }));
-    const row = (await pool.query(`SELECT * FROM hr_timesheets WHERE id=$1`, [req.params.id])).rows[0];
+    const row = (await pool.query(
+      `SELECT t.*, e.employee_no, e.first_name, e.last_name, p.period_code
+       FROM hr_timesheets t
+       JOIN hr_employees e ON e.id=t.employee_id
+       JOIN hr_payroll_periods p ON p.id=t.period_id
+       WHERE t.id=$1`,
+      [req.params.id],
+    )).rows[0];
     res.json({ ...row, ...out });
   } catch (err) { hata(res, err); }
 });

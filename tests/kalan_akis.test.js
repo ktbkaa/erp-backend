@@ -31,6 +31,7 @@ describe('Kalan tanım, durum ve süzgeç kuralları', () => {
     app.use('/mrp', require('../routes/mrp'));
     app.use('/hr-bordro', require('../routes/hr_bordro_ek'));
     app.use('/invoices', require('../routes/invoices'));
+    app.use('/prj-board', require('../routes/prj_boards'));
     app.use(errorHandler);
   });
 
@@ -257,6 +258,14 @@ describe('Kalan tanım, durum ve süzgeç kuralları', () => {
       body: {},
     });
     assert.equal(post.status, 200, post.text);
+    assert.ok(post.json.period_code, post.text);
+    assert.ok(post.json.employee_no, post.text);
+    const detay = await request(app, 'GET', `/hr-bordro/puantaj-ozet/${ins.rows[0].id}`, {
+      headers: { 'X-Firma-Id': String(emp.rows[0].company_id) },
+    });
+    assert.equal(detay.status, 200, detay.text);
+    assert.ok(detay.json.period_code, detay.text);
+    assert.ok(detay.json.employee_no, detay.text);
     const sonra = await pool.query(`SELECT status FROM hr_timesheets WHERE id=$1`, [ins.rows[0].id]);
     assert.equal(sonra.rows[0].status, 'Onaylandi');
     const put = await request(app, 'PUT', `/hr-bordro/puantaj-ozet/${ins.rows[0].id}`, {
@@ -277,5 +286,62 @@ describe('Kalan tanım, durum ve süzgeç kuralları', () => {
       body: { status_code: 'REVIEW' },
     });
     assert.equal(post.status, 409, post.text);
+  });
+
+  it('DRAFT iş Başlat ile OPEN olur', async (t) => {
+    const wi = await pool.query(
+      `SELECT w.id, w.status_id, s.status_code FROM work_items w
+       JOIN prj_work_item_statuses s ON s.id=w.status_id
+       WHERE s.status_code='DRAFT' ORDER BY w.id DESC LIMIT 1`,
+    );
+    if (!wi.rows[0]) return t.skip('taslak iş yok');
+    const post = await request(app, 'POST', `/prj-isler/${wi.rows[0].id}/durum`, {
+      body: { status_code: 'OPEN' },
+    });
+    assert.equal(post.status, 200, post.text);
+    assert.equal(post.json.status_code, 'OPEN');
+    await pool.query(`UPDATE work_items SET status_id=$2 WHERE id=$1`, [wi.rows[0].id, wi.rows[0].status_id]);
+  });
+
+  it('pano tanımsız geçişi reddeder', async (t) => {
+    const wi = await pool.query(
+      `SELECT w.id, s.status_code FROM work_items w
+       JOIN prj_work_item_statuses s ON s.id=w.status_id
+       WHERE s.status_code='OPEN' ORDER BY w.id DESC LIMIT 1`,
+    );
+    if (!wi.rows[0]) return t.skip('açık iş yok');
+    const review = await pool.query(`SELECT id FROM prj_work_item_statuses WHERE status_code='REVIEW' LIMIT 1`);
+    if (!review.rows[0]) return t.skip('REVIEW durumu yok');
+    const post = await request(app, 'POST', '/prj-board/move', {
+      body: { work_item_id: wi.rows[0].id, to_status_id: review.rows[0].id },
+    });
+    assert.equal(post.status, 409, post.text);
+  });
+
+  it('teslim alınmış sipariş MRP iptalini durdurur', async (t) => {
+    const ornek = await pool.query(`SELECT company_id, plant_id FROM mrp_runs ORDER BY id DESC LIMIT 1`);
+    if (!ornek.rows[0]) return t.skip('MRP firması yok');
+    const runIns = await pool.query(
+      `INSERT INTO mrp_runs (run_no, company_id, plant_id, status, description)
+       VALUES ($1,$2,$3,'Tamamlandi','MRP teslim testi') RETURNING id, company_id`,
+      [`MRP-TES-${Date.now().toString(36).slice(-8)}`, ornek.rows[0].company_id, ornek.rows[0].plant_id],
+    );
+    const cari = await pool.query(
+      `SELECT id FROM partners WHERE company_id=$1 OR company_id IS NULL ORDER BY id LIMIT 1`,
+      [runIns.rows[0].company_id],
+    );
+    if (!cari.rows[0]) return t.skip('cari yok');
+    await pool.query(
+      `INSERT INTO purchase_orders (order_no, partner_id, status, company_id, source_document_type, source_document_id)
+       VALUES ($1,$2,'KismiTeslim',$3,'MRP',$4)`,
+      [`MRP-K-${Date.now().toString(36).slice(-6)}`, cari.rows[0].id, runIns.rows[0].company_id, runIns.rows[0].id],
+    );
+    const post = await request(app, 'POST', `/mrp/calismalar/${runIns.rows[0].id}/iptal`, {
+      headers: { 'X-Firma-Id': String(runIns.rows[0].company_id) },
+    });
+    assert.equal(post.status, 409, post.text);
+    assert.equal(post.json.kod, 'MRP_IPTAL_BAGLI');
+    const sonra = await pool.query(`SELECT status FROM mrp_runs WHERE id=$1`, [runIns.rows[0].id]);
+    assert.equal(sonra.rows[0].status, 'Tamamlandi');
   });
 });

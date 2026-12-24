@@ -738,7 +738,7 @@ router.get('/operasyon-lookup', async (req, res) => {
             JOIN production_orders ue ON ue.id = o.order_id
             WHERE ${where.join(' AND ')}
             ORDER BY o.order_id DESC, o.line_no
-            LIMIT 1000
+            ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 1000')}
             `,
             params
         );

@@ -311,7 +311,7 @@ async function syncPhases(client, projectId, companyId, rows) {
   }
 }
 
-async function projectDetail(id) {
+async function projectDetail(id, req) {
   const r = await pool.query(
     `
     SELECT p.*,
@@ -372,7 +372,7 @@ async function projectDetail(id) {
       LEFT JOIN users a ON a.id = w.assignee_user_id
       WHERE w.project_id=$1 AND w.is_active=TRUE
       ORDER BY w.backlog_rank NULLS LAST, w.id DESC
-      LIMIT 200
+      ${require('../src/utils/listeSiniri').listeKuyruk(req || { query: {} }, 'LIMIT 200')}
       `,
       [id]
     ),
@@ -441,7 +441,7 @@ router.get('/', async (req, res, next) => {
 
 router.get('/:id', async (req, res, next) => {
   try {
-    const row = await projectDetail(req.params.id);
+    const row = await projectDetail(req.params.id, req);
     if (!row) return res.status(404).json({ hata: 'Proje bulunamadı.' });
     const firmaId = companyIdFromReq(req);
     if (firmaId && Number(row.company_id) !== Number(firmaId)) {

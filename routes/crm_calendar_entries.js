@@ -52,7 +52,7 @@ router.get('/', async (req, res, next) => {
         FROM crm_activities
         ${fWhere.length ? `WHERE ${fWhere.join(' AND ')}` : ''}
         ORDER BY planned_date NULLS LAST
-        LIMIT 200
+        ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}
         `,
         fParams
       );
@@ -76,7 +76,7 @@ router.get('/', async (req, res, next) => {
         FROM crm_tasks
         ${gWhere.length ? `WHERE ${gWhere.join(' AND ')}` : ''}
         ORDER BY due_date NULLS LAST
-        LIMIT 200
+        ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}
         `,
         gParams
       );

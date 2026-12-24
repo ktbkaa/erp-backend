@@ -279,7 +279,7 @@ router.get('/mukellefler', async (req, res) => {
       where.push(`document_kind = $${params.length}`);
     }
     const r = await pool.query(
-      `SELECT * FROM e_document_registered_users WHERE ${where.join(' AND ')} ORDER BY tax_id, document_kind LIMIT 500`,
+      `SELECT * FROM e_document_registered_users WHERE ${where.join(' AND ')} ORDER BY tax_id, document_kind ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
       params
     );
     res.json(r.rows);

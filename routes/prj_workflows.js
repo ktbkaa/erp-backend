@@ -69,6 +69,7 @@ router.post('/work-items/:id/transition', async (req, res, next) => {
       toStatusId: to_status_id,
       note,
       userId: req.user?.id,
+      requireTransition: true,
     });
     const full = await pool.query(
       `

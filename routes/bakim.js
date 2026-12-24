@@ -187,7 +187,7 @@ router.get('/lookup/lokasyonlar', async (req, res) => {
       params.push(req.query.roof_id);
       sql += ` AND id IN (SELECT location_id FROM mnt_roof_locations WHERE roof_id=$${params.length} AND is_active=true AND location_id IS NOT NULL)`;
     }
-    sql += ' ORDER BY location_code LIMIT 300';
+    sql += ` ORDER BY location_code${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}`;
     const r = await pool.query(sql, params);
     res.json(r.rows);
   } catch (err) { sendErr(res, err); }
@@ -203,7 +203,7 @@ router.get('/lookup/ekipmanlar', async (req, res) => {
       params.push(req.query.location_id);
       sql += ` AND id IN (SELECT equipment_id FROM mnt_location_equipment WHERE location_id=$${params.length} AND is_active=true)`;
     }
-    sql += ' ORDER BY equipment_code LIMIT 300';
+    sql += ` ORDER BY equipment_code${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}`;
     const r = await pool.query(sql, params);
     res.json(r.rows);
   } catch (err) { sendErr(res, err); }

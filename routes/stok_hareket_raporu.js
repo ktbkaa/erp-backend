@@ -47,7 +47,8 @@ router.get('/', async (req, res, next) => {
 
     let sonCte = '';
     let sonJoin = '';
-    if (!tekStok) {
+    const { suzgecAktif } = require('../src/utils/listeSiniri');
+    if (!tekStok && !suzgecAktif(req)) {
       // Stok seçilmediğinde yalnız son 300 satırı işle: kimlikleri önce dar bir sorguyla seç (planlayıcı tüm tabloyu
       // birleştirip sonradan süzmesin diye MATERIALIZED), sonra ayrıntıyı bu kimliklere birleştir.
       const dar = where.map((w) => w.replace(/\bh\./g, 'h2.')).join(' AND ');

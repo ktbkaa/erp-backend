@@ -910,10 +910,22 @@ router.post('/calismalar/:id/iptal', async (req, res, next) => {
 
       for (const po of siparisler.rows) {
         if (String(po.status) === 'Iptal') continue;
+        if (!['Taslak', 'Onayli'].includes(String(po.status))) {
+          const err = new Error(`Teslim alınmış satınalma siparişi MRP iptaliyle geri alınamaz (durum: ${po.status}). Önce mal kabul iadesi veya sipariş kapatma gerekir.`);
+          err.status = 409;
+          err.kod = 'MRP_IPTAL_BAGLI';
+          throw err;
+        }
         await belgeIptal(client, 'purchase_orders', po.id, { req, aciklama: `MRP ${c.rows[0].run_no} iptali` });
       }
       for (const emir of emirler.rows) {
         if (String(emir.status) === 'Iptal') continue;
+        if (['Uretimde', 'Kapali'].includes(String(emir.status))) {
+          const err = new Error(`Üretime geçmiş üretim emri MRP iptaliyle geri alınamaz (durum: ${emir.status}).`);
+          err.status = 409;
+          err.kod = 'MRP_IPTAL_BAGLI';
+          throw err;
+        }
         await belgeIptal(client, 'production_orders', emir.id, { req, aciklama: `MRP ${c.rows[0].run_no} iptali` });
       }
       for (const talep of talepler.rows) {

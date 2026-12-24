@@ -39,7 +39,7 @@ router.get('/', async (req, res) => {
         params.push(firmaId);
         sql += ` AND (company_id IS NULL OR company_id = $${params.length})`;
       }
-      sql += ' ORDER BY id DESC LIMIT 1000';
+      sql += ` ORDER BY id DESC${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 1000')}`;
       const liste = await pool.query(sql, params);
       rows = [];
       for (const r of liste.rows) rows.push(await getRecord(pool, r.id));

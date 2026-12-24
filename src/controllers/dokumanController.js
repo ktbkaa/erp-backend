@@ -287,7 +287,7 @@ async function notifications(req, res) {
     const notes = await pool.query(
       `SELECT b.*, d.dokuman_no, d.gecerlilik_bitis_tarihi AS son_tarih
        FROM dokuman_bildirimleri b JOIN dokumanlar d ON d.id = b.dokuman_id
-       WHERE ($1::int IS NULL OR b.company_id=$1) ORDER BY b.id DESC LIMIT 200`,
+       WHERE ($1::int IS NULL OR b.company_id=$1) ORDER BY b.id DESC ${require('../utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}`,
       [Number(req.headers['x-firma-id']) || null],
     );
     if (req.query.duz === '1' || req.query.duz === 'true') {

@@ -76,7 +76,7 @@ router.get('/', async (req, res) => {
       SELECT id FROM approval_records
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY id DESC
-      LIMIT 500
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
     `;
     const liste = await pool.query(sql, params);
     const out = [];

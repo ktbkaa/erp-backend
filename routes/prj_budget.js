@@ -35,7 +35,7 @@ router.get('/', async (req, res, next) => {
              (COALESCE(p.actual_revenue, p.expected_revenue, 0) - p.actual_cost) AS gross_result
       FROM projects p
       ${where}
-      ORDER BY p.id DESC LIMIT 200
+      ORDER BY p.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}
       `,
       params
     );
