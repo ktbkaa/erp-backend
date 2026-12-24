@@ -280,6 +280,44 @@ router.put('/:id', async (req, res) => {
     }
 });
 
+router.post('/:id/onayla', async (req, res) => {
+    try {
+        const r = await pool.query(
+            `UPDATE shipment_orders SET status='Onayli'
+             WHERE id=$1 AND COALESCE(status,'Taslak')='Taslak'
+             RETURNING id`,
+            [req.params.id],
+        );
+        if (!r.rows[0]) {
+            const cur = await pool.query(`SELECT status FROM shipment_orders WHERE id=$1`, [req.params.id]);
+            if (!cur.rows[0]) return res.status(404).json({ hata: 'Sevk emri bulunamadı.' });
+            return res.status(409).json({ hata: `Sevk emri onaylanamaz (durum: ${cur.rows[0].status}).`, kod: 'SEVK_ONAY_YOK' });
+        }
+        res.json(await getShipment(r.rows[0].id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+});
+
+router.post('/:id/iptal', async (req, res) => {
+    try {
+        const r = await pool.query(
+            `UPDATE shipment_orders SET status='Iptal'
+             WHERE id=$1 AND COALESCE(status,'Taslak') IN ('Taslak','Onayli')
+             RETURNING id`,
+            [req.params.id],
+        );
+        if (!r.rows[0]) {
+            const cur = await pool.query(`SELECT status FROM shipment_orders WHERE id=$1`, [req.params.id]);
+            if (!cur.rows[0]) return res.status(404).json({ hata: 'Sevk emri bulunamadı.' });
+            return res.status(409).json({ hata: `Sevk emri iptal edilemez (durum: ${cur.rows[0].status}).`, kod: 'SEVK_IPTAL_YOK' });
+        }
+        res.json(await getShipment(r.rows[0].id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+});
+
 router.post('/:id/irsaliye-olustur', (req, res, next) => {
     req.body = { ...(req.body || {}), shipment_order_id: Number(req.params.id) };
     req.url = '/sevk-emrinden';

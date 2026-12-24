@@ -10,6 +10,7 @@ const { request, createApp } = require('./helpers/app');
 const { params2026 } = require('./helpers/bordroParam2026');
 const { hesaplaBordro } = require('../src/services/bordro/motor');
 const { round2 } = require('../src/services/bordro/yuvarla');
+require('./helpers/testVeriTemizligi').kur();
 
 const SFX = crypto.randomBytes(3).toString('hex').toUpperCase();
 

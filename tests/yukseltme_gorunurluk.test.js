@@ -14,6 +14,7 @@ if (process.env.ERP_AUTH_SOFT == null) process.env.ERP_AUTH_SOFT = '1';
 
 const pool = require('../db');
 const { createApp, request } = require('./helpers/app');
+require('./helpers/testVeriTemizligi').kur();
 
 const MIGRATION = fs.readFileSync(
   path.join(__dirname, '..', 'db', 'migrations', '171_firma_yetki_yukseltme_onarimi.sql'),

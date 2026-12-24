@@ -11,4 +11,6 @@ module.exports = createDocumentRouter({
     requireCari: true,
     linePrice: true,
     extraFields: ['quotation_id', 'start_date', 'end_date', 'status', 'company_id', 'plant_id', 'currency_code', 'exchange_rate'],
+    onayKaynak: ['Taslak'],
+    onayHedef: 'Onayli',
 });

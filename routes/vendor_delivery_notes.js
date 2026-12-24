@@ -214,6 +214,28 @@ router.put('/:id', async (req, res) => {
   }
 });
 
+router.post('/:id/iptal', async (req, res) => {
+  try {
+    const cur = await pool.query(`SELECT id, status FROM vendor_delivery_notes WHERE id=$1`, [req.params.id]);
+    if (!cur.rows[0]) return res.status(404).json({ hata: 'Tedarikçi irsaliyesi bulunamadı.' });
+    if (!['Acik', 'Taslak', 'Kismi'].includes(String(cur.rows[0].status || 'Acik'))) {
+      return res.status(409).json({ hata: `İrsaliye iptal edilemez (durum: ${cur.rows[0].status}).`, kod: 'TED_IRS_IPTAL_YOK' });
+    }
+    const accepted = await pool.query(
+      `SELECT 1 FROM vendor_delivery_note_lines
+       WHERE delivery_note_id=$1 AND COALESCE(accepted_quantity,0) > 0 LIMIT 1`,
+      [req.params.id],
+    );
+    if (accepted.rows[0]) {
+      return res.status(409).json({ hata: 'Kısmen kabul edilmiş irsaliye iptal edilemez; mal kabul iadesi kullanın.', kod: 'TED_IRS_KABUL' });
+    }
+    await pool.query(`UPDATE vendor_delivery_notes SET status='Iptal' WHERE id=$1`, [req.params.id]);
+    res.json(await fetchById(req.params.id));
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
 router.delete('/:id', async (req, res) => {
   try {
     const cur = await pool.query(`SELECT id, status FROM vendor_delivery_notes WHERE id=$1`, [req.params.id]);

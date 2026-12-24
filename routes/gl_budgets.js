@@ -90,6 +90,84 @@ router.post('/', async (req, res) => {
 });
 
 /** Bütçe vs gerçekleşen (yevmiye borç-alacak net) */
+router.put('/:id', requireCompanyRecord('gl_budgets'), async (req, res) => {
+  try {
+    const b = req.body || {};
+    const mevcut = await pool.query(`SELECT * FROM gl_budgets WHERE id=$1`, [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Bütçe bulunamadı.' });
+    if (String(mevcut.rows[0].status) !== 'Taslak') {
+      return res.status(409).json({ hata: `«${mevcut.rows[0].status}» bütçe düzeltilemez.`, kod: 'BUTCE_KILITLI' });
+    }
+    const row = await withTransaction(pool, async (client) => {
+      await client.query(
+        `UPDATE gl_budgets SET
+           budget_name=COALESCE($2, budget_name),
+           fiscal_year=COALESCE($3, fiscal_year),
+           currency_code=COALESCE($4, currency_code),
+           description=COALESCE($5, description)
+         WHERE id=$1`,
+        [req.params.id, b.budget_name || null, b.fiscal_year != null ? Number(b.fiscal_year) : null,
+          b.currency_code || null, b.description ?? null],
+      );
+      if (Array.isArray(b.satirlar)) {
+        await client.query(`DELETE FROM gl_budget_lines WHERE budget_id=$1`, [req.params.id]);
+        let n = 1;
+        for (const s of b.satirlar) {
+          if (!s.account_code && !s.account_id) continue;
+          await client.query(
+            `INSERT INTO gl_budget_lines
+              (budget_id, line_no, account_id, account_code, period_no, budget_amount, description)
+             VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+            [req.params.id, n++, s.account_id || null, s.account_code || null,
+              s.period_no != null ? Number(s.period_no) : null,
+              Number(s.budget_amount) || 0, s.description || null],
+          );
+        }
+      }
+      const h = await client.query(`SELECT * FROM gl_budgets WHERE id=$1`, [req.params.id]);
+      const lines = await client.query(`SELECT * FROM gl_budget_lines WHERE budget_id=$1 ORDER BY line_no, id`, [req.params.id]);
+      return { ...h.rows[0], satirlar: lines.rows };
+    });
+    res.json(row);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+router.post('/:id/onayla', requireCompanyRecord('gl_budgets'), async (req, res) => {
+  try {
+    const r = await pool.query(
+      `UPDATE gl_budgets SET status='Onayli' WHERE id=$1 AND COALESCE(status,'Taslak')='Taslak' RETURNING *`,
+      [req.params.id],
+    );
+    if (!r.rows[0]) {
+      const cur = await pool.query(`SELECT status FROM gl_budgets WHERE id=$1`, [req.params.id]);
+      if (!cur.rows[0]) return res.status(404).json({ hata: 'Bütçe bulunamadı.' });
+      return res.status(409).json({ hata: `Bütçe onaylanamaz (durum: ${cur.rows[0].status}).` });
+    }
+    res.json(r.rows[0]);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+router.post('/:id/kapat', requireCompanyRecord('gl_budgets'), async (req, res) => {
+  try {
+    const r = await pool.query(
+      `UPDATE gl_budgets SET status='Kapali' WHERE id=$1 AND status IN ('Taslak','Onayli') RETURNING *`,
+      [req.params.id],
+    );
+    if (!r.rows[0]) {
+      const cur = await pool.query(`SELECT status FROM gl_budgets WHERE id=$1`, [req.params.id]);
+      if (!cur.rows[0]) return res.status(404).json({ hata: 'Bütçe bulunamadı.' });
+      return res.status(409).json({ hata: `Bütçe kapatılamaz (durum: ${cur.rows[0].status}).` });
+    }
+    res.json(r.rows[0]);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
 router.get('/:id/karsilastirma', requireCompanyRecord('gl_budgets'), async (req, res) => {
   try {
     const h = await pool.query(`SELECT * FROM gl_budgets WHERE id=$1`, [req.params.id]);

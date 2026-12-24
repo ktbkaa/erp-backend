@@ -32,6 +32,9 @@ function buildApp() {
   app.use('/auth', require('../routes/auth'));
   app.use('/trace', require('../routes/trace'));
   app.use('/companies', require('../routes/companies'));
+  app.post('/items', (_req, res) => {
+    res.status(400).json({ hata: 'Stok adı zorunludur.', kod: 'STOK_AD_ZORUNLU' });
+  });
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
@@ -164,7 +167,7 @@ describe('trace izleme ve hata analizi', () => {
     const types = events.rows.map((r) => r.event_type);
     const actions = events.rows.map((r) => r.user_action).join(' | ');
     assert.ok(actions.includes('Ekran açma: items'), actions);
-    assert.ok(types.includes('API') || types.includes('SERVICE'), types.join(','));
+    assert.ok(types.includes('SAYFA') || types.includes('API') || types.includes('SERVICE'), types.join(','));
     assert.ok(types.includes('SQL'), types.join(','));
     assert.ok(events.rows.some((r) => r.sql_command === 'SELECT' && r.sql_duration_ms != null));
     assert.ok(events.rows.some((r) => r.sql_command === 'INSERT'));
@@ -277,6 +280,61 @@ describe('trace izleme ve hata analizi', () => {
     assert.ok(Date.now() - t0 < 2000);
     await request(app, 'POST', '/trace/durdur', {
       headers: auth(userToken, user.session_id),
+      body: {},
+    });
+  });
+
+  it('hatalı işlem gerçek hata metnini kaydeder, sayfa açılışından ayrılır ve senaryo üretir', async () => {
+    const started = await request(app, 'POST', '/trace/baslat', {
+      headers: auth(adminToken, admin.session_id),
+      body: {},
+    });
+    assert.equal(started.status, 201, started.text);
+    const ui = await request(app, 'POST', '/trace/olay', {
+      headers: auth(adminToken, admin.session_id),
+      body: { user_action: 'Ekran açma: stok-karti', screen_id: 'stok-karti', olay_sinifi: 'sayfa' },
+    });
+    assert.equal(ui.status, 200, ui.text);
+    const listed = await request(app, 'GET', '/companies', {
+      headers: { ...auth(adminToken, admin.session_id), 'x-screen-id': 'stok-karti' },
+    });
+    assert.ok(listed.status < 500, listed.text);
+    const failed = await request(app, 'POST', '/items', {
+      headers: { ...auth(adminToken, admin.session_id), 'x-screen-id': 'stok-karti' },
+      body: {},
+    });
+    assert.equal(failed.status, 400, failed.text);
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await trace.flushQueue();
+    await trace.flushQueue();
+    const hatalar = await request(app, 'GET', `/trace/${started.json.id}/olaylar?grup=hata&limit=50&page=1`, {
+      headers: auth(adminToken, admin.session_id),
+    });
+    assert.equal(hatalar.status, 200, hatalar.text);
+    const hataMetin = (hatalar.json.kayitlar || []).map((e) => `${e.error_message || ''} ${e.user_action || ''}`).join(' | ');
+    assert.match(hataMetin, /Stok adı zorunludur/, hataMetin);
+    const islem = await request(app, 'GET', `/trace/${started.json.id}/olaylar?grup=islem&limit=50&page=1`, {
+      headers: auth(adminToken, admin.session_id),
+    });
+    assert.equal(islem.status, 200, islem.text);
+    const islemText = (islem.json.kayitlar || []).map((e) => e.user_action || '').join(' | ');
+    assert.match(islemText, /İşlem hata: Stok adı zorunludur|POST \/items/, islemText);
+    assert.equal(islemText.includes('Ekran açma: stok-karti'), false, islemText);
+    const sayfa = await request(app, 'GET', `/trace/${started.json.id}/olaylar?grup=sayfa&limit=50&page=1`, {
+      headers: auth(adminToken, admin.session_id),
+    });
+    assert.equal(sayfa.status, 200, sayfa.text);
+    const sayfaText = (sayfa.json.kayitlar || []).map((e) => e.user_action || '').join(' | ');
+    assert.match(sayfaText, /Ekran açma: stok-karti|Sayfa/, sayfaText);
+    const senaryo = await request(app, 'GET', `/trace/${started.json.id}/senaryo`, {
+      headers: auth(adminToken, admin.session_id),
+    });
+    assert.equal(senaryo.status, 200, senaryo.text);
+    assert.ok(senaryo.json.olay_sayisi >= 3, senaryo.text);
+    assert.match(senaryo.json.script, /Stok adı zorunludur/);
+    assert.match(senaryo.json.script, /Ekran açma: stok-karti/);
+    await request(app, 'POST', '/trace/durdur', {
+      headers: auth(adminToken, admin.session_id),
       body: {},
     });
   });

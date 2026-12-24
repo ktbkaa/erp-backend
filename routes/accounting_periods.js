@@ -62,12 +62,36 @@ router.put('/mali-yillar/:id', async (req, res, next) => {
     const r = await pool.query(
       `UPDATE fiscal_years SET
          start_date = COALESCE($2, start_date),
-         end_date = COALESCE($3, end_date),
-         status = COALESCE($4, status)
+         end_date = COALESCE($3, end_date)
        WHERE id=$1 RETURNING *`,
-      [req.params.id, b.start_date, b.end_date, b.status],
+      [req.params.id, b.start_date, b.end_date],
     );
     if (!r.rows[0]) return res.status(404).json({ hata: 'Mali yıl bulunamadı.' });
+    res.json(r.rows[0]);
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/mali-yillar/:id/kapat', async (req, res, next) => {
+  try {
+    const acikDonem = await pool.query(
+      `SELECT 1 FROM accounting_periods
+       WHERE fiscal_year_id=$1 AND COALESCE(status,'Acik') NOT IN ('Kapali') LIMIT 1`,
+      [req.params.id],
+    );
+    if (acikDonem.rows[0]) {
+      return res.status(409).json({ hata: 'Mali yılda açık dönem var; önce dönemleri kapatın.', kod: 'MALI_YIL_ACIK_DONEM' });
+    }
+    const r = await pool.query(
+      `UPDATE fiscal_years SET status='Kapali' WHERE id=$1 AND COALESCE(status,'Acik')='Acik' RETURNING *`,
+      [req.params.id],
+    );
+    if (!r.rows[0]) {
+      const cur = await pool.query(`SELECT status FROM fiscal_years WHERE id=$1`, [req.params.id]);
+      if (!cur.rows[0]) return res.status(404).json({ hata: 'Mali yıl bulunamadı.' });
+      return res.status(409).json({ hata: `Mali yıl kapatılamaz (durum: ${cur.rows[0].status}).` });
+    }
     res.json(r.rows[0]);
   } catch (err) {
     next(err);

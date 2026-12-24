@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const crypto = require('crypto');
 const { request, createApp } = require('./helpers/app');
 const sgk = require('../src/services/bordro/sgkBildirge');
+require('./helpers/testVeriTemizligi').kur();
 
 const SFX = crypto.randomBytes(3).toString('hex').toUpperCase();
 const rnd = (n) => Array.from({ length: n }, () => crypto.randomInt(0, 10)).join('');

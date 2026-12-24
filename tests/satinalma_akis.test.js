@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const pool = require('../db');
 const { matchInvoice } = require('../src/services/faturaEslestirmeService');
 const { withTransaction } = require('../src/utils/withTransaction');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('satınalma akış bütünlüğü', () => {
   let partnerId;

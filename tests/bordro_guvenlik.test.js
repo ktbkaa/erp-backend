@@ -11,6 +11,7 @@ process.env.AUTH_RATE_LIMIT_DISABLED = '1';
 const { request } = require('./helpers/app');
 const { hashParola } = require('../src/utils/parola');
 const { signAccess } = require('../src/utils/jwt');
+require('./helpers/testVeriTemizligi').kur();
 
 const SFX = crypto.randomBytes(3).toString('hex').toUpperCase();
 const GERCEK_IBAN = `TR33${SFX}0006100519786457841326`.slice(0, 26);

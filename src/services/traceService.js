@@ -171,12 +171,16 @@ async function recordForCurrent(partial) {
     if (partial.endpoint && String(partial.endpoint).startsWith('/trace')) return;
     const trace = await activeTrace(ctx.userId);
     if (!trace) return;
+    const sinif = partial.detail_json?.olay_sinifi || ctx.olaySinifi || null;
     enqueue(trace, {
       screen_id: ctx.screenId || null,
       module_name: ctx.moduleName || null,
       correlation_id: ctx.correlationId || ctx.requestId || null,
       request_id: ctx.requestId || null,
+      http_method: partial.http_method || ctx.httpMethod || null,
+      endpoint: partial.endpoint || ctx.endpoint || null,
       ...partial,
+      detail_json: { ...(partial.detail_json || {}), ...(sinif ? { olay_sinifi: sinif } : {}) },
     });
   } catch (_) { /* izleme ana akışı bozmaz */ }
 }
@@ -189,10 +193,12 @@ function recordSql(sql, params, started, err, result) {
   const tx = cmd === 'BEGIN' ? 'BEGIN' : cmd === 'COMMIT' ? 'COMMIT' : cmd === 'ROLLBACK' ? 'ROLLBACK' : null;
   const classified = err ? classifyError({ error_code: err.code, message: err.message }) : null;
   const slow = ms >= SLOW_SQL_MS;
+  const ctx = currentRequest() || {};
   pendingRecords.push(recordForCurrent({
     event_type: tx ? `TX_${tx}` : 'SQL',
     severity: err ? classified.onem : slow ? 'uyari' : 'bilgi',
     user_action: tx ? `Transaction ${tx}` : `${cmd || 'SQL'} sorgusu`,
+    detail_json: { olay_sinifi: ctx.olaySinifi || 'sql' },
     service_name: callerName(),
     sql_text: text.slice(0, 4000),
     sql_params: maskParams(text, params),
@@ -477,9 +483,32 @@ async function listEvents(traceId, query, technical) {
   if (query.grup === 'backend') where.push(`event_type IN ('SERVICE','API')`);
   if (query.grup === 'sql') where.push(`event_type = 'SQL'`);
   if (query.grup === 'uyari') where.push(`severity = 'uyari'`);
-  if (query.grup === 'hata') where.push(`severity = 'hata'`);
+  if (query.grup === 'hata') {
+    where.push(`(severity IN ('hata','kritik') OR error_code IS NOT NULL OR http_status >= 400)`);
+  }
   if (query.grup === 'kritik') where.push(`severity = 'kritik'`);
   if (query.grup === 'yavas') where.push(`is_slow = TRUE`);
+  if (query.grup === 'sayfa') {
+    where.push(`(
+      COALESCE(detail_json->>'olay_sinifi','') = 'sayfa'
+      OR event_type = 'SAYFA'
+      OR user_action ILIKE 'Ekran açma%'
+      OR user_action ILIKE 'Ekran kapatma%'
+      OR user_action ILIKE 'Sayfa %'
+    )`);
+  }
+  if (query.grup === 'islem') {
+    where.push(`(
+      COALESCE(detail_json->>'olay_sinifi','') = 'islem'
+      OR event_type IN ('HATA','API','SERVICE')
+      OR user_action ILIKE 'İşlem%'
+      OR user_action ILIKE 'Buton:%'
+      OR severity IN ('hata','kritik')
+      OR http_status >= 400
+    ) AND COALESCE(detail_json->>'olay_sinifi','') <> 'sayfa'
+      AND COALESCE(detail_json->>'olay_sinifi','') <> 'arka_plan'
+      AND event_type <> 'SAYFA'`);
+  }
   const limit = Math.min(200, Math.max(1, Number(query.limit) || 50));
   const page = Math.max(1, Number(query.page) || 1);
   const offset = (page - 1) * limit;
@@ -493,7 +522,67 @@ async function listEvents(traceId, query, technical) {
     toplam: count.rows[0].n,
     page,
     limit,
-    kayitlar: r.rows.map((row) => hideTechnical(row, technical)),
+    kayitlar: r.rows.map((row) => hideTechnical({
+      ...row,
+      olay_sinifi: row.detail_json?.olay_sinifi || null,
+    }, technical)),
+  };
+}
+
+function olaySinifiOf(ev) {
+  if (ev.detail_json?.olay_sinifi) return ev.detail_json.olay_sinifi;
+  if (ev.event_type === 'SAYFA' || /^Ekran |^Sayfa /.test(String(ev.user_action || ''))) return 'sayfa';
+  if (ev.event_type === 'HATA' || Number(ev.http_status) >= 400 || ev.severity === 'hata' || ev.severity === 'kritik') return 'islem';
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].includes(String(ev.http_method || '').toUpperCase())) return 'islem';
+  if (ev.event_type === 'SQL' || String(ev.event_type || '').startsWith('TX_')) return ev.detail_json?.olay_sinifi || 'sql';
+  return 'islem';
+}
+
+function senaryoSatiri(ev) {
+  const saat = ev.event_at ? new Date(ev.event_at).toISOString() : '';
+  const sinif = olaySinifiOf(ev);
+  const parca = [
+    `${ev.seq_no}.`,
+    saat,
+    `[${sinif}]`,
+    ev.event_type || '',
+    ev.user_action || '',
+  ];
+  if (ev.http_method || ev.endpoint) parca.push(`${ev.http_method || ''} ${ev.endpoint || ''}`.trim());
+  if (ev.http_status != null) parca.push(`HTTP ${ev.http_status}`);
+  if (ev.sql_command) parca.push(ev.sql_command);
+  if (ev.error_code || ev.error_message) {
+    parca.push(`HATA ${ev.error_code || ''} ${ev.error_message || ''}`.trim());
+  }
+  return parca.filter(Boolean).join(' ');
+}
+
+async function buildSenaryo(traceId, technical) {
+  await flushQueue();
+  const events = await rawQuery(
+    `SELECT * FROM trace_events WHERE trace_id=$1 ORDER BY seq_no`,
+    [traceId],
+  );
+  const adimlar = events.rows.map((row) => {
+    const hidden = hideTechnical(row, technical);
+    return {
+      seq_no: hidden.seq_no,
+      event_at: hidden.event_at,
+      olay_sinifi: olaySinifiOf(hidden),
+      event_type: hidden.event_type,
+      user_action: hidden.user_action,
+      http_method: hidden.http_method,
+      endpoint: hidden.endpoint,
+      http_status: hidden.http_status,
+      error_code: hidden.error_code,
+      error_message: hidden.error_message,
+      satir: senaryoSatiri(hidden),
+    };
+  });
+  return {
+    olay_sayisi: adimlar.length,
+    adimlar,
+    script: adimlar.map((a) => a.satir).join('\n'),
   };
 }
 
@@ -521,6 +610,7 @@ module.exports = {
   flushQueue,
   listTraces,
   listEvents,
+  buildSenaryo,
   loadTrace,
   persistAnalysis,
   canSeeTechnical,

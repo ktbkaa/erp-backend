@@ -8,6 +8,7 @@ const { VALUES_2026, BRACKETS_2026 } = require('./helpers/bordroParam2026');
 const { request, createApp } = require('./helpers/app');
 const { dogrula } = require('../src/services/bordro/parametreDogrula');
 const { loadParamContext } = require('../src/services/bordro/parametre');
+require('./helpers/testVeriTemizligi').kur();
 
 const DOGRULANMAMIS_BEKLENEN = ['ICRA_MAX_RATIO'];
 

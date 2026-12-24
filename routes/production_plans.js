@@ -196,6 +196,32 @@ router.put('/:id', async (req, res) => {
     }
 });
 
+router.post('/:id/iptal', async (req, res) => {
+    try {
+        const r = await pool.query(
+            `UPDATE production_plans SET status='Iptal'
+             WHERE id=$1 AND COALESCE(status,'Acik') IN ('Acik','Baslatildi')
+               AND production_order_id IS NULL
+             RETURNING id`,
+            [req.params.id],
+        );
+        if (!r.rows[0]) {
+            const cur = await pool.query(
+                `SELECT status, production_order_id FROM production_plans WHERE id=$1`,
+                [req.params.id],
+            );
+            if (!cur.rows[0]) return res.status(404).json({ hata: 'Üretim planı bulunamadı.' });
+            if (cur.rows[0].production_order_id) {
+                return res.status(409).json({ hata: 'İş emrine çevrilmiş plan iptal edilemez.', kod: 'PLAN_EMIR_VAR' });
+            }
+            return res.status(409).json({ hata: `Plan iptal edilemez (durum: ${cur.rows[0].status}).`, kod: 'PLAN_IPTAL_YOK' });
+        }
+        res.json(await getPlan(r.rows[0].id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+});
+
 router.delete('/:id', async (req, res) => {
     try {
         const r = await pool.query(

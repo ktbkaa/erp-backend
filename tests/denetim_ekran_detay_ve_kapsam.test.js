@@ -8,6 +8,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
 const { request } = require('./helpers/app');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('Denetim: detay uçları ve firma kapsamı', () => {
   let app;

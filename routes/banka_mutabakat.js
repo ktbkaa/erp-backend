@@ -240,4 +240,32 @@ router.post('/:id/otomatik-eslestir', async (req, res) => {
   }
 });
 
+router.post('/:id/kapat', async (req, res) => {
+  try {
+    const stmt = await pool.query(`SELECT * FROM bank_statements WHERE id=$1`, [req.params.id]);
+    if (!stmt.rows[0]) return res.status(404).json({ hata: 'Ekstre bulunamadı.' });
+    const firmaId = companyIdFromReq(req);
+    if (firmaId && Number(stmt.rows[0].company_id) !== Number(firmaId)) {
+      return res.status(404).json({ hata: 'Ekstre bulunamadı (firma kapsamı).' });
+    }
+    if (String(stmt.rows[0].status) === 'Kapali') {
+      return res.status(409).json({ hata: 'Ekstre zaten kapalı.' });
+    }
+    const acik = await pool.query(
+      `SELECT 1 FROM bank_statement_lines WHERE statement_id=$1 AND COALESCE(match_status,'Acik')='Acik' LIMIT 1`,
+      [req.params.id],
+    );
+    if (acik.rows[0]) {
+      return res.status(409).json({ hata: 'Eşleşmemiş satır varken ekstre kapatılamaz.', kod: 'EKSTRE_ACIK_SATIR' });
+    }
+    const r = await pool.query(
+      `UPDATE bank_statements SET status='Kapali' WHERE id=$1 RETURNING *`,
+      [req.params.id],
+    );
+    res.json(r.rows[0]);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
 module.exports = router;

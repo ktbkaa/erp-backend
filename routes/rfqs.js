@@ -12,6 +12,8 @@ const router = createDocumentRouter({
     requireCari: false,
     linePrice: false,
     extraFields: ['plant_id', 'company_id', 'status'],
+    onayKaynak: ['Acik'],
+    onayHedef: 'Onayli',
 });
 
 router.get('/:id/tedarikciler', async (req, res, next) => {

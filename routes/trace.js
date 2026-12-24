@@ -106,8 +106,12 @@ router.post('/olay', async (req, res) => {
       module_name: req.body?.module_name || null,
       screen_id: req.body?.screen_id || null,
       severity: req.body?.severity || 'bilgi',
+      error_code: req.body?.error_code || null,
       error_message: req.body?.error_message || null,
-      detail_json: req.body?.detail || {},
+      detail_json: {
+        ...(req.body?.detail || {}),
+        olay_sinifi: req.body?.olay_sinifi || req.body?.detail?.olay_sinifi || 'islem',
+      },
     });
     res.json({ ok: true, kaydedildi: true, trace_no: active.trace_no });
   } catch (err) {
@@ -162,6 +166,18 @@ router.get('/:id', async (req, res) => {
   }
 });
 
+router.get('/:id/senaryo', async (req, res) => {
+  try {
+    const row = await trace.loadTrace(req.params.id);
+    await assertCanRead(req, row);
+    await trace.reviewLog(row.id, req.user.user_code, 'SENARYO');
+    const senaryo = await trace.buildSenaryo(row.id, trace.canSeeTechnical(req.user, row));
+    res.json({ trace: row, ...senaryo });
+  } catch (err) {
+    deny(res, err);
+  }
+});
+
 router.get('/:id/olaylar', async (req, res) => {
   try {
     const row = await trace.loadTrace(req.params.id);
@@ -195,8 +211,8 @@ router.get('/:id/disa-aktar', async (req, res) => {
     const row = await trace.loadTrace(req.params.id);
     await assertCanRead(req, row);
     await trace.reviewLog(row.id, req.user.user_code, 'DISA_AKTAR');
-    const events = await trace.listEvents(row.id, { limit: 200, page: 1 }, trace.canSeeTechnical(req.user, row));
-    res.json({ trace: row, olaylar: events.kayitlar });
+    const senaryo = await trace.buildSenaryo(row.id, trace.canSeeTechnical(req.user, row));
+    res.json({ trace: row, olaylar: senaryo.adimlar, script: senaryo.script });
   } catch (err) {
     deny(res, err);
   }

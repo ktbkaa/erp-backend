@@ -361,7 +361,7 @@ function basitBelgeKurali({ tablo, etiket, noAlan, satirTablo, satirFk, taslak =
             return { kod: 'BELGE_KILITLI', neden: `«${d}» durumunda` };
         },
         alternatif(row) {
-            return `Durumu iptal edin (PUT ${yol}/${row.id} {"status":"Iptal"}) veya yeni belge açın.`;
+            return `İptal: POST ${yol}/${row.id}/iptal veya yeni belge açın.`;
         },
         async gecis(client, row, hedef) {
             const izin = gecisler[durumOf(row)] || [];

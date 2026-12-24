@@ -34,6 +34,28 @@ router.get('/ilanlar', async (req, res) => {
   }
 });
 
+async function ilanDurum(req, res, hedef, kaynak) {
+  try {
+    const r = await pool.query(
+      `UPDATE hr_job_requisitions SET status=$2
+       WHERE id=$1 AND COALESCE(status,'Acik') = ANY($3::text[])
+       RETURNING *`,
+      [req.params.id, hedef, kaynak],
+    );
+    if (!r.rows[0]) {
+      const cur = await pool.query(`SELECT status FROM hr_job_requisitions WHERE id=$1`, [req.params.id]);
+      if (!cur.rows[0]) return res.status(404).json({ hata: 'İş ilanı bulunamadı.' });
+      return res.status(409).json({ hata: `İlan durumu değişmedi (durum: ${cur.rows[0].status}).` });
+    }
+    res.json(r.rows[0]);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+}
+
+router.post('/ilanlar/:id/kapat', (req, res) => ilanDurum(req, res, 'Kapali', ['Acik']));
+router.post('/ilanlar/:id/iptal', (req, res) => ilanDurum(req, res, 'Iptal', ['Acik']));
+
 router.post('/ilanlar', async (req, res) => {
   try {
     const b = req.body || {};
@@ -621,7 +643,7 @@ registerIdCrud(router, pool, {
            LEFT JOIN hr_departments d ON d.id = j.department_id
            LEFT JOIN hr_positions p ON p.id = j.position_id
            WHERE j.id=$1`,
-  updatable: ['title', 'department_id', 'position_id', 'status', 'headcount', 'description'],
+  updatable: ['title', 'department_id', 'position_id', 'headcount', 'description'],
   canDelete: async (row) => {
     const used = await pool.query(
       `SELECT 1 FROM hr_candidates WHERE requisition_id=$1 LIMIT 1`,

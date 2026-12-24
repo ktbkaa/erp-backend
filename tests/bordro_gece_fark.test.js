@@ -10,6 +10,7 @@ const { params2026 } = require('./helpers/bordroParam2026');
 const { hesaplaBordro } = require('../src/services/bordro/motor');
 const { round2 } = require('../src/services/bordro/yuvarla');
 const { geceDakikasi, gunlukGeceDakikasi } = require('../src/services/bordro/geceCalisma');
+require('./helpers/testVeriTemizligi').kur();
 
 const SFX = crypto.randomBytes(3).toString('hex').toUpperCase();
 const t = (s) => new Date(s);

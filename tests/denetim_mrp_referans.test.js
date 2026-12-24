@@ -10,6 +10,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('./helpers/app');
 const { kurFiksturu, temizle } = require('./helpers/denetimFixture');
+require('./helpers/testVeriTemizligi').kur();
 const { withTransaction } = require('../src/utils/withTransaction');
 const { createStockMovement } = require('../src/services/stokHareketService');
 const { mrpHesaplaDetay: calculateMrp } = require('../src/services/mrpService');
