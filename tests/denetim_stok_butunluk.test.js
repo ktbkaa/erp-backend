@@ -9,6 +9,7 @@ const { createApp } = require('./helpers/app');
 const { kurFiksturu, temizle } = require('./helpers/denetimFixture');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { createStockMovement } = require('../src/services/stokHareketService');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('Denetim: stok bütünlüğü', () => {
   let pool;

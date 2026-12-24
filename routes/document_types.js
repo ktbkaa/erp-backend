@@ -77,6 +77,11 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   try {
     const b = req.body || {};
+    const mevcut = await pool.query('SELECT document_type_code FROM document_types WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Belge tipi bulunamadı.' });
+    require('../src/utils/tanimKod').assertTanimKodSabit(
+      mevcut.rows[0].document_type_code, b.document_type_code, 'Belge tipi kodu',
+    );
     const r = await pool.query(
       `UPDATE document_types SET
          document_type_name = COALESCE($2, document_type_name),
@@ -101,6 +106,14 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
   try {
+    const mevcut = await pool.query('SELECT id, document_type_code FROM document_types WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Belge tipi bulunamadı.' });
+    await require('../src/utils/tanimKod').assertTanimKayitKullanilmiyor(pool, {
+      table: 'document_types',
+      id: mevcut.rows[0].id,
+      code: mevcut.rows[0].document_type_code,
+      mesaj: 'Belge tipi kullanımda; silinemez. Pasife alın.',
+    });
     const r = await pool.query(
       `UPDATE document_types SET is_active=FALSE WHERE id=$1 RETURNING *`,
       [req.params.id],

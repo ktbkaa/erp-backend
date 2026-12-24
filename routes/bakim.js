@@ -12,7 +12,7 @@ function companyOf(req, body = {}) {
 
 function sendErr(res, err) {
   const status = err.status || 400;
-  res.status(status).json({ hata: err.message, kod: err.kod || 'BAKIM_HATA' });
+  res.status(status).json({ hata: err.message, kod: err.kod || err.code || 'BAKIM_HATA' });
 }
 
 async function withTx(fn) {
@@ -187,7 +187,7 @@ router.get('/lookup/lokasyonlar', async (req, res) => {
       params.push(req.query.roof_id);
       sql += ` AND id IN (SELECT location_id FROM mnt_roof_locations WHERE roof_id=$${params.length} AND is_active=true AND location_id IS NOT NULL)`;
     }
-    sql += ' ORDER BY location_code LIMIT 300';
+    sql += ` ORDER BY location_code${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}`;
     const r = await pool.query(sql, params);
     res.json(r.rows);
   } catch (err) { sendErr(res, err); }
@@ -203,7 +203,7 @@ router.get('/lookup/ekipmanlar', async (req, res) => {
       params.push(req.query.location_id);
       sql += ` AND id IN (SELECT equipment_id FROM mnt_location_equipment WHERE location_id=$${params.length} AND is_active=true)`;
     }
-    sql += ' ORDER BY equipment_code LIMIT 300';
+    sql += ` ORDER BY equipment_code${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}`;
     const r = await pool.query(sql, params);
     res.json(r.rows);
   } catch (err) { sendErr(res, err); }
@@ -221,7 +221,7 @@ router.get('/is-emirleri', async (req, res) => {
                WHERE 1=1`;
     if (companyId) { params.push(companyId); sql += ` AND m.company_id=$${params.length}`; }
     if (req.query.status) { params.push(req.query.status); sql += ` AND m.status=$${params.length}`; }
-    sql += ' ORDER BY m.id DESC LIMIT 500';
+    sql += ` ORDER BY m.id DESC${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`;
     const r = await pool.query(sql, params);
     res.json(r.rows);
   } catch (err) { sendErr(res, err); }
@@ -278,11 +278,10 @@ router.put('/is-emirleri/:id', async (req, res) => {
   try {
     const b = req.body || {};
     const row = await withTx(async (client) => {
-      if (b.status) {
-        const changed = await svc.changeStatus(client, req.params.id, b.status, svc.userCode(req), { close_reason: b.close_reason });
-        await syncOrderLines(client, req.params.id, b);
-        return changed;
-      }
+      const mevcut = await client.query('SELECT status FROM maintenance_orders WHERE id=$1', [req.params.id]);
+      if (!mevcut.rows[0]) return null;
+      const { assertPutDurumSabit } = require('../src/utils/putDurum');
+      assertPutDurumSabit(mevcut.rows[0].status, b);
       const r = await client.query(
         `UPDATE maintenance_orders SET description=COALESCE($2::text, description), team_id=COALESCE($3::int, team_id),
           planned_start=COALESCE($4::timestamptz, planned_start), planned_end=COALESCE($5::timestamptz, planned_end),
@@ -457,7 +456,7 @@ router.get('/toplu-ariza', async (req, res) => {
   try {
     const companyId = companyOf(req);
     const r = await pool.query(
-      `SELECT * FROM mnt_fault_batches WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id DESC LIMIT 200`,
+      `SELECT * FROM mnt_fault_batches WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}`,
       [companyId],
     );
     res.json(r.rows);
@@ -495,7 +494,7 @@ router.get('/olcum-kayitlari', async (req, res) => {
   try {
     const companyId = companyOf(req);
     const r = await pool.query(
-      `SELECT * FROM mnt_measurement_readings WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id DESC LIMIT 300`,
+      `SELECT * FROM mnt_measurement_readings WHERE ($1::int IS NULL OR company_id=$1) ORDER BY id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}`,
       [companyId],
     );
     res.json(r.rows);
@@ -1121,7 +1120,14 @@ for (const [name, def] of Object.entries(RESOURCES)) {
   router.put(`/${name}/:id`, async (req, res) => {
     try {
       const body = req.body || {};
-      const fields = def.fields.filter((f) => f !== 'company_id' && body[f] !== undefined && f !== 'location_code' && f !== 'equipment_code');
+      const kodAlanlari = def.fields.filter((f) => f.endsWith('_code'));
+      if (kodAlanlari.some((f) => body[f] !== undefined)) {
+        const mevcutKod = await pool.query(`SELECT * FROM ${def.table} WHERE id=$1`, [req.params.id]);
+        if (!mevcutKod.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+        const { assertTanimKodSabit } = require('../src/utils/tanimKod');
+        for (const f of kodAlanlari) assertTanimKodSabit(mevcutKod.rows[0][f], body[f], 'Tanım kodu');
+      }
+      const fields = def.fields.filter((f) => f !== 'company_id' && body[f] !== undefined && !f.endsWith('_code'));
       if (!fields.length) {
         const current = await pool.query(`SELECT * FROM ${def.table} WHERE id=$1`, [req.params.id]);
         if (!current.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
@@ -1143,6 +1149,14 @@ for (const [name, def] of Object.entries(RESOURCES)) {
 
   router.delete(`/${name}/:id`, async (req, res) => {
     try {
+      const tanim = def.fields.some((f) => /_code$/.test(f)) && !def.fields.includes('status');
+      if (tanim) {
+        await require('../src/utils/tanimKod').assertTanimKayitKullanilmiyor(pool, {
+          table: def.table,
+          id: Number(req.params.id),
+          mesaj: 'Tanım kullanımda; silinemez. Pasife alın.',
+        });
+      }
       if (def.fields.includes('is_active')) {
         const r = await pool.query(`UPDATE ${def.table} SET is_active=false WHERE id=$1 RETURNING id`, [req.params.id]);
         if (!r.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });

@@ -7,6 +7,7 @@ const express = require('express');
 const pool = require('../db');
 const { resolveDocumentCompanyId } = require('../src/utils/firmaScope');
 const { request } = require('./helpers/app');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('belge firma kaydı', () => {
   let app;

@@ -79,6 +79,12 @@ router.put('/:id', async (req, res) => {
     try {
         const currency_name = trimOrNull(req.body.currency_name);
         if (!currency_name) return res.status(400).json({ hata: 'currency_name zorunludur.' });
+        const mevcut = await pool.query('SELECT currency_code FROM currencies WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Para birimi bulunamadı.' });
+        const gelenKod = trimOrNull(req.body.currency_code);
+        if (gelenKod && gelenKod !== mevcut.rows[0].currency_code) {
+            return res.status(409).json({ hata: 'Para birimi kodu değiştirilemez.', kod: 'TANIM_KOD_SABIT' });
+        }
         const upd = await pool.query(
             `UPDATE currencies SET
                 currency_name = $2,
@@ -107,6 +113,15 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
     try {
+        const mevcutPb = await pool.query('SELECT currency_code FROM currencies WHERE id=$1', [req.params.id]);
+        if (!mevcutPb.rows[0]) return res.status(404).json({ hata: 'Para birimi bulunamadı.' });
+        const bagliKur = await pool.query(
+            `SELECT 1 FROM exchange_rates WHERE source_currency=$1 OR target_currency=$1 LIMIT 1`,
+            [mevcutPb.rows[0].currency_code],
+        ).catch(() => ({ rows: [] }));
+        if (bagliKur.rows[0]) {
+            return res.status(409).json({ hata: 'Para birimi kurlarda kullanılıyor; silinemez.', kod: 'TANIM_KULLANIMDA' });
+        }
         const r = await pool.query('DELETE FROM currencies WHERE id=$1 RETURNING id', [req.params.id]);
         if (!r.rows[0]) return res.status(404).json({ hata: 'Para birimi bulunamadı.' });
         res.json({ is_deleted: true, id: Number(req.params.id) });

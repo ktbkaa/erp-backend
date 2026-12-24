@@ -1372,7 +1372,7 @@ const MODULES = [
           { key: 'bank_account_code', label: 'Banka', type: 'lookup', lookup: 'banka-hesaplari', valueKey: 'account_code', labelKey: 'account_name', codeKey: 'account_code' },
           { key: 'document_date', label: 'Tarih', type: 'date' },
           { key: 'description', label: 'Açıklama', name: true },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal'], readOnly: true },
         ],
         approveAction: { label: 'Onayla', path: '/tahsilat-odemeler/{id}/onayla' },
         extraActions: [
@@ -1804,6 +1804,9 @@ const MODULES = [
           { key: 'user_code', label: 'Kullanıcı' },
           { key: 'approval_status', label: 'Onay' },
         ],
+        extraActions: [
+          { label: 'İptal Et (ters hareket)', path: '/stok-hareketleri/{id}/iptal', reload: true },
+        ],
         contextMenu: [
           { id: 'onizle', label: 'Önizle' },
         ],
@@ -1997,6 +2000,9 @@ const MODULES = [
         nameField: 'kaynak_depo_kodu',
         numeratorSeri: 'TRANSFER_EMRI',
         approveAction: { label: 'Onayla (Transfer)', path: '/transfer-emirleri/{id}/onayla' },
+        extraActions: [
+          { label: 'İptal Et', path: '/transfer-emirleri/{id}/iptal', when: ['Taslak', 'Onayli'] },
+        ],
         filters: [
           { key: 'order_no', label: 'Emir no' },
           { key: 'status', label: 'Durum' },
@@ -2040,6 +2046,9 @@ const MODULES = [
         nameField: 'warehouse_code',
         numeratorSeri: 'SAYIM_BELGE',
         approveAction: { label: 'Onayla (Düzelt)', path: '/sayim-belgeleri/{id}/onayla' },
+        extraActions: [
+          { label: 'İptal Et', path: '/sayim-belgeleri/{id}/iptal', when: ['Taslak'] },
+        ],
         filters: [
           { key: 'document_no', label: 'Belge no' },
           { key: 'status', label: 'Durum' },
@@ -2168,7 +2177,7 @@ const MODULES = [
           { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
           { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code' },
           { key: 'lot_id', label: 'Parti (Lot)', type: 'lookup', lookup: 'stok-partileri', valueKey: 'id', labelKey: 'lot_no', codeKey: 'lot_no' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Depoda', 'SevkEdildi', 'Hurda', 'Serviste'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Depoda', 'SevkEdildi', 'Hurda', 'Serviste'], readOnly: true },
         ],
         detailFields: [],
         detailKey: null,
@@ -2322,6 +2331,7 @@ const MODULES = [
         codeField: 'document_no',
         nameField: 'movement_type',
         numeratorSeri: 'STOK_ISLEM',
+        approveAction: { label: 'Onayla', path: '/stok-islemleri/{id}/onayla' },
         toolbarExtras: [{ id: 'etiket-yazdir', label: 'Etiket Yazdır', action: 'etiketYazdir' }],
         filters: [
           { key: 'document_no', label: 'Fiş no' },
@@ -2717,6 +2727,9 @@ const MODULES = [
         codeField: 'requisition_no',
         nameField: 'description',
         approveAction: { label: 'Onayla + E-posta', path: '/satin-alma-talepleri/{id}/onayla', description: 'Talebi onaylar ve tedarikçiye e-posta kuyruğuna alır.' },
+        extraActions: [
+          { label: 'İptal Et', path: '/satin-alma-talepleri/{id}/iptal', when: ['Acik', 'Onayli'] },
+        ],
         filters: [
           { key: 'requisition_no', label: 'Talep no' },
           { key: 'status', label: 'Durum' },
@@ -2744,7 +2757,7 @@ const MODULES = [
           { key: 'currency_code', label: 'Para birimi', type: 'lookup', lookup: 'para-birimleri', valueKey: 'currency_code', labelKey: 'currency_name' },
           { key: 'rate_type', label: 'Kur tipi', type: 'select', options: ['TCMB-ALIS', 'TCMB-SATIS', 'EFKT-ALIS', 'EFKT-SATIS', 'Serbest'] },
           { key: 'exchange_rate', label: 'Kur', type: 'number' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Onayli', 'SipariseDonustu', 'Iptal', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Onayli', 'SipariseDonustu', 'Iptal', 'Kapali'], readOnly: true },
           { key: 'description', label: 'Açıklama', name: true },
           { key: 'internal_note', label: 'Dahili not' },
         ],
@@ -2792,6 +2805,9 @@ const MODULES = [
           path: '/satin-alma-teklifleri/{id}/siparise-donustur',
           nested: { screenId: 'satin-alma-siparisleri', link: 'sa-teklif-siparis' },
         },
+        extraActions: [
+          { label: 'İptal Et', path: '/satin-alma-teklifleri/{id}/iptal', when: ['Taslak', 'Onayli', 'Red'] },
+        ],
         filters: [
           { key: 'quotation_no', label: 'Teklif no' },
           { key: 'partner_name', label: 'Cari' },
@@ -2820,15 +2836,15 @@ const MODULES = [
           { key: 'payment_term_code', label: 'Ödeme koşulu' },
           { key: 'project_code', label: 'Proje', type: 'lookup', lookup: 'prj-projeler', valueKey: 'project_code', labelKey: 'project_name', codeKey: 'project_code' },
           { key: 'region', label: 'Bölge' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Red', 'AnlasmayaDonustu', 'SipariseDonustu', 'Iptal', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Red', 'AnlasmayaDonustu', 'SipariseDonustu', 'Iptal', 'Kapali'], readOnly: true },
           { key: 'description', label: 'Açıklama', name: true },
           { key: 'public_note', label: 'Tedarikçi notu' },
           { key: 'internal_note', label: 'Dahili not' },
         ],
         detailFields: [
           { key: 'line_type', label: 'Tip', type: 'select', options: ['S', 'H'], size: 'short' },
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'quantity', label: 'Miktar', type: 'number', size: 'short' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', size: 'short', required: true },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name', size: 'short' },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number', size: 'short' },
           { key: 'discount_rate', label: 'İsk1 %', type: 'number', size: 'short' },
@@ -2855,6 +2871,10 @@ const MODULES = [
         numeratorSeri: 'SATINALMA_ANLASMA',
         codeField: 'agreement_no',
         nameField: 'partner_name',
+        approveAction: { label: 'Onayla', path: '/satin-alma-anlasmalari/{id}/onayla' },
+        extraActions: [
+          { label: 'İptal Et', path: '/satin-alma-anlasmalari/{id}/iptal', when: ['Taslak', 'Onayli'] },
+        ],
         filters: [
           { key: 'agreement_no', label: 'Anlaşma no' },
           { key: 'partner_name', label: 'Cari' },
@@ -2878,12 +2898,12 @@ const MODULES = [
           { key: 'end_date', label: 'Bitiş', type: 'date' },
           { key: 'currency_code', label: 'Para birimi', type: 'lookup', lookup: 'para-birimleri', valueKey: 'currency_code', labelKey: 'currency_name' },
           { key: 'exchange_rate', label: 'Kur', type: 'number' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Kapali', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Kapali', 'Iptal'], readOnly: true },
           { key: 'description', label: 'Açıklama', name: true },
         ],
         detailFields: [
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'quantity', label: 'Miktar', type: 'number' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name' },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number' },
         ],
@@ -2901,6 +2921,10 @@ const MODULES = [
         numeratorSeri: 'SATINALMA_SIPARIS',
         codeField: 'order_no',
         nameField: 'partner_name',
+        approveAction: { label: 'Onayla', path: '/satin-alma-siparisleri/{id}/onayla' },
+        extraActions: [
+          { label: 'İptal Et', path: '/satin-alma-siparisleri/{id}/iptal', when: ['Taslak', 'OnayBekliyor', 'Onayli', 'KismiTeslim'] },
+        ],
         filters: [
           { key: 'order_no', label: 'Sipariş no' },
           { key: 'partner_name', label: 'Cari' },
@@ -2924,7 +2948,7 @@ const MODULES = [
           { key: 'partner_id', label: 'Tedarikçi', type: 'lookup', lookup: 'partners-tedarikci', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true, lead: true, critical: true, group: 'kimlik' },
           { key: 'order_no', label: 'Sipariş no', code: true, lead: true, group: 'kimlik' },
           { key: 'order_date', label: 'Sipariş tarihi', type: 'date', lead: true, group: 'kimlik' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'OnayBekliyor', 'Onayli', 'KismiTeslim', 'Kapali', 'Iptal'], lead: true, group: 'status' },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'OnayBekliyor', 'Onayli', 'KismiTeslim', 'Kapali', 'Iptal'], lead: true, group: 'status', readOnly: true },
           { key: 'delivery_date', label: 'Teslim tarihi', type: 'date', group: 'planlama' },
           { key: 'requisition_id', label: 'Satınalma talebi', type: 'lookup', lookup: 'satin-alma-talepleri', valueKey: 'id', labelKey: 'requisition_no', fillFrom: 'talep-satirlar', group: 'kimlik' },
           { key: 'quotation_id', label: 'Satınalma teklifi', type: 'lookup', lookup: 'satin-alma-teklifleri', valueKey: 'id', labelKey: 'quotation_no', fillFrom: 'sa-teklif-satirlar', group: 'kimlik' },
@@ -3020,7 +3044,7 @@ const MODULES = [
           { key: 'vendor_delivery_note_no', label: 'Tedarikçi irsaliye no' },
           { key: 'delivery_date', label: 'İrsaliye tarihi', type: 'date' },
           { key: 'vendor_invoice_no', label: 'Tedarikçi fatura no (opsiyonel)' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Kismi', 'Iptal', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Kismi', 'Iptal', 'Kapali'], readOnly: true },
           { key: 'incoming_qc_required', label: 'GKK gerekli', type: 'checkbox' },
           { key: 'received_by', label: 'Kabul eden' },
           { key: 'description', label: 'Açıklama' },
@@ -3056,6 +3080,9 @@ const MODULES = [
         codeField: 'delivery_note_no',
         nameField: 'partner_name',
         numeratorSeri: 'TEDARIKCI_IRSALIYE',
+        extraActions: [
+          { label: 'İptal Et', path: '/tedarikci-irsaliyeleri/{id}/iptal', when: ['Acik', 'Taslak', 'Kismi'] },
+        ],
         filters: [
           { key: 'delivery_note_no', label: 'İrsaliye no' },
           { key: 'partner_name', label: 'Tedarikçi' },
@@ -3073,7 +3100,7 @@ const MODULES = [
           { key: 'partner_id', label: 'Tedarikçi', type: 'lookup', lookup: 'partners-tedarikci', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true },
           { key: 'purchase_order_id', label: 'Satınalma siparişi', type: 'lookup', lookup: 'satin-alma-siparisleri', valueKey: 'id', labelKey: 'order_no', fillFrom: 'siparis-satirlar' },
           { key: 'delivery_date', label: 'İrsaliye tarihi', type: 'date' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kismi', 'Kapali', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kismi', 'Kapali', 'Iptal'], readOnly: true },
           { key: 'description', label: 'Açıklama' },
         ],
         detailFields: [
@@ -3121,7 +3148,7 @@ const MODULES = [
           { key: 'receipt_no', label: 'Mal kabul no' },
           { key: 'kaynak_depo_kodu', label: 'Giriş depo' },
           { key: 'hedef_depo_kodu', label: 'Giriş kalite depo' },
-          { key: 'status', label: 'Durum' },
+          { key: 'status', label: 'Durum', readOnly: true },
           { key: 'inspected_by', label: 'Kontrol eden' },
           { key: 'description', label: 'Açıklama' },
         ],
@@ -3149,6 +3176,10 @@ const MODULES = [
         numeratorSeri: 'SATINALMA_TEKLIF_ISTEK',
         codeField: 'rfq_no',
         nameField: 'description',
+        approveAction: { label: 'Onayla', path: '/satin-alma-teklif-istekleri/{id}/onayla' },
+        extraActions: [
+          { label: 'İptal Et', path: '/satin-alma-teklif-istekleri/{id}/iptal', when: ['Acik', 'Onayli'] },
+        ],
         filters: [
           { key: 'rfq_no', label: 'İstek no' },
           { key: 'status', label: 'Durum' },
@@ -3162,11 +3193,11 @@ const MODULES = [
           { key: 'rfq_no', label: 'İstek no', code: true },
           { key: 'description', label: 'Açıklama', name: true },
           { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Onayli', 'TeklifeDonustu', 'Iptal', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Onayli', 'TeklifeDonustu', 'Iptal', 'Kapali'], readOnly: true },
         ],
         detailFields: [
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'quantity', label: 'Miktar', type: 'number' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name' },
         ],
         detailKey: 'satirlar',
@@ -3184,6 +3215,9 @@ const MODULES = [
         nameField: 'partner_name',
         helpText: 'Tedarikçiye iade faturaları. Kaynak: mal kabul / alış faturası üzerinden İade aksiyonu.',
         secondaryAction: { label: 'Muhasebeleştir', path: '/invoices/{id}/muhasebelestir', method: 'POST' },
+        extraActions: [
+          { label: 'İptal Et', path: '/invoices/{id}/iptal', when: ['Taslak', 'Onayli'] },
+        ],
         filters: [
           { key: 'invoice_no', label: 'Fatura no' },
           { key: 'partner_name', label: 'Cari' },
@@ -3204,11 +3238,11 @@ const MODULES = [
           { key: 'invoice_date', label: 'Tarih', type: 'date', required: true },
           { key: 'goods_receipt_id', label: 'Kaynak mal kabul', type: 'lookup', lookup: 'mal-kabuller', valueKey: 'id', labelKey: 'receipt_no' },
           { key: 'description', label: 'Açıklama', name: true },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal'], readOnly: true },
         ],
         detailFields: [
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'quantity', label: 'Miktar', type: 'number' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number' },
         ],
         detailKey: 'kalemler',
@@ -3309,7 +3343,7 @@ const MODULES = [
           { key: 'price_list_id', label: 'Fiyat listesi', type: 'lookup', lookup: 'fiyat-listeleri', valueKey: 'id', labelKey: 'list_name', codeKey: 'list_code' },
           { key: 'project_code', label: 'Proje', type: 'lookup', lookup: 'prj-projeler', valueKey: 'project_code', labelKey: 'project_name', codeKey: 'project_code' },
           { key: 'region', label: 'Bölge' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'SipariseDonustu', 'Red', 'Iptal', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'SipariseDonustu', 'Red', 'Iptal', 'Kapali'], readOnly: true },
           { key: 'movement_code_id', label: 'Hareket kodu', type: 'lookup', lookup: 'hareket-kodlari-teklif', valueKey: 'id', labelKey: 'movement_name', codeKey: 'movement_code' },
           { key: 'description', label: 'Açıklama', name: true },
           { key: 'public_note', label: 'Müşteri notu' },
@@ -3317,9 +3351,9 @@ const MODULES = [
         ],
         detailFields: [
           { key: 'line_type', label: 'Tip', type: 'select', options: ['S', 'H'], size: 'short' },
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
           { key: 'line_description', label: 'Açıklama' },
-          { key: 'quantity', label: 'Miktar', type: 'number', size: 'short' },
+          { key: 'quantity', label: 'Miktar', type: 'number', size: 'short', required: true },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name', size: 'short' },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number', size: 'short' },
           { key: 'discount_rate', label: 'İsk1 %', type: 'number', size: 'short' },
@@ -3391,7 +3425,7 @@ const MODULES = [
           { key: 'partner_id', label: 'Müşteri', type: 'lookup', lookup: 'partners-musteri', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true, lead: true, fillCariAdres: true },
           { key: 'order_date', label: 'Tarih', type: 'date', lead: true },
           { key: 'delivery_date', label: 'Teslim', type: 'date', lead: true },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'OnayBekliyor', 'Onayli', 'Kismi', 'Kapali', 'Iptal'], lead: true },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'OnayBekliyor', 'Onayli', 'Kismi', 'Kapali', 'Iptal'], lead: true, readOnly: true },
           { key: 'order_type', label: 'Tür', type: 'select', options: ['SatisSiparis', 'AlinanSiparis'], required: true, lead: true },
           { key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', lead: true },
           { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', lead: true },
@@ -3413,9 +3447,9 @@ const MODULES = [
         // Kalem sırası: stok → birim → miktar (depo master’da — tek depo/sipariş)
         detailFields: [
           { key: 'line_type', label: 'Tip', type: 'select', options: ['S', 'H'], size: 'short' },
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
           { key: 'uom_code', label: 'Birim', type: 'lookup', lookup: 'olcu-birimleri', valueKey: 'uom_code', labelKey: 'uom_name', size: 'short' },
-          { key: 'quantity', label: 'Miktar', type: 'number', size: 'short' },
+          { key: 'quantity', label: 'Miktar', type: 'number', size: 'short', required: true },
           { key: 'line_description', label: 'Açıklama' },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number', size: 'short' },
           { key: 'discount_rate', label: 'İsk1 %', type: 'number', size: 'short' },
@@ -3480,6 +3514,10 @@ const MODULES = [
           dialog: 'irsaliye',
           nested: { screenId: 'irsaliye-yonetimi', link: 'sevk-irsaliye' },
         },
+        approveAction: { label: 'Onayla', path: '/sevk-emirleri/{id}/onayla' },
+        extraActions: [
+          { label: 'İptal Et', path: '/sevk-emirleri/{id}/iptal', when: ['Taslak', 'Onayli'] },
+        ],
         filters: [
           { key: 'shipment_no', label: 'Sevk no' },
           { key: 'order_no', label: 'Sipariş' },
@@ -3504,7 +3542,7 @@ const MODULES = [
           { key: 'ship_date', label: 'Sevk tarihi', type: 'date' },
           { key: 'planned_ship_date', label: 'Planlanan sevk', type: 'date' },
           { key: 'priority', label: 'Öncelik', type: 'select', options: ['Dusuk', 'Normal', 'Yuksek', 'Acil'] },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'IrsaliyeDonustu', 'Iptal', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'IrsaliyeDonustu', 'Iptal', 'Kapali'], readOnly: true },
           { key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code' },
           { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code' },
           { key: 'project_code', label: 'Proje', type: 'lookup', lookup: 'prj-projeler', valueKey: 'project_code', labelKey: 'project_name', codeKey: 'project_code' },
@@ -3605,7 +3643,7 @@ const MODULES = [
           { key: 'exchange_rate', label: 'Kur', type: 'number', lead: true },
           { key: 'rate_type', label: 'Kur tipi', type: 'select', options: ['TCMB-ALIS', 'TCMB-SATIS', 'EFKT-ALIS', 'EFKT-SATIS', 'Serbest'] },
           { key: 'rate_option', label: 'Kur seçeneği', type: 'select', options: ['SevkTarihi', 'BelgeTarihi', 'Serbest'] },
-          { key: 'e_document_status', label: 'e-Belge durumu', type: 'select', options: ['Hazir', 'Kuyrukta', 'Bekliyor', 'Gonderildi', 'Red', 'Hata', 'Iptal'], lead: true },
+          { key: 'e_document_status', label: 'e-Belge durumu', type: 'select', options: ['Hazir', 'Kuyrukta', 'Bekliyor', 'Gonderildi', 'Red', 'Hata', 'Iptal'], lead: true, readOnly: true },
           { key: 'actual_ship_date', label: 'Fiili sevk tarihi', type: 'date', lead: true },
           { key: 'actual_ship_time', label: 'Fiili sevk saati' },
           { key: 'due_date', label: 'Vade tarihi', type: 'date' },
@@ -3616,10 +3654,10 @@ const MODULES = [
           { key: 'sales_rep', label: 'Satış temsilcisi' },
           { key: 'project_code', label: 'Proje', type: 'lookup', lookup: 'prj-projeler', valueKey: 'project_code', labelKey: 'project_name', codeKey: 'project_code' },
           { key: 'region', label: 'Bölge' },
-          { key: 'invoice_status', label: 'Fatura durumu', type: 'select', options: ['Irsaliye', 'Kismi', 'Faturalandi'] },
+          { key: 'invoice_status', label: 'Fatura durumu', type: 'select', options: ['Irsaliye', 'Kismi', 'Faturalandi'], readOnly: true },
           { key: 'is_printed', label: 'Yazdırıldı', type: 'checkbox' },
           { key: 'print_local_currency', label: 'Çıktı yerel PB', type: 'checkbox' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'FaturayaDonustu', 'Iptal', 'Kapali'], lead: true },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'FaturayaDonustu', 'Iptal', 'Kapali'], lead: true, readOnly: true },
           { key: 'description', label: 'Açıklama 1' },
           { key: 'description_2', label: 'Açıklama 2' },
           { key: 'description_3', label: 'Açıklama 3' },
@@ -3859,7 +3897,7 @@ const MODULES = [
           { key: 'exchange_rate', label: 'Kur', type: 'number', lead: true },
           { key: 'rate_type', label: 'Kur tipi', type: 'select', options: ['TCMB-ALIS', 'TCMB-SATIS', 'EFKT-ALIS', 'EFKT-SATIS', 'Serbest'] },
           { key: 'rate_option', label: 'Kur seçeneği', type: 'select', options: ['BelgeTarihi', 'SevkTarihi', 'Serbest'] },
-          { key: 'e_document_status', label: 'e-Belge durumu', type: 'select', options: ['Hazir', 'Kuyrukta', 'Bekliyor', 'Gonderildi', 'Red', 'Hata', 'Iptal'], lead: true },
+          { key: 'e_document_status', label: 'e-Belge durumu', type: 'select', options: ['Hazir', 'Kuyrukta', 'Bekliyor', 'Gonderildi', 'Red', 'Hata', 'Iptal'], lead: true, readOnly: true },
           { key: 'due_date', label: 'Vade tarihi', type: 'date', required: true },
           { key: 'due_days', label: 'Vade gün', type: 'number' },
           { key: 'payment_due_days', label: 'Vade (gün)', type: 'number' },
@@ -3875,7 +3913,7 @@ const MODULES = [
           { key: 'price_list_id', label: 'Fiyat listesi', type: 'lookup', lookup: 'fiyat-listeleri', valueKey: 'id', labelKey: 'list_name', codeKey: 'list_code' },
           { key: 'is_printed', label: 'Yazdırıldı', type: 'checkbox' },
           { key: 'print_local_currency', label: 'Çıktı yerel PB', type: 'checkbox' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal', 'Kapali'], lead: true },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal', 'Kapali'], lead: true, readOnly: true },
           { key: 'description', label: 'Açıklama 1' },
           { key: 'description_2', label: 'Açıklama 2' },
           { key: 'description_3', label: 'Açıklama 3' },
@@ -4020,6 +4058,9 @@ const MODULES = [
         nameField: 'partner_name',
         helpText: 'Müşteri iade faturaları. Kaynak irsaliye/fatura üzerindeki İade aksiyonundan da üretilebilir.',
         secondaryAction: { label: 'Muhasebeleştir', path: '/invoices/{id}/muhasebelestir', method: 'POST' },
+        extraActions: [
+          { label: 'İptal Et', path: '/invoices/{id}/iptal', when: ['Taslak', 'Onayli'] },
+        ],
         filters: [
           { key: 'invoice_no', label: 'Fatura no' },
           { key: 'partner_name', label: 'Cari' },
@@ -4040,11 +4081,11 @@ const MODULES = [
           { key: 'invoice_date', label: 'Tarih', type: 'date', required: true },
           { key: 'delivery_note_id', label: 'Kaynak irsaliye', type: 'lookup', lookup: 'delivery_notes', valueKey: 'id', labelKey: 'delivery_note_no' },
           { key: 'description', label: 'Açıklama', name: true },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal'], readOnly: true },
         ],
         detailFields: [
-          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'quantity', label: 'Miktar', type: 'number' },
+          { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'quantity', label: 'Miktar', type: 'number', required: true },
           { key: 'unit_price', label: 'Birim fiyat', type: 'number' },
         ],
         detailKey: 'kalemler',
@@ -4414,10 +4455,13 @@ const MODULES = [
         codeField: 'plan_no',
         nameField: 'item_code',
         convertAction: { label: 'İş Emrine Çevir', path: '/uretim-planlari/{id}/cevir' },
+        extraActions: [
+          { label: 'İptal Et', path: '/uretim-planlari/{id}/iptal', when: ['Acik', 'Baslatildi'] },
+        ],
         filters: [
           { key: 'plan_no', label: 'Plan no' },
           { key: 'item_code', label: 'Stok kodu' },
-          { key: 'status', label: 'Durum' },
+          { key: 'status', label: 'Durum', queryParam: true },
           { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', queryParam: true },
         ],
         columns: [
@@ -4441,7 +4485,7 @@ const MODULES = [
           { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', group: 'organizasyon' },
           { key: 'is_fixed', label: 'Sabit', type: 'checkbox', group: 'status' },
           { key: 'material', label: 'Malzeme (MRP)', type: 'checkbox', group: 'status' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Baslatildi', 'Kapali', 'Iptal'], group: 'status' },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Baslatildi', 'Kapali', 'Iptal'], group: 'status', readOnly: true },
           { key: 'description', label: 'Açıklama', group: 'status' },
         ],
         formLinks: {
@@ -4546,6 +4590,9 @@ const MODULES = [
         mrpCalistirAction: true,
         mrpTalepAction: true,
         mrpUretimAction: true,
+        extraActions: [
+          { label: 'İptal Et', path: '/mrp/calismalar/{id}/iptal', when: ['Taslak', 'Tamamlandi', 'Hata'] },
+        ],
         openFormOnEnter: 'workspace',
         codeField: 'run_no',
         filters: [
@@ -4744,6 +4791,9 @@ const MODULES = [
         nameField: 'item_code',
         approveAction: { label: 'Onayla', path: '/uretim-emirleri/{id}/onayla' },
         secondaryAction: { label: 'Başlat', path: '/uretim-emirleri/{id}/baslat' },
+        extraActions: [
+          { label: 'İptal Et', path: '/uretim-emirleri/{id}/iptal', when: ['Taslak', 'OnayBekliyor', 'Acik'] },
+        ],
         detailFillAction: { label: 'Detayları Doldur', path: '/uretim-emirleri/{id}/detaylari-doldur' },
         bomRotaChangeAction: { label: 'BOM/Rota Uygula', path: '/uretim-emirleri/{id}/bom-rota-degistir' },
         filters: [
@@ -4814,10 +4864,10 @@ const MODULES = [
           { key: 'issue_type', label: 'Çıkış tipi', type: 'select', options: ['Manuel', 'OtomatikEmis', 'PartiDagitim'], group: 'planlama', groupLabel: 'Planlama' },
           { key: 'receipt_type', label: 'Giriş tipi', type: 'select', options: ['Manuel', 'OtomatikEmis', 'PartiDagitim'], group: 'planlama', groupLabel: 'Planlama' },
           // 6) Durum
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'OnayBekliyor', 'Acik', 'Uretimde', 'Kapali', 'Iptal'], group: 'status', groupLabel: 'Durum' },
-          { key: 'is_open', label: 'Açık/Kapalı', type: 'select', options: ['Acik', 'Kapali'], group: 'status', groupLabel: 'Durum' },
-          { key: 'is_approved', label: 'Onaylı', type: 'checkbox', group: 'status', groupLabel: 'Durum' },
-          { key: 'is_released', label: 'Yayınlandı', type: 'checkbox', group: 'status', groupLabel: 'Durum' },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'OnayBekliyor', 'Acik', 'Uretimde', 'Kapali', 'Iptal'], group: 'status', groupLabel: 'Durum', readOnly: true },
+          { key: 'is_open', label: 'Açık/Kapalı', type: 'select', options: ['Acik', 'Kapali'], group: 'status', groupLabel: 'Durum', readOnly: true },
+          { key: 'is_approved', label: 'Onaylı', type: 'checkbox', group: 'status', groupLabel: 'Durum', readOnly: true },
+          { key: 'is_released', label: 'Yayınlandı', type: 'checkbox', group: 'status', groupLabel: 'Durum', readOnly: true },
           { key: 'is_started', label: 'Başlatıldı', type: 'checkbox', readOnly: true, group: 'status', groupLabel: 'Durum' },
           { key: 'description', label: 'Açıklama', size: 'wide', group: 'status', groupLabel: 'Durum' },
         ],
@@ -4830,7 +4880,7 @@ const MODULES = [
           { key: 'produced_quantity', label: 'Üretilen', type: 'number', size: 'short', readOnly: true },
           { key: 'transferred_quantity', label: 'Aktarılan', type: 'number', size: 'short', readOnly: true },
           { key: 'lot_source', label: 'Parti kaynak', size: 'short', readOnly: true },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Bekliyor', 'Hazir', 'Tamamlandi', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Bekliyor', 'Hazir', 'Tamamlandi', 'Kapali'], readOnly: true },
           { key: 'ilk_operasyon', label: 'İlk op?', type: 'checkbox', readOnly: true },
           { key: 'son_operasyon', label: 'Son op?', type: 'checkbox', readOnly: true },
         ],
@@ -5530,6 +5580,10 @@ const MODULES = [
         codeField: 'order_no',
         nameField: 'equipment_name',
         approveAction: { label: 'Kapat', path: '/bakim-emirleri/{id}/kapat', method: 'POST' },
+        extraActions: [
+          { label: 'Devam', path: '/bakim-emirleri/{id}/devam', method: 'POST', when: ['Acik'] },
+          { label: 'İptal Et', path: '/bakim-emirleri/{id}/iptal', method: 'POST', when: ['Acik', 'Devam'] },
+        ],
         filters: [
           { key: 'order_no', label: 'Emir no' },
           { key: 'status', label: 'Durum' },
@@ -5555,7 +5609,7 @@ const MODULES = [
           { key: 'equipment_name', label: 'Ekipman adı', name: true },
           { key: 'priority', label: 'Öncelik', type: 'select', options: ['Dusuk', 'Normal', 'Yuksek', 'Kritik'] },
           { key: 'due_date', label: 'Termin', type: 'date' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Devam', 'Tamam', 'Kapali', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Devam', 'Tamam', 'Kapali', 'Iptal'], readOnly: true },
           { key: 'description', label: 'Açıklama', size: 'wide' },
           { key: 'resolution_notes', label: 'Çözüm notu', size: 'wide' },
         ],
@@ -6080,6 +6134,9 @@ const MODULES = [
         numeratorSeri: 'FASON_SIPARIS',
         codeField: 'order_no',
         nameField: 'partner_name',
+        extraActions: [
+          { label: 'İptal Et', path: '/fason/siparisler/{id}/iptal', when: ['Taslak', 'Acik'] },
+        ],
         filters: [
           { key: 'order_no', label: 'Sipariş no' },
           { key: 'partner_id', label: 'Fasoncu', type: 'lookup', lookup: 'partners-fasoncu', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', queryParam: true },
@@ -6105,7 +6162,7 @@ const MODULES = [
           { key: 'planned_delivery_date', label: 'Planlanan teslim', type: 'date' },
           { key: 'currency_code', label: 'Para birimi', type: 'lookup', lookup: 'para-birimleri', valueKey: 'currency_code', labelKey: 'currency_name' },
           { key: 'exchange_rate', label: 'Kur', type: 'number' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak','Acik','SevkEdildi','KismiSevk','KaliteKontrolBekliyor','KismiTeslim','TeslimAlindi','Tamamlandi','Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak','Acik','SevkEdildi','KismiSevk','KaliteKontrolBekliyor','KismiTeslim','TeslimAlindi','Tamamlandi','Iptal'], readOnly: true },
           { key: 'estimated_amount', label: 'Tahmini tutar', type: 'number', readOnly: true },
           { key: 'actual_amount', label: 'Gerçekleşen tutar', type: 'number', readOnly: true },
           { key: 'invoiced_amount', label: 'Faturalanan', type: 'number', readOnly: true },
@@ -6114,8 +6171,8 @@ const MODULES = [
         detailFields: [
           { key: 'operation_code', label: 'Op. kod' },
           { key: 'operation_name', label: 'Op. adı' },
-          { key: 'item_id', label: 'Ürün', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code' },
-          { key: 'ordered_qty', label: 'Sipariş miktar', type: 'number' },
+          { key: 'item_id', label: 'Ürün', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true },
+          { key: 'ordered_qty', label: 'Sipariş miktar', type: 'number', required: true },
           { key: 'sent_qty', label: 'Gönderilen', type: 'number', readOnly: true },
           { key: 'consumed_qty', label: 'Tüketilen', type: 'number', readOnly: true },
           { key: 'scrap_qty', label: 'Fire', type: 'number', readOnly: true },
@@ -6399,7 +6456,7 @@ const MODULES = [
           { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code' },
           { key: 'calibration_interval_days', label: 'Kal. periyodu (gün)', type: 'number' },
           { key: 'next_calibration_date', label: 'Sonraki kalibrasyon', type: 'date' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Aktif', 'Kalibrasyonda', 'Arizali', 'Hurda'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Aktif', 'Kalibrasyonda', 'Arizali', 'Hurda'], readOnly: true },
           { key: 'is_active', label: 'Aktif', type: 'checkbox' },
           { key: 'description', label: 'Açıklama' },
         ],
@@ -6414,6 +6471,10 @@ const MODULES = [
         numeratorSeri: 'KK_KAL',
         codeField: 'calibration_no',
         nameField: 'certificate_no',
+        extraActions: [
+          { label: 'Tamamla', path: '/kk-kalite/kalibrasyonlar/{id}/tamamla', method: 'POST', when: ['Planlandi'] },
+          { label: 'İptal Et', path: '/kk-kalite/kalibrasyonlar/{id}/iptal', method: 'POST', when: ['Planlandi'] },
+        ],
         filters: [
           { key: 'instrument_id', label: 'Cihaz' },
           { key: 'result_status', label: 'Sonuç' },
@@ -6440,7 +6501,7 @@ const MODULES = [
           { key: 'next_due_date', label: 'Sonraki vade', type: 'date' },
           { key: 'cost_amount', label: 'Maliyet', type: 'number' },
           { key: 'currency_code', label: 'PB', type: 'lookup', lookup: 'para-birimleri', valueKey: 'currency_code', labelKey: 'currency_name' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Planlandi', 'Tamamlandi', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Planlandi', 'Tamamlandi', 'Iptal'], readOnly: true },
           { key: 'description', label: 'Açıklama' },
         ],
       },
@@ -6453,6 +6514,10 @@ const MODULES = [
         crud: true,
         codeField: 'id',
         nameField: 'description',
+        extraActions: [
+          { label: 'Kapat', path: '/kk-uygunsuzluklar/{id}/kapat', method: 'POST', when: ['Acik'] },
+          { label: 'İptal Et', path: '/kk-uygunsuzluklar/{id}/iptal', method: 'POST', when: ['Acik'] },
+        ],
         filters: [
           { key: 'order_no', label: 'Emir no' },
           { key: 'item_code', label: 'Stok' },
@@ -6473,7 +6538,7 @@ const MODULES = [
           { key: 'quantity', label: 'Miktar', type: 'number' },
           { key: 'description', label: 'Açıklama', name: true },
           { key: 'corrective_action', label: 'Düzeltici faaliyet' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kapali', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kapali', 'Iptal'], readOnly: true },
         ],
         detailFields: [],
         detailKey: null,
@@ -6489,6 +6554,11 @@ const MODULES = [
         codeField: 'capa_no',
         nameField: 'title',
         numeratorSeri: 'CAPA',
+        extraActions: [
+          { label: 'Devam', path: '/kk-capa/{id}/devam', method: 'POST', when: ['Acik'] },
+          { label: 'Kapat', path: '/kk-capa/{id}/kapat', method: 'POST', when: ['Acik', 'Devam'] },
+          { label: 'İptal Et', path: '/kk-capa/{id}/iptal', method: 'POST', when: ['Acik', 'Devam'] },
+        ],
         filters: [
           { key: 'capa_no', label: 'CAPA no' },
           { key: 'status', label: 'Durum' },
@@ -6509,7 +6579,7 @@ const MODULES = [
           { key: 'source_ref', label: 'Kaynak referansı' },
           { key: 'description', label: 'Açıklama' },
           { key: 'target_date', label: 'Hedef tarih', type: 'date' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Devam', 'Kapali', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Devam', 'Kapali', 'Iptal'], readOnly: true },
         ],
         detailFields: [],
         detailKey: null,
@@ -6812,6 +6882,9 @@ const MODULES = [
         title: 'Mali Yıllar',
         endpoint: '/muhasebe-donemleri/mali-yillar',
         crud: true,
+        extraActions: [
+          { label: 'Kapat', path: '/muhasebe-donemleri/mali-yillar/{id}/kapat', when: ['Acik'] },
+        ],
         codeField: 'year',
         nameField: 'year',
         columns: [
@@ -6824,7 +6897,7 @@ const MODULES = [
           { key: 'year', label: 'Yıl', type: 'number', required: true },
           { key: 'start_date', label: 'Başlangıç', type: 'date' },
           { key: 'end_date', label: 'Bitiş', type: 'date' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kapali'], readOnly: true },
         ],
         defaults: { status: 'Acik' },
       },
@@ -7114,6 +7187,9 @@ const MODULES = [
         codeField: 'reference_no',
         nameField: 'description',
         approveAction: { label: 'Otomatik Eşleştir', path: '/banka-mutabakat/{id}/otomatik-eslestir', method: 'POST' },
+        extraActions: [
+          { label: 'Kapat', path: '/banka-mutabakat/{id}/kapat', when: ['Taslak', 'Eslesiyor'] },
+        ],
         convertAction: { label: 'CSV İçe Aktar', path: '/banka-mutabakat/import-csv', method: 'POST', dialog: 'csv-import' },
         helpText: 'CSV gövde alanı: csv (tarih;tutar;yon;aciklama;ref). MT940 bu sürümde yok.',
         filters: [
@@ -7137,7 +7213,7 @@ const MODULES = [
           { key: 'opening_balance', label: 'Açılış bakiye', type: 'number' },
           { key: 'closing_balance', label: 'Kapanış bakiye', type: 'number' },
           { key: 'currency_code', label: 'PB', type: 'lookup', lookup: 'para-birimleri', valueKey: 'currency_code', labelKey: 'currency_name' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Eslesiyor', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Eslesiyor', 'Kapali'], readOnly: true },
           { key: 'description', label: 'Açıklama', name: true },
           { key: 'csv', label: 'CSV içeriği (import)', size: 'wide' },
         ],
@@ -7223,7 +7299,7 @@ const MODULES = [
           { key: 'acquisition_cost', label: 'İktisap maliyeti', type: 'number', required: true },
           { key: 'depreciation_method', label: 'Amortisman yöntemi', type: 'select', options: ['DuzHat', 'Azalan'] },
           { key: 'useful_life_months', label: 'Faydalı ömür (ay)', type: 'number' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Aktif', 'Pasif', 'AmortiTamam'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Aktif', 'Pasif', 'AmortiTamam'], readOnly: true },
         ],
         defaults: { depreciation_method: 'DuzHat', useful_life_months: 60, status: 'Aktif' },
       },
@@ -7237,6 +7313,11 @@ const MODULES = [
         codeField: 'budget_code',
         nameField: 'budget_name',
         convertAction: { label: 'Karşılaştır', path: '/gl-butceler/{id}/karsilastirma', method: 'GET' },
+        approveAction: { label: 'Onayla', path: '/gl-butceler/{id}/onayla' },
+        extraActions: [
+          { label: 'Onayla', path: '/gl-butceler/{id}/onayla', when: ['Taslak'] },
+          { label: 'Kapat', path: '/gl-butceler/{id}/kapat', when: ['Taslak', 'Onayli'] },
+        ],
         filters: [
           { key: 'budget_code', label: 'Kod' },
           { key: 'fiscal_year', label: 'Yıl', queryParam: true },
@@ -7255,7 +7336,7 @@ const MODULES = [
           { key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code' },
           { key: 'fiscal_year', label: 'Mali yıl', type: 'number', required: true },
           { key: 'currency_code', label: 'PB', type: 'lookup', lookup: 'para-birimleri', valueKey: 'currency_code', labelKey: 'currency_name' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Kapali'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Kapali'], readOnly: true },
           { key: 'description', label: 'Açıklama' },
         ],
         detailFields: [
@@ -7473,6 +7554,10 @@ const MODULES = [
           path: '/crm-adaylar/{id}/cariye-donustur',
           openTarget: { screenId: 'cari-kartlari', mode: 'duzelt', resultIdPath: 'cari.id' },
         },
+        extraActions: [
+          { label: 'Nitelikli', path: '/crm-adaylar/{id}/nitelikli', method: 'POST', when: ['Yeni'] },
+          { label: 'Kaybedildi', path: '/crm-adaylar/{id}/kaybedildi', method: 'POST', when: ['Yeni', 'Nitelikli'] },
+        ],
         filters: [
           { key: 'lead_code', label: 'Kod' },
           { key: 'lead_name', label: 'Ad' },
@@ -7491,7 +7576,7 @@ const MODULES = [
         masterFields: [
           { key: 'lead_code', label: 'Aday kodu', code: true },
           { key: 'lead_name', label: 'Aday adı', name: true, required: true },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Yeni', 'Nitelikli', 'Kazanildi', 'Kaybedildi', 'Donusturuldu'], required: true },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Yeni', 'Nitelikli', 'Kazanildi', 'Kaybedildi', 'Donusturuldu'], required: true, readOnly: true },
           { key: 'owner_id', label: 'Sorumlu', type: 'lookup', lookup: 'users', valueKey: 'id', labelKey: 'first_name', codeKey: 'user_code' },
           { key: 'rating', label: 'Olasılık %', type: 'number' },
           { key: 'lead_source', label: 'Bulma yöntemi' },
@@ -7603,7 +7688,7 @@ const MODULES = [
           { key: 'rating', label: 'Olasılık %', type: 'number', group: 'finans' },
           { key: 'target_close_date', label: 'Hedef kapanış', type: 'date', group: 'planlama' },
           { key: 'country', label: 'Ülke', group: 'kimlik' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kazanildi', 'Kaybedildi', 'Iptal'], group: 'status' },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kazanildi', 'Kaybedildi', 'Iptal'], group: 'status', readOnly: true },
           { key: 'description', label: 'Açıklama', group: 'status' },
         ],
         detailFields: [
@@ -7629,6 +7714,11 @@ const MODULES = [
         title: 'Faaliyet Planları',
         endpoint: '/crm-faaliyet-planlari',
         crud: true,
+        extraActions: [
+          { label: 'Başlat', path: '/crm-faaliyet-planlari/{id}/baslat', method: 'POST', when: ['Planlandi'] },
+          { label: 'Tamamla', path: '/crm-faaliyet-planlari/{id}/tamamla', method: 'POST', when: ['Planlandi', 'Devam'] },
+          { label: 'İptal Et', path: '/crm-faaliyet-planlari/{id}/iptal', method: 'POST', when: ['Planlandi', 'Devam'] },
+        ],
         numeratorSeri: 'CRM_PLAN',
         codeField: 'plan_code',
         nameField: 'subject',
@@ -7662,7 +7752,7 @@ const MODULES = [
           { key: 'contact_id', label: 'Kontak', type: 'lookup', lookup: 'crm-kontaklar', valueKey: 'id', labelKey: 'first_name', codeKey: 'contact_code' },
           { key: 'start_date', label: 'Başlangıç', type: 'date' },
           { key: 'end_date', label: 'Bitiş', type: 'date' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Planlandi', 'Devam', 'Tamamlandi', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Planlandi', 'Devam', 'Tamamlandi', 'Iptal'], readOnly: true },
           { key: 'subject', label: 'Konu', name: true },
           { key: 'description', label: 'Açıklama' },
         ],
@@ -7680,6 +7770,10 @@ const MODULES = [
         numeratorSeri: 'CRM_FAALIYET',
         codeField: 'activity_code',
         nameField: 'subject',
+        extraActions: [
+          { label: 'Tamamla', path: '/crm-faaliyetler/{id}/tamamla', method: 'POST', when: ['Acik', 'Devam'] },
+          { label: 'İptal Et', path: '/crm-faaliyetler/{id}/iptal', method: 'POST', when: ['Acik', 'Devam'] },
+        ],
         filters: [
           { key: 'activity_code', label: 'Kod' },
           { key: 'subject', label: 'Konu' },
@@ -7709,7 +7803,7 @@ const MODULES = [
           { key: 'subject', label: 'Konu', name: true },
           { key: 'description', label: 'Açıklama', required: true },
           { key: 'rating', label: 'Değerlendirme' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Devam', 'Tamamlandi', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Devam', 'Tamamlandi', 'Iptal'], readOnly: true },
         ],
         detailFields: [],
         detailKey: null,
@@ -7729,6 +7823,9 @@ const MODULES = [
           label: 'Tamamla',
           path: '/crm-gorevler/{id}/tamamla',
         },
+        extraActions: [
+          { label: 'İptal Et', path: '/crm-gorevler/{id}/iptal', method: 'POST', when: ['Acik', 'Devam'] },
+        ],
         filters: [
           { key: 'task_code', label: 'Kod' },
           { key: 'title', label: 'Başlık' },
@@ -7752,7 +7849,7 @@ const MODULES = [
           { key: 'lead_id', label: 'Aday', type: 'lookup', lookup: 'crm-adaylar', valueKey: 'id', labelKey: 'lead_name', codeKey: 'lead_code' },
           { key: 'opportunity_id', label: 'Fırsat', type: 'lookup', lookup: 'crm-firsatlar', valueKey: 'id', labelKey: 'opportunity_name', codeKey: 'opportunity_code' },
           { key: 'priority', label: 'Öncelik', type: 'select', options: ['Dusuk', 'Normal', 'Yuksek', 'Kritik'] },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Devam', 'Tamamlandi', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Devam', 'Tamamlandi', 'Iptal'], readOnly: true },
           { key: 'due_date', label: 'Son tarih', type: 'date' },
         ],
         detailFields: [],
@@ -7898,6 +7995,13 @@ const MODULES = [
         numeratorSeri: 'PRJ_PROJECT',
         codeField: 'project_code',
         nameField: 'project_name',
+        extraActions: [
+          { label: 'Planla', path: '/prj-projeler/{id}/durum', body: { status_code: '20' }, whenField: 'status_code', when: ['10'] },
+          { label: 'Başlat', path: '/prj-projeler/{id}/durum', body: { status_code: '30' }, whenField: 'status_code', when: ['10', '20', '40'] },
+          { label: 'Beklet', path: '/prj-projeler/{id}/durum', body: { status_code: '40' }, whenField: 'status_code', when: ['30'] },
+          { label: 'Tamamla', path: '/prj-projeler/{id}/durum', body: { status_code: '80' }, whenField: 'status_code', when: ['30', '40'] },
+          { label: 'İptal Et', path: '/prj-projeler/{id}/durum', body: { status_code: '90' }, whenField: 'status_code', when: ['10', '20', '30', '40'] },
+        ],
         filters: [
           { key: 'project_code', label: 'Proje kodu' },
           { key: 'project_name', label: 'Proje adı' },
@@ -7929,7 +8033,7 @@ const MODULES = [
           { key: 'sponsor_user_id', label: 'Sponsor', type: 'lookup', lookup: 'users', valueKey: 'id', labelKey: 'first_name', codeKey: 'user_code', group: 'organizasyon', groupLabel: 'Organizasyon' },
           { key: 'department_code', label: 'Departman', group: 'organizasyon', groupLabel: 'Organizasyon' },
           { key: 'portfolio_code', label: 'Portföy kodu', group: 'organizasyon', groupLabel: 'Organizasyon' },
-          { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-project-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', group: 'plan', groupLabel: 'Plan ve durum' },
+          { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-project-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', group: 'plan', groupLabel: 'Plan ve durum', readOnly: true },
           { key: 'priority_id', label: 'Öncelik', type: 'lookup', lookup: 'prj-project-priorities', valueKey: 'id', labelKey: 'priority_name', codeKey: 'priority_code', group: 'plan', groupLabel: 'Plan ve durum' },
           { key: 'plan_start_date', label: 'Plan başlangıç', type: 'date', group: 'plan', groupLabel: 'Plan ve durum' },
           { key: 'plan_end_date', label: 'Plan bitiş', type: 'date', group: 'plan', groupLabel: 'Plan ve durum' },
@@ -7983,7 +8087,7 @@ const MODULES = [
               { key: 'work_item_no', label: 'İş no', code: true, size: 'short', readOnly: true },
               { key: 'title', label: 'Başlık', required: true },
               { key: 'type_id', label: 'Tür', type: 'lookup', lookup: 'prj-work-item-types', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code', size: 'short' },
-              { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-work-item-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', size: 'short' },
+              { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-work-item-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', size: 'short', readOnly: true },
               { key: 'priority_id', label: 'Öncelik', type: 'lookup', lookup: 'prj-work-item-priorities', valueKey: 'id', labelKey: 'priority_name', codeKey: 'priority_code', size: 'short' },
               { key: 'assignee_user_id', label: 'Sorumlu', type: 'lookup', lookup: 'users', valueKey: 'id', labelKey: 'first_name', codeKey: 'user_code' },
               { key: 'plan_start_date', label: 'Başlangıç', type: 'date', size: 'short' },
@@ -8019,6 +8123,13 @@ const MODULES = [
         numeratorSeri: 'PRJ_WORK_ITEM',
         codeField: 'work_item_no',
         nameField: 'title',
+        extraActions: [
+          { label: 'Başlat', path: '/prj-isler/{id}/durum', body: { status_code: 'OPEN' }, whenField: 'status_code', when: ['DRAFT'] },
+          { label: 'Devam', path: '/prj-isler/{id}/durum', body: { status_code: 'IN_PROGRESS' }, whenField: 'status_code', when: ['OPEN', 'TODO', 'REOPENED', 'BLOCKED'] },
+          { label: 'İncelemeye Al', path: '/prj-isler/{id}/durum', body: { status_code: 'REVIEW' }, whenField: 'status_code', when: ['IN_PROGRESS'] },
+          { label: 'Tamamla', path: '/prj-isler/{id}/durum', body: { status_code: 'DONE' }, whenField: 'status_code', when: ['IN_PROGRESS', 'APPROVAL'] },
+          { label: 'İptal Et', path: '/prj-isler/{id}/durum', body: { status_code: 'CANCELLED' }, whenField: 'status_code', when: ['DRAFT', 'OPEN', 'ANALYSIS', 'TODO', 'IN_PROGRESS', 'REVIEW', 'TESTING', 'APPROVAL', 'ON_HOLD', 'BLOCKED', 'REOPENED'] },
+        ],
         filters: [
           { key: 'q', label: 'Ara' },
           { key: 'project_id', label: 'Proje id' },
@@ -8042,7 +8153,7 @@ const MODULES = [
           { key: 'title', label: 'Başlık', name: true, required: true },
           { key: 'project_id', label: 'Proje', type: 'lookup', lookup: 'prj-projeler', valueKey: 'id', labelKey: 'project_name', codeKey: 'project_code', required: true },
           { key: 'type_id', label: 'İş türü', type: 'lookup', lookup: 'prj-work-item-types', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' },
-          { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-work-item-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code' },
+          { key: 'status_id', label: 'Durum', type: 'lookup', lookup: 'prj-work-item-statuses', valueKey: 'id', labelKey: 'status_name', codeKey: 'status_code', readOnly: true },
           { key: 'priority_id', label: 'Öncelik', type: 'lookup', lookup: 'prj-work-item-priorities', valueKey: 'id', labelKey: 'priority_name', codeKey: 'priority_code' },
           { key: 'parent_id', label: 'Üst iş', type: 'lookup', lookup: 'prj-isler', valueKey: 'id', labelKey: 'title', codeKey: 'work_item_no' },
           { key: 'assignee_user_id', label: 'Sorumlu', type: 'lookup', lookup: 'users', valueKey: 'id', labelKey: 'user_code', codeKey: 'user_code' },
@@ -8782,6 +8893,12 @@ const MODULES = [
         numeratorSeri: 'HR_EMPLOYEE',
         codeField: 'employee_no',
         nameField: 'first_name',
+        extraActions: [
+          { label: 'İzne Al', path: '/hr-personel/{id}/durum', body: { employment_status: 'Izinli' }, whenField: 'employment_status', when: ['Aktif'] },
+          { label: 'Askıya Al', path: '/hr-personel/{id}/durum', body: { employment_status: 'Askida' }, whenField: 'employment_status', when: ['Aktif', 'Izinli'] },
+          { label: 'Aktife Al', path: '/hr-personel/{id}/durum', body: { employment_status: 'Aktif' }, whenField: 'employment_status', when: ['Izinli', 'Askida', 'Ayrildi', 'Pasif'] },
+          { label: 'İşten Çıkar', path: '/hr-personel/{id}/durum', body: { employment_status: 'Ayrildi' }, whenField: 'employment_status', when: ['Aktif', 'Izinli', 'Askida'] },
+        ],
         filters: [
           { key: 'q', label: 'Ara' },
           { key: 'employment_status', label: 'Durum' },
@@ -8832,7 +8949,7 @@ const MODULES = [
           { key: 'cost_center_code', label: 'Maliyet merkezi', group: 'org' },
           { key: 'hire_date', label: 'İşe giriş', type: 'date', required: true, lead: true, group: 'istihdam' },
           { key: 'contract_type', label: 'Sözleşme', type: 'select', options: ['BelirsizSureli', 'BelirliSureli', 'KismiSureli', 'Stajyer'], group: 'istihdam' },
-          { key: 'employment_status', label: 'Durum', type: 'select', options: ['Aktif', 'Izinli', 'Ayrildi', 'Askida'], lead: true, group: 'istihdam' },
+          { key: 'employment_status', label: 'Durum', type: 'select', options: ['Aktif', 'Izinli', 'Ayrildi', 'Askida'], lead: true, group: 'istihdam', readOnly: true },
           { key: 'probation_end_date', label: 'Deneme bitiş', type: 'date', group: 'istihdam' },
           { key: 'contract_end_date', label: 'Sözleşme bitiş', type: 'date', group: 'istihdam' },
           { key: 'work_calendar_id', label: 'Çalışma takvimi', type: 'lookup', lookup: 'hr-calisma-takvimleri', valueKey: 'id', labelKey: 'calendar_name', codeKey: 'calendar_code', group: 'istihdam' },
@@ -8996,14 +9113,16 @@ const MODULES = [
       },
       {
         id: 'hr-puantaj',
-        noDetail: true,
         techId: 'HR-ATT-SCR-001',
         businessNameEn: 'AttendanceDayScreen',
         title: 'Günlük Puantaj',
         endpoint: '/hr-puantaj/gunluk',
-        listActions: [],
+        listActions: ['incele'],
         crud: false,
         readOnly: true,
+        extraActions: [
+          { label: 'Manuel Düzelt', path: '/hr-puantaj/gunluk/{id}/duzelt', body: { correction_reason: 'Manuel düzeltme' }, when: ['Hesaplandi', 'EksikKayit', 'ManuelDuzeltme'] },
+        ],
         columns: [
           { key: 'work_date', label: 'Tarih' },
           { key: 'employee_no', label: 'Sicil', mono: true },
@@ -9123,7 +9242,7 @@ const MODULES = [
           { key: 'end_date', label: 'Bitiş', type: 'date', required: true },
           { key: 'unit', label: 'Birim', type: 'select', options: ['Gun', 'Saat', 'YarimGun'] },
           { key: 'quantity', label: 'Miktar', type: 'number' },
-          { key: 'status', label: 'Durum' },
+          { key: 'status', label: 'Durum', readOnly: true },
           { key: 'description', label: 'Açıklama' },
         ],
       },
@@ -9219,7 +9338,7 @@ const MODULES = [
           { key: 'amount', label: 'Tutar', type: 'number', required: true },
           { key: 'installment_count', label: 'Taksit sayısı', type: 'number' },
           { key: 'currency_code', label: 'PB' },
-          { key: 'status', label: 'Durum' },
+          { key: 'status', label: 'Durum', readOnly: true },
           { key: 'description', label: 'Açıklama' },
         ],
         defaults: { installment_count: 1 },
@@ -9826,15 +9945,17 @@ const MODULES = [
       },
       {
         id: 'hr-puantaj-ozet',
-        noDetail: true,
         techId: 'HR-TSH-SCR-001',
         businessNameEn: 'PayrollTimesheetScreen',
         title: 'Puantaj Özeti (Bordro)',
         endpoint: '/hr-bordro/puantaj-ozet',
         crud: false,
         readOnly: true,
-        hideActions: true,
-        banner: 'Planlanan, fiili ve bordroya esas süreler ayrı gösterilir. Üret/Onayla işlemleri Bordro Dönemleri ekranından yapılır; ham PDKS kayıtları doğrudan bordroya girmez.',
+        listActions: ['incele'],
+        extraActions: [
+          { label: 'Onayla', path: '/hr-bordro/puantaj-ozet/{id}/onayla', when: ['Taslak'], reload: true },
+        ],
+        banner: 'Planlanan, fiili ve bordroya esas süreler ayrı gösterilir. Özet üretimi dönem ekranından, satır onayı bu formdaki Onayla işleminden yapılır; ham PDKS kayıtları doğrudan bordroya girmez.',
         filters: [ { key: 'period_id', label: 'Dönem', type: 'lookup', lookup: 'hr-bordro-donemleri', valueKey: 'id', labelKey: 'period_code', codeKey: 'period_code', queryParam: true }, { key: 'employee_id', label: 'Personel', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'first_name', codeKey: 'employee_no', queryParam: true }, { key: 'department_id', label: 'Departman', type: 'lookup', lookup: 'hr-departmanlar', valueKey: 'id', labelKey: 'department_name', codeKey: 'department_code', queryParam: true }, { key: 'status', label: 'Durum', queryParam: true } ],
         columns: [
           { key: 'period_code', label: 'Dönem' },
@@ -9854,6 +9975,12 @@ const MODULES = [
           { key: 'pay_days', label: 'Bordro günü' },
           { key: 'anomaly_count', label: 'Uyarı' },
           { key: 'status', label: 'Durum' },
+        ],
+        masterFields: [
+          { key: 'period_code', label: 'Dönem', readOnly: true },
+          { key: 'employee_no', label: 'Sicil', readOnly: true },
+          { key: 'pay_days', label: 'Bordro günü', readOnly: true },
+          { key: 'status', label: 'Durum', readOnly: true },
         ],
       },
       {
@@ -10163,6 +10290,10 @@ const MODULES = [
         crud: true,
         numeratorSeri: 'HR_JOB_REQ',
         codeField: 'requisition_no',
+        extraActions: [
+          { label: 'Kapat', path: '/hr-ise-alim/ilanlar/{id}/kapat', when: ['Acik'] },
+          { label: 'İptal Et', path: '/hr-ise-alim/ilanlar/{id}/iptal', when: ['Acik'] },
+        ],
         columns: [
           { key: 'requisition_no', label: 'No', mono: true },
           { key: 'title', label: 'Başlık' },
@@ -10177,7 +10308,7 @@ const MODULES = [
           { key: 'department_id', label: 'Departman', type: 'lookup', lookup: 'hr-departmanlar', valueKey: 'id', labelKey: 'department_name', codeKey: 'department_code' },
           { key: 'position_id', label: 'Pozisyon', type: 'lookup', lookup: 'hr-pozisyonlar', valueKey: 'id', labelKey: 'position_name', codeKey: 'position_code' },
           { key: 'headcount', label: 'Kontenjan', type: 'number' },
-          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kapali', 'Iptal'] },
+          { key: 'status', label: 'Durum', type: 'select', options: ['Acik', 'Kapali', 'Iptal'], readOnly: true },
           { key: 'description', label: 'Açıklama' },
         ],
       },
@@ -10207,7 +10338,7 @@ const MODULES = [
           { key: 'email', label: 'E-posta' },
           { key: 'phone', label: 'Telefon' },
           { key: 'requisition_id', label: 'İş ilanı', type: 'lookup', lookup: 'hr-is-ilanlari', valueKey: 'id', labelKey: 'title', codeKey: 'requisition_no' },
-          { key: 'status', label: 'Durum' },
+          { key: 'status', label: 'Durum', readOnly: true },
           { key: 'description', label: 'Açıklama' },
         ],
       },
@@ -10257,7 +10388,7 @@ const MODULES = [
           { key: 'asset_code', label: 'Zimmet kodu', code: true, required: true },
           { key: 'asset_name', label: 'Zimmet adı', name: true, required: true },
           { key: 'assigned_at', label: 'Teslim tarihi', type: 'date' },
-          { key: 'status', label: 'Durum' },
+          { key: 'status', label: 'Durum', readOnly: true },
           { key: 'description', label: 'Açıklama' },
         ],
       },
@@ -10298,7 +10429,7 @@ const MODULES = [
           { key: 'notice_amount', label: 'İhbar tutarı', type: 'number' },
           { key: 'unused_leave_amount', label: 'İzin ücreti', type: 'number' },
           { key: 'net_settlement', label: 'Net hesaplaşma', type: 'number' },
-          { key: 'status', label: 'Durum' },
+          { key: 'status', label: 'Durum', readOnly: true },
           { key: 'description', label: 'Açıklama' },
         ],
       },
@@ -10992,7 +11123,7 @@ const MODULES = [
       { id: 'mnt-is-emri-tip', title: 'Bakım İş Emri Tipleri', endpoint: '/bakim/is-emri-tipleri', crud: true, codeField: 'type_code', nameField: 'type_name', filters: [{ key: 'type_code', label: 'Kod' }], columns: [{ key: 'type_code', label: 'Kod', mono: true }, { key: 'type_name', label: 'Ad' }, { key: 'process_kind', label: 'Süreç' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'number', required: true }, { key: 'type_code', label: 'Tip kodu', required: true }, { key: 'type_name', label: 'Tip adı', required: true }, { key: 'process_kind', label: 'Süreç', type: 'select', options: ['Ariza', 'Periyodik', 'Prediktif'] }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], defaults: { is_active: true, process_kind: 'Ariza' }, detailFields: [], detailKey: null },
       { id: 'mnt-ariza-tip', title: 'Arıza Bildirim Tipleri', endpoint: '/bakim/ariza-tipleri', crud: true, codeField: 'type_code', nameField: 'type_name', filters: [{ key: 'type_code', label: 'Kod' }], columns: [{ key: 'type_code', label: 'Kod', mono: true }, { key: 'type_name', label: 'Ad' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'number', required: true }, { key: 'type_code', label: 'Tip kodu', required: true }, { key: 'type_name', label: 'Tip adı', required: true }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], defaults: { is_active: true }, detailFields: [], detailKey: null },
       { id: 'mnt-takvim', title: 'Çalışma Takvimleri', endpoint: '/bakim/takvimler', crud: true, codeField: 'calendar_code', nameField: 'calendar_name', filters: [{ key: 'calendar_code', label: 'Kod' }], columns: [{ key: 'calendar_code', label: 'Kod', mono: true }, { key: 'calendar_name', label: 'Ad' }, { key: 'work_days', label: 'Çalışma günleri' }, { key: 'holiday_rule', label: 'Tatil kuralı' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'number', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'number' }, { key: 'calendar_code', label: 'Takvim kodu', required: true }, { key: 'calendar_name', label: 'Takvim adı', required: true }, { key: 'work_days', label: 'Çalışma günleri' }, { key: 'holiday_rule', label: 'Tatil kuralı', type: 'select', options: ['sonraki', 'onceki', 'planlanan'] }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], defaults: { is_active: true, work_days: '1,2,3,4,5', holiday_rule: 'sonraki' }, detailFields: [], detailKey: null },
-      { id: 'mnt-is-emirleri', title: 'Bakım İş Emirleri', endpoint: '/bakim/is-emirleri', crud: true, codeField: 'order_no', nameField: 'equipment_name', filters: [{ key: 'order_no', label: 'Belge no' }, { key: 'status', label: 'Durum' }], columns: [{ key: 'order_no', label: 'Belge', mono: true }, { key: 'order_type', label: 'Tip' }, { key: 'status', label: 'Durum' }, { key: 'equipment_name', label: 'Ekipman' }, { key: 'document_date', label: 'Tarih' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', dependsOn: 'company_id', filterKey: 'company_id' }, { key: 'roof_id', label: 'Çatı', type: 'lookup', lookup: 'mnt-cati', valueKey: 'id', labelKey: 'roof_name', codeKey: 'roof_code' }, { key: 'location_id', label: 'Lokasyon', type: 'lookup', lookup: 'mnt-lokasyon', valueKey: 'id', labelKey: 'location_name', codeKey: 'location_code', dependsOn: 'roof_id', filterKey: 'roof_id' }, { key: 'equipment_id', label: 'Ekipman', type: 'lookup', lookup: 'mnt-ekipman', valueKey: 'id', labelKey: 'equipment_name', codeKey: 'equipment_code', dependsOn: 'location_id', filterKey: 'location_id' }, { key: 'order_type_id', label: 'İş emri tipi', type: 'lookup', lookup: 'mnt-is-emri-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'order_no', label: 'Belge numarası', code: true }, { key: 'document_date', label: 'Belge tarihi', type: 'date' }, { key: 'team_id', label: 'Sorumlu grup', type: 'lookup', lookup: 'mnt-ekip', valueKey: 'id', labelKey: 'team_name', codeKey: 'team_code' }, { key: 'status', label: 'Durum', type: 'select', options: ['Yeni', 'Planlandi', 'Atandi', 'Devam Ediyor', 'Beklemede', 'Tamamlandi', 'Iptal Edildi', 'Kapatildi'] }, { key: 'description', label: 'Açıklama' }, { key: 'close_reason', label: 'Kapatma nedeni' }, { key: 'planned_start', label: 'Planlanan başlangıç' }, { key: 'planned_end', label: 'Planlanan bitiş' }, { key: 'actual_start', label: 'Gerçekleşen başlangıç', readOnly: true }, { key: 'actual_end', label: 'Gerçekleşen bitiş', readOnly: true }], defaults: { status: 'Yeni', order_type: 'Ariza' }, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel', kind: 'fields', fields: null }, { id: 'iscilik', label: 'İşçilik', kind: 'grid', key: 'iscilik', slots: 6, fields: [{ key: 'task_name', label: 'Görev adı', required: true }, { key: 'description', label: 'Açıklama' }, { key: 'position_id', label: 'Meslek grubu', type: 'number' }, { key: 'skill_level', label: 'Beceri düzeyi' }, { key: 'employee_id', label: 'Sicil', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'last_name', codeKey: 'employee_no' }, { key: 'person_count', label: 'Kişi sayısı', type: 'number' }, { key: 'work_hours', label: 'Çalışma saati', type: 'number' }, { key: 'unit_price', label: 'Birim fiyat', type: 'number' }, { key: 'currency_code', label: 'Para birimi' }, { key: 'exchange_rate', label: 'Kur', type: 'number' }, { key: 'line_total', label: 'Toplam tutar', type: 'number', readOnly: true }] }, { id: 'yedek', label: 'Yedek Parça', kind: 'grid', key: 'yedek_parca', slots: 6, fields: [{ key: 'task_name', label: 'Görev adı' }, { key: 'description', label: 'Açıklama' }, { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true }, { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true }, { key: 'quantity', label: 'Miktar', type: 'number', required: true }, { key: 'uom_code', label: 'Birim' }, { key: 'lot_no', label: 'Parti kodu' }, { key: 'revision_no', label: 'Revizyon' }, { key: 'brand_name', label: 'Marka' }, { key: 'attributes', label: 'Özellikler' }, { key: 'issued', label: 'Çıkış yapıldı', type: 'checkbox', readOnly: true }] }, { id: 'hizmet', label: 'Hizmet', kind: 'grid', key: 'hizmet', slots: 6, fields: [{ key: 'task_name', label: 'Görev adı' }, { key: 'description', label: 'Açıklama' }, { key: 'partner_id', label: 'Cari', type: 'lookup', lookup: 'partners', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true }, { key: 'item_id', label: 'Hizmet', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true }, { key: 'quantity', label: 'Miktar', type: 'number' }, { key: 'uom_code', label: 'Birim' }, { key: 'unit_price', label: 'Birim fiyat', type: 'number' }, { key: 'currency_code', label: 'Para birimi' }, { key: 'exchange_rate', label: 'Kur', type: 'number' }, { key: 'line_total', label: 'Toplam tutar', type: 'number', readOnly: true }] }, { id: 'alet', label: 'Aletler', kind: 'grid', key: 'alet', slots: 6, fields: [{ key: 'task_name', label: 'Görev adı' }, { key: 'description', label: 'Açıklama' }, { key: 'tool_name', label: 'Alet adı', required: true }, { key: 'work_hours', label: 'Çalışma saati', type: 'number' }, { key: 'quantity', label: 'Miktar', type: 'number' }, { key: 'unit_price', label: 'Birim fiyat', type: 'number' }, { key: 'currency_code', label: 'Para birimi' }, { key: 'exchange_rate', label: 'Kur', type: 'number' }, { key: 'line_total', label: 'Toplam tutar', type: 'number', readOnly: true }] }, { id: 'notlar', label: 'Notlar', kind: 'grid', key: 'notlar', slots: 4, fields: [{ key: 'note_text', label: 'Not' }, { key: 'created_by', label: 'Kullanıcı', readOnly: true }, { key: 'created_at', label: 'Tarih', readOnly: true }] }, { id: 'tarihce', label: 'Tarihçe', kind: 'grid', key: 'tarihce', slots: 4, fields: [{ key: 'event_kind', label: 'İşlem', readOnly: true }, { key: 'from_status', label: 'Önceki', readOnly: true }, { key: 'to_status', label: 'Sonraki', readOnly: true }, { key: 'detail', label: 'Detay', readOnly: true }, { key: 'created_by', label: 'Kullanıcı', readOnly: true }, { key: 'created_at', label: 'Tarih', readOnly: true }] }] },
+      { id: 'mnt-is-emirleri', title: 'Bakım İş Emirleri', endpoint: '/bakim/is-emirleri', crud: true, codeField: 'order_no', nameField: 'equipment_name', extraActions: [{ label: 'Planla', path: '/bakim/is-emirleri/{id}/durum', body: { status: 'Planlandi' }, when: ['Yeni'] }, { label: 'Ata', path: '/bakim/is-emirleri/{id}/durum', body: { status: 'Atandi' }, when: ['Yeni', 'Planlandi'] }, { label: 'Başlat', path: '/bakim/is-emirleri/{id}/durum', body: { status: 'Devam Ediyor' }, when: ['Planlandi', 'Atandi', 'Beklemede'] }, { label: 'Beklet', path: '/bakim/is-emirleri/{id}/durum', body: { status: 'Beklemede' }, when: ['Atandi', 'Devam Ediyor'] }, { label: 'Tamamla', path: '/bakim/is-emirleri/{id}/durum', body: { status: 'Tamamlandi' }, when: ['Devam Ediyor'] }, { label: 'Kapat', path: '/bakim/is-emirleri/{id}/kapat', when: ['Tamamlandi', 'Tamam'] }, { label: 'Yeniden Aç', path: '/bakim/is-emirleri/{id}/yeniden-ac', when: ['Tamamlandi', 'Kapatildi', 'Tamam'] }, { label: 'İptal Et', path: '/bakim/is-emirleri/{id}/durum', body: { status: 'Iptal Edildi' }, when: ['Yeni', 'Planlandi', 'Atandi', 'Devam Ediyor', 'Beklemede'] }], filters: [{ key: 'order_no', label: 'Belge no' }, { key: 'status', label: 'Durum' }], columns: [{ key: 'order_no', label: 'Belge', mono: true }, { key: 'order_type', label: 'Tip' }, { key: 'status', label: 'Durum' }, { key: 'equipment_name', label: 'Ekipman' }, { key: 'document_date', label: 'Tarih' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', dependsOn: 'company_id', filterKey: 'company_id' }, { key: 'roof_id', label: 'Çatı', type: 'lookup', lookup: 'mnt-cati', valueKey: 'id', labelKey: 'roof_name', codeKey: 'roof_code' }, { key: 'location_id', label: 'Lokasyon', type: 'lookup', lookup: 'mnt-lokasyon', valueKey: 'id', labelKey: 'location_name', codeKey: 'location_code', dependsOn: 'roof_id', filterKey: 'roof_id' }, { key: 'equipment_id', label: 'Ekipman', type: 'lookup', lookup: 'mnt-ekipman', valueKey: 'id', labelKey: 'equipment_name', codeKey: 'equipment_code', dependsOn: 'location_id', filterKey: 'location_id' }, { key: 'order_type_id', label: 'İş emri tipi', type: 'lookup', lookup: 'mnt-is-emri-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'order_no', label: 'Belge numarası', code: true }, { key: 'document_date', label: 'Belge tarihi', type: 'date' }, { key: 'team_id', label: 'Sorumlu grup', type: 'lookup', lookup: 'mnt-ekip', valueKey: 'id', labelKey: 'team_name', codeKey: 'team_code' }, { key: 'status', label: 'Durum', type: 'select', options: ['Yeni', 'Planlandi', 'Atandi', 'Devam Ediyor', 'Beklemede', 'Tamamlandi', 'Iptal Edildi', 'Kapatildi'], readOnly: true }, { key: 'description', label: 'Açıklama' }, { key: 'close_reason', label: 'Kapatma nedeni' }, { key: 'planned_start', label: 'Planlanan başlangıç' }, { key: 'planned_end', label: 'Planlanan bitiş' }, { key: 'actual_start', label: 'Gerçekleşen başlangıç', readOnly: true }, { key: 'actual_end', label: 'Gerçekleşen bitiş', readOnly: true }], defaults: { status: 'Yeni', order_type: 'Ariza' }, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel', kind: 'fields', fields: null }, { id: 'iscilik', label: 'İşçilik', kind: 'grid', key: 'iscilik', slots: 6, fields: [{ key: 'task_name', label: 'Görev adı', required: true }, { key: 'description', label: 'Açıklama' }, { key: 'position_id', label: 'Meslek grubu', type: 'number' }, { key: 'skill_level', label: 'Beceri düzeyi' }, { key: 'employee_id', label: 'Sicil', type: 'lookup', lookup: 'hr-personel', valueKey: 'id', labelKey: 'last_name', codeKey: 'employee_no' }, { key: 'person_count', label: 'Kişi sayısı', type: 'number' }, { key: 'work_hours', label: 'Çalışma saati', type: 'number' }, { key: 'unit_price', label: 'Birim fiyat', type: 'number' }, { key: 'currency_code', label: 'Para birimi' }, { key: 'exchange_rate', label: 'Kur', type: 'number' }, { key: 'line_total', label: 'Toplam tutar', type: 'number', readOnly: true }] }, { id: 'yedek', label: 'Yedek Parça', kind: 'grid', key: 'yedek_parca', slots: 6, fields: [{ key: 'task_name', label: 'Görev adı' }, { key: 'description', label: 'Açıklama' }, { key: 'warehouse_id', label: 'Depo', type: 'lookup', lookup: 'warehouses', valueKey: 'id', labelKey: 'warehouse_name', codeKey: 'warehouse_code', required: true }, { key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true }, { key: 'quantity', label: 'Miktar', type: 'number', required: true }, { key: 'uom_code', label: 'Birim' }, { key: 'lot_no', label: 'Parti kodu' }, { key: 'revision_no', label: 'Revizyon' }, { key: 'brand_name', label: 'Marka' }, { key: 'attributes', label: 'Özellikler' }, { key: 'issued', label: 'Çıkış yapıldı', type: 'checkbox', readOnly: true }] }, { id: 'hizmet', label: 'Hizmet', kind: 'grid', key: 'hizmet', slots: 6, fields: [{ key: 'task_name', label: 'Görev adı' }, { key: 'description', label: 'Açıklama' }, { key: 'partner_id', label: 'Cari', type: 'lookup', lookup: 'partners', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true }, { key: 'item_id', label: 'Hizmet', type: 'lookup', lookup: 'items', valueKey: 'id', labelKey: 'item_name', codeKey: 'item_code', required: true }, { key: 'quantity', label: 'Miktar', type: 'number' }, { key: 'uom_code', label: 'Birim' }, { key: 'unit_price', label: 'Birim fiyat', type: 'number' }, { key: 'currency_code', label: 'Para birimi' }, { key: 'exchange_rate', label: 'Kur', type: 'number' }, { key: 'line_total', label: 'Toplam tutar', type: 'number', readOnly: true }] }, { id: 'alet', label: 'Aletler', kind: 'grid', key: 'alet', slots: 6, fields: [{ key: 'task_name', label: 'Görev adı' }, { key: 'description', label: 'Açıklama' }, { key: 'tool_name', label: 'Alet adı', required: true }, { key: 'work_hours', label: 'Çalışma saati', type: 'number' }, { key: 'quantity', label: 'Miktar', type: 'number' }, { key: 'unit_price', label: 'Birim fiyat', type: 'number' }, { key: 'currency_code', label: 'Para birimi' }, { key: 'exchange_rate', label: 'Kur', type: 'number' }, { key: 'line_total', label: 'Toplam tutar', type: 'number', readOnly: true }] }, { id: 'notlar', label: 'Notlar', kind: 'grid', key: 'notlar', slots: 4, fields: [{ key: 'note_text', label: 'Not' }, { key: 'created_by', label: 'Kullanıcı', readOnly: true }, { key: 'created_at', label: 'Tarih', readOnly: true }] }, { id: 'tarihce', label: 'Tarihçe', kind: 'grid', key: 'tarihce', slots: 4, fields: [{ key: 'event_kind', label: 'İşlem', readOnly: true }, { key: 'from_status', label: 'Önceki', readOnly: true }, { key: 'to_status', label: 'Sonraki', readOnly: true }, { key: 'detail', label: 'Detay', readOnly: true }, { key: 'created_by', label: 'Kullanıcı', readOnly: true }, { key: 'created_at', label: 'Tarih', readOnly: true }] }] },
       { id: 'mnt-ariza', title: 'Arıza Bakım', endpoint: '/bakim/arizalar', crud: true, codeField: 'document_no', nameField: 'description', filters: [{ key: 'document_no', label: 'Belge no' }], columns: [{ key: 'document_no', label: 'Belge', mono: true }, { key: 'equipment_id', label: 'Ekipman' }, { key: 'document_date', label: 'Tarih' }, { key: 'maintenance_order_id', label: 'İş emri' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', dependsOn: 'company_id', filterKey: 'company_id' }, { key: 'roof_id', label: 'Çatı', type: 'lookup', lookup: 'mnt-cati', valueKey: 'id', labelKey: 'roof_name', codeKey: 'roof_code' }, { key: 'location_id', label: 'Lokasyon', type: 'lookup', lookup: 'mnt-lokasyon', valueKey: 'id', labelKey: 'location_name', codeKey: 'location_code', dependsOn: 'roof_id', filterKey: 'roof_id' }, { key: 'equipment_id', label: 'Ekipman', type: 'lookup', lookup: 'mnt-ekipman', valueKey: 'id', labelKey: 'equipment_name', codeKey: 'equipment_code', dependsOn: 'location_id', filterKey: 'location_id', required: true }, { key: 'fault_type_id', label: 'Arıza bildirim tipi', type: 'lookup', lookup: 'mnt-ariza-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'order_type_id', label: 'İş emri tipi', type: 'lookup', lookup: 'mnt-is-emri-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'document_no', label: 'Belge numarası', code: true }, { key: 'document_date', label: 'Belge tarihi', type: 'date' }, { key: 'fault_start', label: 'Arıza başlangıç' }, { key: 'fault_end', label: 'Arıza kapama' }, { key: 'team_id', label: 'Sorumlu grup', type: 'lookup', lookup: 'mnt-ekip', valueKey: 'id', labelKey: 'team_name', codeKey: 'team_code' }, { key: 'description', label: 'Açıklama' }, { key: 'maintenance_order_id', label: 'İş emri', type: 'number', readOnly: true }], defaults: {}, detailFields: [], detailKey: null },
       { id: 'mnt-toplu-ariza', title: 'Toplu Arıza Bildirimi', endpoint: '/bakim/toplu-ariza', crud: true, codeField: 'id', nameField: 'description', filters: [{ key: 'roof_id', label: 'Çatı' }], columns: [{ key: 'id', label: 'No' }, { key: 'roof_id', label: 'Çatı' }, { key: 'success_count', label: 'Başarılı' }, { key: 'fail_count', label: 'Hatalı' }, { key: 'description', label: 'Açıklama' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', dependsOn: 'company_id', filterKey: 'company_id' }, { key: 'roof_id', label: 'Çatı', type: 'lookup', lookup: 'mnt-cati', valueKey: 'id', labelKey: 'roof_name', codeKey: 'roof_code', required: true }, { key: 'fault_type_id', label: 'Arıza bildirim tipi', type: 'lookup', lookup: 'mnt-ariza-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'order_type_id', label: 'İş emri tipi', type: 'lookup', lookup: 'mnt-is-emri-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'document_date', label: 'Belge tarihi', type: 'date' }, { key: 'fault_start', label: 'Arıza başlangıç' }, { key: 'team_id', label: 'Sorumlu grup', type: 'lookup', lookup: 'mnt-ekip', valueKey: 'id', labelKey: 'team_name', codeKey: 'team_code' }, { key: 'description', label: 'Açıklama' }], defaults: {}, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel', kind: 'fields', fields: null }, { id: 'kalemler', label: 'Ekipmanlar', kind: 'grid', key: 'kalemler', slots: 8, fields: [{ key: 'location_id', label: 'Lokasyon', type: 'lookup', lookup: 'mnt-lokasyon', valueKey: 'id', labelKey: 'location_name', codeKey: 'location_code', dependsOn: 'roof_id', filterKey: 'roof_id' }, { key: 'equipment_id', label: 'Ekipman', type: 'lookup', lookup: 'mnt-ekipman', valueKey: 'id', labelKey: 'equipment_name', codeKey: 'equipment_code', dependsOn: 'location_id', filterKey: 'location_id', required: true }] }] },
       { id: 'mnt-periyodik', title: 'Periyodik Bakım', endpoint: '/bakim/periyodik', crud: true, codeField: 'plan_no', nameField: 'plan_no', filters: [{ key: 'plan_no', label: 'Plan no' }], columns: [{ key: 'plan_no', label: 'Plan', mono: true }, { key: 'equipment_id', label: 'Ekipman' }, { key: 'order_count', label: 'İş emri sayısı' }, { key: 'next_order_date', label: 'Sonraki tarih' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', dependsOn: 'company_id', filterKey: 'company_id' }, { key: 'roof_id', label: 'Çatı', type: 'lookup', lookup: 'mnt-cati', valueKey: 'id', labelKey: 'roof_name', codeKey: 'roof_code' }, { key: 'location_id', label: 'Lokasyon', type: 'lookup', lookup: 'mnt-lokasyon', valueKey: 'id', labelKey: 'location_name', codeKey: 'location_code', dependsOn: 'roof_id', filterKey: 'roof_id' }, { key: 'equipment_id', label: 'Ekipman', type: 'lookup', lookup: 'mnt-ekipman', valueKey: 'id', labelKey: 'equipment_name', codeKey: 'equipment_code', dependsOn: 'location_id', filterKey: 'location_id', required: true }, { key: 'order_type_id', label: 'İş emri tipi', type: 'lookup', lookup: 'mnt-is-emri-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'plan_no', label: 'Belge numarası', code: true }, { key: 'team_id', label: 'Sorumlu grup', type: 'lookup', lookup: 'mnt-ekip', valueKey: 'id', labelKey: 'team_name', codeKey: 'team_code' }, { key: 'calendar_id', label: 'Takvim', type: 'lookup', lookup: 'mnt-takvim', valueKey: 'id', labelKey: 'calendar_name', codeKey: 'calendar_code' }, { key: 'order_count', label: 'Açılmış iş emri sayısı', type: 'number', readOnly: true }, { key: 'next_order_date', label: 'Sonraki iş emri tarihi', type: 'date', readOnly: true }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], defaults: { is_active: true }, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel', kind: 'fields', fields: null }, { id: 'takvim_periyot', label: 'Takvim Periyodu', kind: 'grid', key: 'takvim_periyot', slots: 1, fields: [{ key: 'cycle_value', label: 'Döngü değeri', type: 'number' }, { key: 'cycle_unit', label: 'Döngü birimi', type: 'select', options: ['Gun', 'Hafta', 'Ay', 'Yil'] }, { key: 'last_order_date', label: 'Son iş emri tarihi', type: 'date' }, { key: 'next_order_date', label: 'Sonraki iş emri tarihi', type: 'date', readOnly: true }, { key: 'calendar_id', label: 'Takvim', type: 'number' }, { key: 'holiday_rule', label: 'Tatil kuralı', type: 'select', options: ['sonraki', 'onceki', 'planlanan'] }] }, { id: 'olcum_periyot', label: 'Ölçüm Periyodu', kind: 'grid', key: 'olcum_periyot', slots: 1, fields: [{ key: 'measure_id', label: 'Ölçüm', type: 'lookup', lookup: 'mnt-olcum', valueKey: 'id', labelKey: 'measure_name', codeKey: 'measure_code' }, { key: 'measure_type', label: 'Ölçüm tipi', readOnly: true }, { key: 'cycle_value', label: 'Döngü değeri', type: 'number' }, { key: 'last_value', label: 'Son ölçüm değeri', type: 'number' }, { key: 'current_value', label: 'Mevcut değer', type: 'number' }, { key: 'next_value', label: 'Sonraki iş emri ölçümü', type: 'number', readOnly: true }, { key: 'completion_pct', label: 'Tamamlanma %', type: 'number', readOnly: true }] }] },
@@ -11026,7 +11157,7 @@ const MODULES = [
       {
         id: 'kullanicilar',
         title: 'Kullanıcılar ve Yetkiler',
-        screenIds: ['kullanicilar', 'kullanici-gruplari', 'kullanici-takip', 'trace-izleme'],
+        screenIds: ['kullanicilar', 'kullanici-gruplari', 'kullanici-takip', 'trace-izleme', 'trace-script'],
       },
       {
         id: 'parametreler',
@@ -11162,6 +11293,37 @@ const MODULES = [
           { key: 'event_count', label: 'Olay' },
           { key: 'error_count', label: 'Hata' },
           { key: 'critical_count', label: 'Kritik' },
+          { key: 'sonuc', label: 'Sonuç' },
+        ],
+        masterFields: [
+          { key: 'trace_no', label: 'Trace no' },
+          { key: 'status', label: 'Durum' },
+        ],
+      },
+      {
+        id: 'trace-script',
+        techId: 'SYS-TRC-SCR-002',
+        businessNameEn: 'TraceScenarioScreen',
+        title: 'Trace Senaryosu',
+        endpoint: '/trace',
+        crud: false,
+        readOnly: true,
+        listActions: ['incele'],
+        codeField: 'trace_no',
+        nameField: 'username',
+        filters: [
+          { key: 'trace_no', label: 'Trace numarası', queryParam: true },
+          { key: 'kullanici', label: 'Kullanıcı', queryParam: true },
+          { key: 'hatali', label: 'Hata içeren', queryParam: true },
+        ],
+        columns: [
+          { key: 'trace_no', label: 'Trace no', mono: true },
+          { key: 'username', label: 'Kullanıcı' },
+          { key: 'started_at', label: 'Başlangıç' },
+          { key: 'ended_at', label: 'Bitiş' },
+          { key: 'status', label: 'Durum' },
+          { key: 'event_count', label: 'Olay' },
+          { key: 'error_count', label: 'Hata' },
           { key: 'sonuc', label: 'Sonuç' },
         ],
         masterFields: [
@@ -12115,6 +12277,11 @@ function normalizeScreen(raw, moduleId, moduleTitle) {
 
   // Filtreleri form alanlarından zenginleştir (select/lookup → açılır liste)
   enrichFiltersFromForm(s);
+
+  s.filters = (s.filters || []).map((f) => {
+    if (!f || f.queryParam != null) return f;
+    return { ...f, queryParam: true };
+  });
 
   return s;
 }
@@ -13661,6 +13828,22 @@ function showAppMessage(opts = {}) {
   if (type === 'Bilgi') {
     closeAppMessage._t = setTimeout(() => closeAppMessage(), opts.duration || 3200);
   }
+  if ((type === 'Hata' || type === 'Uyari') && !showAppMessage._traceLock) {
+    showAppMessage._traceLock = true;
+    try {
+      if (typeof sendTraceUi === 'function') {
+        sendTraceUi(`${type}: ${message}`.slice(0, 120), {
+          severity: type === 'Hata' ? 'hata' : 'uyari',
+          event_type: 'UI',
+          error_message: message,
+          error_code: code || (type === 'Hata' ? 'ERR-VAL-001' : null),
+          olay_sinifi: 'islem',
+        });
+      }
+    } finally {
+      showAppMessage._traceLock = false;
+    }
+  }
   requestAnimationFrame(() => $('#appMsgOk')?.focus());
 }
 
@@ -13685,7 +13868,6 @@ function toastError(msg, code) {
 }
 
 function toastWarn(msg, code) {
-  if (typeof sendTraceUi === 'function') sendTraceUi(`Uyarı: ${msg}`, { severity: 'uyari', event_type: 'UI' });
   showAppMessage({ type: 'Uyari', message: msg, code: code || null });
 }
 
@@ -13809,6 +13991,14 @@ async function refreshTraceState() {
   }
 }
 
+function traceUiSinif(action, extra = {}) {
+  if (extra.olay_sinifi) return extra.olay_sinifi;
+  const text = String(action || '');
+  if (/^Ekran (açma|kapatma)/.test(text) || /^Sayfa /.test(text)) return 'sayfa';
+  if (extra.severity === 'hata' || extra.severity === 'uyari' || extra.severity === 'kritik') return 'islem';
+  return 'islem';
+}
+
 async function sendTraceUi(action, extra = {}) {
   if (!localStorage.getItem('ktb_trace_no')) return;
   try {
@@ -13820,7 +14010,9 @@ async function sendTraceUi(action, extra = {}) {
         module_name: extra.module_name || null,
         severity: extra.severity || 'bilgi',
         event_type: extra.event_type || 'UI',
+        error_code: extra.error_code || null,
         error_message: extra.error_message || null,
+        olay_sinifi: extra.olay_sinifi || traceUiSinif(action, extra),
         detail: extra.detail || {},
       }),
     });
@@ -13879,6 +14071,8 @@ function traceFmtDuration(start, end) {
 }
 
 const TRACE_GROUPS = [
+  ['islem', 'İşlem'],
+  ['sayfa', 'Sayfa açılışı'],
   ['', 'Tümü'],
   ['kullanici', 'Kullanıcı'],
   ['api', 'API'],
@@ -13934,7 +14128,7 @@ function traceEventDetail(ev, extra = '') {
 async function showTraceDetail(id) {
   const detail = await api(`/trace/${id}`);
   const PAGE = 100;
-  const events = await api(`/trace/${id}/olaylar?limit=${PAGE}&page=1`);
+  const events = await api(`/trace/${id}/olaylar?limit=${PAGE}&page=1&grup=islem`);
   document.getElementById('traceDetailDlg')?.remove();
 
   const analiz = detail.analiz || {};
@@ -13959,6 +14153,7 @@ async function showTraceDetail(id) {
           <div class="trace-head-sub">${escapeHtml(detail.started_by || '—')} · ${escapeHtml(traceFmtDate(detail.started_at))}${detail.ended_at ? ` → ${escapeHtml(traceFmtDate(detail.ended_at))}` : ''}</div>
         </div>
         <div class="trace-head-actions">
+          <button type="button" class="btn" id="traceScriptBtn">Senaryo sayfası</button>
           <button type="button" class="btn" id="traceExportBtn">Dışa aktar</button>
           <button type="button" class="btn trace-close" data-trace-close="1" aria-label="Kapat">Kapat</button>
         </div>
@@ -13992,7 +14187,7 @@ async function showTraceDetail(id) {
           <div class="trace-panel-head">
             <h3>Olay kayıtları <span class="trace-count" id="traceEventCount"></span></h3>
             <div class="trace-chips" id="traceChips">
-              ${TRACE_GROUPS.map(([v, l], i) => `<button type="button" class="trace-chip${i === 0 ? ' active' : ''}" data-trace-group="${v}">${l}</button>`).join('')}
+              ${TRACE_GROUPS.map(([v, l]) => `<button type="button" class="trace-chip${v === 'islem' ? ' active' : ''}" data-trace-group="${v}">${l}</button>`).join('')}
             </div>
           </div>
           <div class="trace-table-wrap">
@@ -14015,7 +14210,7 @@ async function showTraceDetail(id) {
   const emptyBox = document.getElementById('traceEmpty');
   const countEl = document.getElementById('traceEventCount');
   const cache = new Map();
-  const state2 = { group: '', page: 1, total: 0, loaded: 0 };
+  const state2 = { group: 'islem', page: 1, total: 0, loaded: 0 };
 
   const paint = (list, append) => {
     list.forEach((ev) => cache.set(String(ev.id), ev));
@@ -14054,6 +14249,12 @@ async function showTraceDetail(id) {
     }
     if (e.target.closest('#traceMoreBtn')) {
       await load(state2.group, state2.page + 1, true).catch((err) => toast(err.message));
+      return;
+    }
+    if (e.target.closest('#traceScriptBtn')) {
+      dlg.remove();
+      document.removeEventListener('keydown', onKey);
+      openTraceScriptPage(id).catch((err) => toast(err.message));
       return;
     }
     if (e.target.closest('#traceExportBtn')) {
@@ -14117,6 +14318,52 @@ async function refreshLicenseBanner() {
   } catch (_) { /* lisans uyarısı ekranı engellemesin */ }
 }
 
+async function openTraceScriptPage(id) {
+  const data = await api(`/trace/${id}/senaryo`);
+  document.getElementById('traceDetailDlg')?.remove();
+  document.getElementById('traceScriptPage')?.remove();
+  const trace = data.trace || {};
+  const html = `<div id="traceScriptPage" class="trace-script-page">
+    <header class="trace-head">
+      <div class="trace-head-main">
+        <div class="trace-head-title">
+          <span class="trace-no">${escapeHtml(trace.trace_no || 'Trace senaryosu')}</span>
+          <span class="trace-badge trace-badge--plain">${escapeHtml(String(data.olay_sayisi || 0))} adım</span>
+        </div>
+        <div class="trace-head-sub">Baştan sona işlem senaryosu. Madde madde iz Trace İzleme kaydında durur.</div>
+      </div>
+      <div class="trace-head-actions">
+        <button type="button" class="btn" id="traceScriptCopy">Kopyala</button>
+        <button type="button" class="btn" id="traceScriptDetail">Madde madde iz</button>
+        <button type="button" class="btn trace-close" id="traceScriptClose">Kapat</button>
+      </div>
+    </header>
+    <div class="trace-script-body">
+      <ol class="trace-script-steps">
+        ${(data.adimlar || []).map((a) => `<li class="trace-script-step${a.olay_sinifi === 'islem' && (a.http_status >= 400 || a.error_message) ? ' is-bad' : ''}"><span class="trace-script-sinif">${escapeHtml(a.olay_sinifi || '')}</span> ${escapeHtml(a.satir || '')}</li>`).join('')}
+      </ol>
+      <label class="trace-pre-label" for="traceScriptText">Tüm senaryo</label>
+      <textarea id="traceScriptText" class="trace-script-text" readonly>${escapeHtml(data.script || '')}</textarea>
+    </div>
+  </div>`;
+  document.body.insertAdjacentHTML('beforeend', html);
+  const page = document.getElementById('traceScriptPage');
+  document.getElementById('traceScriptClose')?.addEventListener('click', () => page.remove());
+  document.getElementById('traceScriptCopy')?.addEventListener('click', async () => {
+    const text = document.getElementById('traceScriptText')?.value || '';
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Senaryo kopyalandı.');
+    } catch (_) {
+      toast('Kopyalanamadı.');
+    }
+  });
+  document.getElementById('traceScriptDetail')?.addEventListener('click', () => {
+    page.remove();
+    showTraceDetail(id).catch((err) => toast(err.message));
+  });
+}
+
 function bindTraceUi() {
   if (window.__traceUiBound) return;
   window.__traceUiBound = true;
@@ -14129,12 +14376,19 @@ function bindTraceUi() {
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('button, [data-list-ctx], .menu-item');
     if (!btn || btn.id === 'btnTraceStart' || btn.id === 'btnTraceStop') return;
-    sendTraceUi(`Buton: ${(btn.textContent || '').trim().slice(0, 80)}`);
+    const menu = btn.classList.contains('menu-item');
+    sendTraceUi(`${menu ? 'Sayfa menü' : 'Buton'}: ${(btn.textContent || '').trim().slice(0, 80)}`, {
+      olay_sinifi: menu ? 'sayfa' : 'islem',
+    });
   });
   document.addEventListener('dblclick', (e) => {
-    if (state.screenId !== 'trace-izleme') return;
+    if (state.screenId !== 'trace-izleme' && state.screenId !== 'trace-script') return;
     const tr = e.target.closest('#dataBody tr[data-id]');
     if (!tr) return;
+    if (state.screenId === 'trace-script') {
+      openTraceScriptPage(tr.getAttribute('data-id')).catch((err) => toast(err.message));
+      return;
+    }
     showTraceDetail(tr.getAttribute('data-id')).catch((err) => toast(err.message));
   });
   refreshTraceState();
@@ -14267,6 +14521,16 @@ async function api(path, options = {}) {
   if (res.status === 423 && data?.kod === 'ISLEM_DURDURULDU') toast(data.hata);
   if (!res.ok) {
     const msg = (data && (data.hata || data.detay)) || text || res.statusText;
+    if (!String(path).startsWith('/trace')) {
+      sendTraceUi(`İşlem hata: ${String(msg || '').slice(0, 80)}`, {
+        severity: res.status >= 500 ? 'kritik' : 'hata',
+        event_type: 'UI',
+        error_message: String(msg || ''),
+        error_code: (data && data.kod) || String(res.status),
+        olay_sinifi: 'islem',
+        detail: { path, status: res.status },
+      });
+    }
     const err = new Error(typeof msg === 'string' ? msg : JSON.stringify(msg));
     err.payload = data;
     err.status = res.status;
@@ -14354,6 +14618,10 @@ function resolveDefaultFirsatStageId() {
 async function openRecordById(screenId, id, mode = 'duzelt') {
   if (screenId === 'trace-izleme') {
     await showTraceDetail(id);
+    return;
+  }
+  if (screenId === 'trace-script') {
+    await openTraceScriptPage(id);
     return;
   }
   const target = findScreen(screenId);
@@ -15425,9 +15693,9 @@ function updateFormCrudButtons(screen) {
   );
   // İş akışı (crud:false): formda Yeni/Kopyala/Sil yok; İncele→Düzelt geçişi kalabilir
   const canYeni = listActs.has('yeni') && screen.crud !== false;
-  const canDuzelt = !screen.readOnly && !screen.approvalInbox && (listActs.has('duzelt') || listActs.has('incele'));
+  const canDuzelt = !screen.readOnly && !screen.approvalInbox && !belgeKaydiKapali(state.formRecord) && (listActs.has('duzelt') || listActs.has('incele'));
   const canKopyala = listActs.has('kopyala') && screen.crud !== false;
-  const canSil = listActs.has('sil') && screen.crud !== false;
+  const canSil = listActs.has('sil') && screen.crud !== false && !belgeKaydiKapali(state.formRecord);
 
   const showYeni = canYeni && (mode === 'incele' || mode === 'duzelt');
   const showDuzelt = canDuzelt && mode === 'incele' && hasId;
@@ -16823,10 +17091,12 @@ function buildListEndpoint(screen) {
       const on = String(st.a || '').toLowerCase() === 'evet' || st.a === '1' || st.a === true;
       if (st.op === 'esit' && !on && String(st.a || '').trim() === '') return;
       extras.push(`${encodeURIComponent(f.key)}=${on ? '1' : '0'}`);
+      extras.push(`${encodeURIComponent(f.key + '_op')}=esit`);
       return;
     }
     if (st.a != null && String(st.a).trim() !== '') {
       extras.push(`${encodeURIComponent(f.key)}=${encodeURIComponent(st.a)}`);
+      if (st.op) extras.push(`${encodeURIComponent(f.key + '_op')}=${encodeURIComponent(st.op)}`);
     }
     if (st.op === 'arasinda' && st.b != null && String(st.b).trim() !== '') {
       extras.push(`${encodeURIComponent(f.key + '_max')}=${encodeURIComponent(st.b)}`);
@@ -19234,8 +19504,8 @@ function approvalResultMessage(result, fallback) {
 async function openScreen(id, opts = {}) {
   // Başka ekrana geçerken açık kalan trace inceleme penceresi yeni ekranın üstünde kalmasın
   document.getElementById('traceDetailDlg')?.remove();
-  if (state.screenId && state.screenId !== id) sendTraceUi(`Ekran kapatma: ${state.screenId}`);
-  sendTraceUi(`Ekran açma: ${id}`);
+  if (state.screenId && state.screenId !== id) sendTraceUi(`Ekran kapatma: ${state.screenId}`, { olay_sinifi: 'sayfa' });
+  sendTraceUi(`Ekran açma: ${id}`, { olay_sinifi: 'sayfa' });
   try {
     const screen = findScreen(id);
     if (!screen) {
@@ -25138,8 +25408,10 @@ function renderForm(screen) {
 function renderFormUnsafe(screen) {
   // Segment radio name sayacı — her render’da sıfırla
   if (typeof fieldControl === 'function') fieldControl._segSeq = 0;
-  const readonly = state.formMode === 'incele';
   const rec = state.formRecord || {};
+  const kayitKapali = belgeKaydiKapali(rec);
+  if (kayitKapali && state.formMode === 'duzelt') state.formMode = 'incele';
+  const readonly = state.formMode === 'incele' || kayitKapali;
   applyFormLayoutChrome(screen);
   const mod = findScreenModule(screen);
   const modEl = $('#formModuleLabel');
@@ -25241,6 +25513,14 @@ function renderFormUnsafe(screen) {
       show = Boolean(screen.convertAction && state.formMode !== 'yeni' && rec.id);
       conv.dataset.crmAdayConverted = converted ? '1' : '0';
     }
+    const onayKaynak = {
+      'satin-alma-teklif-istekleri': ['Acik'],
+      'satin-alma-anlasmalari': ['Taslak'],
+      'sevk-emirleri': ['Taslak'],
+    };
+    if (onayKaynak[screen.id] && screen.approveAction && !screen.convertAction) {
+      show = Boolean(rec.id && state.formMode !== 'yeni' && onayKaynak[screen.id].includes(String(rec.status || '')));
+    }
     if (screen.id === 'crm-firsatlar') {
       // Açık kayıtlı fırsatta teklif + kapat (ikincil) — yeni formda gösterme
       if (rec.id && rec.status === 'Acik' && screen.convertAction && state.formMode !== 'yeni') {
@@ -25311,7 +25591,7 @@ function renderFormUnsafe(screen) {
       const extras = Array.isArray(screen.extraActions) ? screen.extraActions : [];
       if (rec.id && state.formMode !== 'yeni') {
         extras.forEach((act) => {
-          if (Array.isArray(act.when) && !act.when.includes(String(rec.status || ''))) return;
+          if (Array.isArray(act.when) && !act.when.includes(String(rec[act.whenField || 'status'] || ''))) return;
           if (act.permission && !screenPermission(act.permission, 'islem')) return;
           const btn = document.createElement('button');
           btn.type = 'button';
@@ -25339,7 +25619,7 @@ function renderFormUnsafe(screen) {
               }
               renderForm(screen);
             } catch (err) {
-              toast(err.message || 'İşlem başarısız');
+              toastError(err.message || 'İşlem başarısız', err.kod || 'ERR-API-500');
             }
           });
           extraHost.appendChild(btn);
@@ -25461,6 +25741,7 @@ function renderFormUnsafe(screen) {
           || (screen.id === 'hr-onboarding' && rec.status === 'Bekliyor')
           || (screen.id === 'hr-zimmetler' && rec.status === 'Zimmette')
           || (screen.id === 'hr-isten-cikis' && ['Taslak', 'Kontrol'].includes(rec.status))
+          || (screen.approveAction && !screen.convertAction)
         ));
         const label = preferApprove
           ? screen.approveAction.label
@@ -29259,6 +29540,16 @@ async function openForm(mode, opts = {}) {
     return;
   }
 
+  if (screen.id === 'trace-script' && (mode === 'incele' || mode === 'duzelt')) {
+    const traceRow = selectedRow() || (opts.rowId ? { id: opts.rowId } : null);
+    if (!traceRow) {
+      toast('Önce listeden bir satır seçin.');
+      return;
+    }
+    await openTraceScriptPage(traceRow.id).catch((err) => toast(err.message));
+    return;
+  }
+
   // Sipariş adayından iş emri: satır seçip Düzelt → Yeni + ön doldurma
   let adayPrefill = state.formPrefill || null;
   state.formPrefill = null;
@@ -29670,9 +29961,18 @@ async function finishSaveForm(screen, saved, after = 'stay') {
   await openScreen(listScreenId);
 }
 
+function belgeKaydiKapali(rec) {
+  const d = String(rec?.status || rec?.durum || '');
+  return ['Iptal', 'Kapali', 'Kapatildi', 'Tamamlandi', 'Donusturuldu'].includes(d);
+}
+
 async function saveForm({ after = 'stay' } = {}) {
   const screen = findScreen(state.screenId);
   if (!screen || state.formMode === 'incele' || state.formMode === 'workspace') return;
+  if (belgeKaydiKapali(state.formRecord)) {
+    toast('İptal veya kapalı belge kaydedilemez.');
+    return;
+  }
 
   const master = readTabbedPayload(screen);
 
@@ -29908,7 +30208,7 @@ async function saveForm({ after = 'stay' } = {}) {
 
   const reqErr = validateRequired(screen, master);
   if (reqErr) {
-    toast(reqErr);
+    toastError(reqErr);
     return;
   }
 

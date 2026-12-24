@@ -168,7 +168,7 @@ router.get('/talepler', async (req, res) => {
       JOIN hr_employees e ON e.id = r.employee_id
       JOIN hr_leave_types t ON t.id = r.leave_type_id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-      ORDER BY r.id DESC LIMIT 500
+      ORDER BY r.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
     `;
     const rows = await pool.query(sql, params);
     res.json(rows.rows);

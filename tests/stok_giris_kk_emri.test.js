@@ -4,6 +4,7 @@ const { createApp } = require('./helpers/app');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { createStockMovement } = require('../src/services/stokHareketService');
 const { createQcOrdersFromMovementCode } = require('../src/services/kaliteService');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('stok giriş → GKK emri', () => {
   let pool;

@@ -118,6 +118,20 @@ function extractSqlFromSource(src, filePath) {
   return out;
 }
 
+function listScreenQueries() {
+  return listScreens().map((s) => {
+    const routeFile = resolveRouteFile(s.endpoint || null, s.primaryTable || null);
+    return {
+      id: s.screenId,
+      screenId: s.screenId,
+      title: s.title || s.screenId,
+      endpoint: s.endpoint || null,
+      routeFile: routeFile ? path.basename(routeFile) : null,
+      primaryTable: s.primaryTable || null,
+    };
+  });
+}
+
 function screenQueries(screenId) {
   const base = getScreen(screenId) || listScreens().find((s) => s.screenId === screenId);
   if (!base) return null;
@@ -148,4 +162,4 @@ function screenQueries(screenId) {
   };
 }
 
-module.exports = { screenQueries, resolveRouteFile, extractSqlFromSource };
+module.exports = { screenQueries, listScreenQueries, resolveRouteFile, extractSqlFromSource };

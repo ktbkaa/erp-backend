@@ -5,6 +5,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { durumGecis, assertPutDurumSabit } = require('../src/utils/durumGecis');
 
 async function getTask(id) {
     const r = await pool.query(
@@ -125,8 +126,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
     try {
         const b = req.body;
-        let tamamlanma = null;
-        if (b.status === 'Tamamlandi') tamamlanma = new Date();
+        const mevcut = await pool.query('SELECT status FROM crm_tasks WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Görev bulunamadı.' });
+        assertPutDurumSabit(mevcut.rows[0].status, b);
         const r = await pool.query(
             `
             UPDATE crm_tasks SET
@@ -138,19 +140,13 @@ router.put('/:id', async (req, res) => {
                 opportunity_id = COALESCE($7, opportunity_id),
                 activity_id = COALESCE($8, activity_id),
                 priority = COALESCE($9, priority),
-                status = COALESCE($10, status),
-                due_date = COALESCE($11::date, due_date),
-                completed_date = CASE
-                    WHEN $10 = 'Tamamlandi' THEN COALESCE(completed_date, CURRENT_TIMESTAMP)
-                    WHEN $10 IS NOT NULL AND $10 <> 'Tamamlandi' THEN NULL
-                    ELSE completed_date
-                END
+                due_date = COALESCE($10::date, due_date)
             WHERE id=$1 RETURNING id
             `,
             [
                 req.params.id, b.title || null, b.description ?? null, b.owner_id || null,
                 b.partner_id || null, b.lead_id || null, b.opportunity_id || null, b.activity_id || null,
-                b.priority || null, b.status || null, b.due_date || null,
+                b.priority || null, b.due_date || null,
             ]
         );
         if (!r.rows[0]) return res.status(404).json({ hata: 'Görev bulunamadı.' });
@@ -188,6 +184,21 @@ router.post('/:id/tamamla', async (req, res) => {
                         kod: 'ERR-FK-23503',
                     });
                 }
+        sendRouteError(res, err);
+    }
+});
+
+router.post('/:id/iptal', async (req, res) => {
+    try {
+        await durumGecis(pool, {
+            table: 'crm_tasks',
+            id: req.params.id,
+            hedef: 'Iptal',
+            izin: { Iptal: ['Acik', 'Devam'] },
+            notFound: 'Görev bulunamadı.',
+        });
+        res.json(await getTask(req.params.id));
+    } catch (err) {
         sendRouteError(res, err);
     }
 });

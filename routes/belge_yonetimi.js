@@ -104,7 +104,7 @@ router.get('/', async (req, res) => {
         ${parts.join(' UNION ALL ')}
       ) x
       ORDER BY document_date DESC NULLS LAST, id DESC
-      LIMIT 500`;
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`;
     const r = await pool.query(sql, params);
     res.json(r.rows.map((row) => ({
       ...row,

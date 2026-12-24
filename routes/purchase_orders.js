@@ -9,7 +9,8 @@ const { canRewriteLines } = require('../src/utils/lineGuard');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { isPartnerSupplier } = require('../src/utils/kodUretici');
 const { calculateLine, belgelerToplam } = require('../src/utils/kalemHesap');
-const { belgeGuncellemeKontrol, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { belgeGuncellemeKontrol, belgeDurumGecisi, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 
 async function getOrder(id) {
@@ -384,10 +385,10 @@ router.put('/:id', async (req, res) => {
         err.status = 404;
         throw err;
       }
+      assertPutDurumSabit(mevcut.rows[0].status, b);
       const kilit = await belgeGuncellemeKontrol(client, 'purchase_orders', Number(req.params.id), b, { req });
       if (kilit.uygulandi) return Number(req.params.id);
       if (b.partner_id) await assertTedarikci(client, b.partner_id);
-      await assertManualStatusChange(client, 'SATINALMA_SIPARIS', mevcut.rows[0], b.status);
 
       await client.query(
         `UPDATE purchase_orders SET
@@ -416,7 +417,7 @@ router.put('/:id', async (req, res) => {
          WHERE id = $1`,
         [
           req.params.id,
-          b.status || null, b.partner_id || null, b.plant_id || null, b.requisition_id || null,
+          null, b.partner_id || null, b.plant_id || null, b.requisition_id || null,
           b.company_id || null, b.currency_code || null, b.exchange_rate ?? null, b.rate_type || null,
           b.order_date || null, b.delivery_date || null, b.ship_date || null, b.warehouse_id || null,
           b.payment_term_code || null, b.payment_method || null, b.description ?? null,
@@ -519,6 +520,17 @@ router.post('/:id/onayla', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
+    sendRouteError(res, err);
+  }
+});
+
+router.post('/:id/kapat', async (req, res) => {
+  try {
+    const sonuc = await withTransaction(pool, (client) => belgeDurumGecisi(client, 'purchase_orders', Number(req.params.id), 'Kapali', { req }));
+    if (!sonuc) return res.status(404).json({ hata: 'Sipariş bulunamadı.' });
+    res.json(await getOrder(req.params.id));
+  } catch (err) {
+    if (kilitHatasiYanit(res, err, req)) return;
     sendRouteError(res, err);
   }
 });

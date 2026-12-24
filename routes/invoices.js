@@ -18,6 +18,7 @@ const {
   FATURA_SATIR,
 } = require('../src/utils/belgeAlanlari');
 const { SPECS: FIRMA_KAPSAM, kayitKapsamParam } = require('../src/middleware/firmaKayitKapsami');
+const { assertPutAlanSabit } = require('../src/utils/putDurum');
 
 // PUT/DELETE, /eslestir, /eslestirme-onay, /muhasebelestir, /yazdir, /pdf, /iade
 router.param('id', kayitKapsamParam(FIRMA_KAPSAM['/invoices']));
@@ -105,8 +106,11 @@ router.get('/', async (req, res, next) => {
     }
     const whereSql = where.length ? `WHERE ${where.join(' AND ')}` : '';
     // Üst sınır: varsayılan 1500 (en yeni), limit/offset ile sayfalanır; toplam X-Total-Count başlığında.
+    const { suzgecAktif } = require('../src/utils/listeSiniri');
+    const filtreli = suzgecAktif(req);
     const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 1500, 1), 20000);
     const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
+    const sayfaSql = filtreli ? '' : `LIMIT ${limit} OFFSET ${offset}`;
     const toplam = await pool.query(
       `SELECT COUNT(*)::int AS n FROM invoices f ${whereSql}`,
       params
@@ -120,7 +124,7 @@ router.get('/', async (req, res, next) => {
         JOIN partners c ON f.partner_id = c.id
         ${whereSql}
         ORDER BY f.id DESC
-        LIMIT ${limit} OFFSET ${offset}
+        ${sayfaSql}
       )
       SELECT s.*, (SELECT COUNT(*)::int FROM invoice_lines fd WHERE fd.invoice_id = s.id) AS kalem_sayisi
       FROM s ORDER BY s.id DESC
@@ -278,14 +282,17 @@ router.put('/:id', async (req, res, next) => {
 
     const id = await withTransaction(pool, async (client) => {
       const mevcut = await client.query(
-        'SELECT id, is_posted, currency_code, exchange_rate FROM invoices WHERE id=$1 FOR UPDATE',
+        'SELECT id, is_posted, currency_code, exchange_rate, e_document_status FROM invoices WHERE id=$1 FOR UPDATE',
         [req.params.id]
       );
       if (!mevcut.rows[0]) {
         throw Object.assign(new Error('Fatura bulunamadı.'), { status: 404 });
       }
+      assertPutAlanSabit(mevcut.rows[0].e_document_status, req.body, 'e_document_status', 'e-Belge durumu');
       const kilit = await belgeGuncellemeKontrol(client, 'invoices', Number(req.params.id), req.body, { req });
       if (kilit.uygulandi) return Number(req.params.id);
+      delete ekstra.status;
+      delete ekstra.e_document_status;
       Object.assign(ekstra, await normalizeInvoiceCurrencyFields(client, ekstra));
       if (mevcut.rows[0].is_posted) {
         const pbDegisti = ekstra.currency_code !== undefined

@@ -370,7 +370,7 @@ router.get('/malzeme-degisikligi', async (req, res) => {
              LEFT JOIN items e ON e.id = l.old_item_id
              LEFT JOIN items n ON n.id = l.new_item_id
              ORDER BY l.changed_at DESC, l.id DESC
-             LIMIT 500`,
+             ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
         );
         res.json(r.rows);
     } catch (err) {

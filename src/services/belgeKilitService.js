@@ -361,7 +361,7 @@ function basitBelgeKurali({ tablo, etiket, noAlan, satirTablo, satirFk, taslak =
             return { kod: 'BELGE_KILITLI', neden: `«${d}» durumunda` };
         },
         alternatif(row) {
-            return `Durumu iptal edin (PUT ${yol}/${row.id} {"status":"Iptal"}) veya yeni belge açın.`;
+            return `İptal: POST ${yol}/${row.id}/iptal veya yeni belge açın.`;
         },
         async gecis(client, row, hedef) {
             const izin = gecisler[durumOf(row)] || [];
@@ -921,10 +921,18 @@ async function guncellemeUygula(client, kural, id, set) {
  *   { uygulandi: true } döner → route yalnız güncel kaydı döndürmeli.
  * - Aksi halde BelgeKilitHatasi (409) fırlatır.
  */
-async function belgeGuncellemeKontrol(client, tip, id, body, { req = null } = {}) {
+async function belgeGuncellemeKontrol(client, tip, id, body, { req = null, durumGecisi = false } = {}) {
     const kural = kuralAl(tip);
     const row = await kilitliOku(client, kural, id);
     if (!row) return { row: null, kilit: null, uygulandi: false };
+    const durumAlaniErken = kural.durumAlani === undefined ? 'status' : kural.durumAlani;
+    if (!durumGecisi && durumAlaniErken && body && body[durumAlaniErken] != null && body[durumAlaniErken] !== ''
+        && String(body[durumAlaniErken]) !== String(durumOf(row))) {
+        throw new BelgeKilitHatasi(
+            `${belgeAdi(kural, row)} durumu PUT ile değiştirilemez. Onay, iptal veya kapat işlemini kullanın.`,
+            { kod: 'BELGE_DURUM_GECISI', tablo: kural.tablo, id: row.id, durum: durumOf(row), islem: 'PUT' },
+        );
+    }
     const kilit = await kilitDurumu(client, tip, row);
     if (!kilit) return { row, kilit: null, uygulandi: false };
 
@@ -958,6 +966,26 @@ async function belgeGuncellemeKontrol(client, tip, id, body, { req = null } = {}
         });
     }
     return { row, kilit, uygulandi: true, sonuc: ctx.sonuc || null };
+}
+
+/** Durum geçişi yalnız POST iş akışı uçlarından çağrılır. */
+async function belgeDurumGecisi(client, tip, id, hedef, { req = null } = {}) {
+    const sonuc = await belgeGuncellemeKontrol(client, tip, id, { status: hedef }, { req, durumGecisi: true });
+    if (!sonuc.row) return null;
+    if (sonuc.uygulandi) return sonuc;
+    const kural = kuralAl(tip);
+    const ctx = { req, kullanici: kullaniciOf(req), aciklama: null };
+    const set = await kural.gecis.call(kural, client, sonuc.row, hedef, ctx);
+    await guncellemeUygula(client, kural, sonuc.row.id, set);
+    await belgeAudit(client, {
+        tablo: kural.tablo,
+        id: sonuc.row.id,
+        action: 'BELGE_DURUM_GECISI',
+        eski: { durum: durumOf(sonuc.row) },
+        yeni: { durum: hedef, alanlar: set },
+        req,
+    });
+    return { row: sonuc.row, uygulandi: true, sonuc: ctx.sonuc || null };
 }
 
 /**
@@ -1084,6 +1112,7 @@ module.exports = {
     KILIT_SQLSTATE,
     BelgeKilitHatasi,
     belgeGuncellemeKontrol,
+    belgeDurumGecisi,
     belgeSil,
     belgeIptal,
     kilitDurumu,

@@ -75,6 +75,12 @@ router.put('/:id', async (req, res) => {
         if (!uom_name) {
             return res.status(400).json({ hata: 'uom_name zorunludur.' });
         }
+        const mevcut = await pool.query('SELECT uom_code FROM units_of_measure WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Ölçü birimi bulunamadı.' });
+        const gelenKod = trimOrNull(req.body.uom_code);
+        if (gelenKod && gelenKod !== mevcut.rows[0].uom_code) {
+            return res.status(409).json({ hata: 'Ölçü birimi kodu değiştirilemez.', kod: 'TANIM_KOD_SABIT' });
+        }
         const result = await pool.query(
             `UPDATE units_of_measure SET
                 uom_name = $2,
@@ -101,6 +107,12 @@ router.put('/:id', async (req, res) => {
 
 router.delete('/:id', async (req, res) => {
     try {
+        const mevcut = await pool.query('SELECT uom_code FROM units_of_measure WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Ölçü birimi bulunamadı.' });
+        const bagli = await pool.query('SELECT 1 FROM items WHERE uom_code=$1 LIMIT 1', [mevcut.rows[0].uom_code]);
+        if (bagli.rows[0]) {
+            return res.status(409).json({ hata: 'Ölçü birimi stok kartında kullanılıyor; silinemez.', kod: 'TANIM_KULLANIMDA' });
+        }
         const result = await pool.query(
             'DELETE FROM units_of_measure WHERE id = $1 RETURNING id',
             [req.params.id]

@@ -4,6 +4,7 @@
 const { describe, it, before } = require('node:test');
 const assert = require('node:assert/strict');
 const { pgErrorResponse, sendRouteError } = require('../src/middleware/errorHandler');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('pgErrorResponse', () => {
   it('kısıt / zorunlu / biçim hatalarını 4xx yapar, kod hatasını 500 bırakır', () => {

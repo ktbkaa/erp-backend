@@ -155,6 +155,9 @@ function createPrjDefRouter(resourceKey) {
 
   router.put('/:id', async (req, res, next) => {
     try {
+      const mevcut = await pool.query(`SELECT ${codeCol} FROM ${table} WHERE id=$1`, [req.params.id]);
+      if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+      require('../src/utils/tanimKod').assertTanimKodSabit(mevcut.rows[0][codeCol], req.body[codeCol]);
       const sets = [];
       const params = [req.params.id];
       const bump = (col, val) => {
@@ -181,6 +184,13 @@ function createPrjDefRouter(resourceKey) {
 
   router.delete('/:id', async (req, res, next) => {
     try {
+      const mevcut = await pool.query(`SELECT id FROM ${table} WHERE id=$1`, [req.params.id]);
+      if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
+      await require('../src/utils/tanimKod').assertTanimKayitKullanilmiyor(pool, {
+        table,
+        id: mevcut.rows[0].id,
+        mesaj: 'Tanım kullanımda; silinemez. Pasife alın.',
+      });
       const r = await pool.query(
         `UPDATE ${table} SET is_active=FALSE WHERE id=$1 RETURNING id`,
         [req.params.id]

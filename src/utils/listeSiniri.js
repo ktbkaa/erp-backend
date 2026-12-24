@@ -6,10 +6,23 @@
 const VARSAYILAN = 1500;
 const MAKS = 20000;
 
+function suzgecAktif(req) {
+  const { suzgecAnahtarlari } = require('../middleware/listeSuzgec');
+  return suzgecAnahtarlari(req?.query).length > 0;
+}
+
 function sinir(req, varsayilan = VARSAYILAN) {
   const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || varsayilan, 1), MAKS);
   const offset = Math.max(parseInt(req.query.offset, 10) || 0, 0);
-  return { limit, offset, tail: ` LIMIT ${limit} OFFSET ${offset}` };
+  // Süzgeç varsa LIMIT yanıt aşamasında, süzgeçten sonra uygulanır.
+  if (suzgecAktif(req)) return { limit, offset, tail: '', suzgec: true };
+  return { limit, offset, tail: ` LIMIT ${limit} OFFSET ${offset}`, suzgec: false };
+}
+
+/** Sabit LIMIT kullanan liste uçları: süzgeç varken kuyruğu boş bırakır. */
+function listeKuyruk(req, limitSql) {
+  if (suzgecAktif(req)) return '';
+  return limitSql.startsWith(' ') || limitSql.startsWith('\n') ? limitSql : ` ${limitSql}`;
 }
 
 function baslik(res, rows) {
@@ -20,4 +33,4 @@ function baslik(res, rows) {
   }
 }
 
-module.exports = { sinir, baslik, VARSAYILAN, MAKS };
+module.exports = { sinir, baslik, listeKuyruk, suzgecAktif, VARSAYILAN, MAKS };

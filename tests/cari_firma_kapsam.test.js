@@ -10,6 +10,7 @@ const {
   andPartnerCompany,
   assertPartnerCompanyRecord,
 } = require('../src/utils/firmaScope');
+require('./helpers/testVeriTemizligi').kur();
 const { request } = require('./helpers/app');
 
 describe('cari firma kapsamı (lookup)', () => {

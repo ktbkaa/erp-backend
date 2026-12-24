@@ -261,7 +261,7 @@ describe('belge kilidi — API + DB', () => {
     });
     assert.equal(taslakPut.status, 200, taslakPut.text);
 
-    const onay = await request(app, 'PUT', `/sales_orders/${so.id}`, { body: { status: 'Onayli' } });
+    const onay = await request(app, 'POST', `/sales_orders/${so.id}/onayla`);
     assert.equal(onay.status, 200, onay.text);
     assert.equal(onay.json.status, 'Onayli');
 
@@ -276,10 +276,10 @@ describe('belge kilidi — API + DB', () => {
     const sqlDel = await dbHata(pool, `DELETE FROM sales_orders WHERE id=$1`, [so.id]);
     assert.equal(sqlDel?.code, 'BK001');
 
-    const geriAl = await request(app, 'PUT', `/sales_orders/${so.id}`, { body: { status: 'Taslak' } });
+    const geriAl = await request(app, 'POST', `/sales_orders/${so.id}/taslak`);
     assert.equal(geriAl.status, 200, geriAl.text);
     assert.equal(geriAl.json.status, 'Taslak');
-    await request(app, 'PUT', `/sales_orders/${so.id}`, { body: { status: 'Onayli' } });
+    await request(app, 'POST', `/sales_orders/${so.id}/onayla`);
 
     const line = await pool.query(`SELECT id FROM sales_order_lines WHERE sales_order_id=$1 LIMIT 1`, [so.id]);
     await pool.query(
@@ -326,7 +326,7 @@ describe('belge kilidi — API + DB', () => {
     const iptal = await request(app, 'POST', `/satin-alma-siparisleri/${poId}/iptal`);
     assert.equal(iptal.status, 409);
     assert.match(iptal.json.hata, /mal kabul/i);
-    const kapat = await request(app, 'PUT', `/satin-alma-siparisleri/${poId}`, { body: { status: 'Kapali' } });
+    const kapat = await request(app, 'POST', `/satin-alma-siparisleri/${poId}/kapat`);
     assert.equal(kapat.status, 200, kapat.text);
     assert.equal(kapat.json.status, 'Kapali');
 
@@ -367,7 +367,7 @@ describe('belge kilidi — API + DB', () => {
     assert.equal(del.status, 409);
     const iptal = await request(app, 'POST', `/uretim-emirleri/${id}/iptal`);
     assert.equal(iptal.status, 409);
-    const kapat = await request(app, 'PUT', `/uretim-emirleri/${id}`, { body: { status: 'Kapali' } });
+    const kapat = await request(app, 'POST', `/uretim-emirleri/${id}/kapat`);
     assert.equal(kapat.status, 200, kapat.text);
     assert.equal(kapat.json.status, 'Kapali');
     assert.equal(kapat.json.is_open, 'Kapali');
@@ -458,7 +458,7 @@ describe('belge kilidi — API + DB', () => {
     });
     assert.equal(yeni.status, 201, yeni.text);
     const id = yeni.json.id;
-    const onay = await request(app, 'PUT', `/satin-alma-teklifleri/${id}`, { body: { status: 'Onayli' } });
+    const onay = await request(app, 'POST', `/satin-alma-teklifleri/${id}/onayla`);
     assert.equal(onay.status, 200, onay.text);
     const degis = await request(app, 'PUT', `/satin-alma-teklifleri/${id}`, {
       body: { satirlar: [{ item_id: itemId, quantity: 30, unit_price: 4 }] },
@@ -466,7 +466,7 @@ describe('belge kilidi — API + DB', () => {
     assert.equal(degis.status, 409);
     const del = await request(app, 'DELETE', `/satin-alma-teklifleri/${id}`);
     assert.equal(del.status, 409);
-    const geri = await request(app, 'PUT', `/satin-alma-teklifleri/${id}`, { body: { status: 'Taslak' } });
+    const geri = await request(app, 'POST', `/satin-alma-teklifleri/${id}/taslak`);
     assert.equal(geri.status, 200, geri.text);
     const duzen = await request(app, 'PUT', `/satin-alma-teklifleri/${id}`, {
       body: { satirlar: [{ item_id: itemId, quantity: 30, unit_price: 4 }] },

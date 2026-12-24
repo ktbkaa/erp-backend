@@ -378,7 +378,7 @@ router.get('/siparisler', async (req, res) => {
       params.push(req.query.status);
       sql += ` AND status=$${params.length}`;
     }
-    sql += ' ORDER BY id DESC LIMIT 500';
+    sql += ` ORDER BY id DESC${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`;
     const ids = await pool.query(sql, params);
     const out = [];
     for (const row of ids.rows) out.push(await fason.fetchOrder(pool, row.id));
@@ -497,6 +497,10 @@ router.post('/siparisler', async (req, res) => {
 router.put('/siparisler/:id', async (req, res) => {
   try {
     const b = req.body;
+    const { assertPutDurumSabit } = require('../src/utils/putDurum');
+    const mevcut = await pool.query('SELECT status FROM subcontract_orders WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Sipariş yok.' });
+    assertPutDurumSabit(mevcut.rows[0].status, b);
     const r = await pool.query(
       `
       UPDATE subcontract_orders SET
@@ -510,7 +514,7 @@ router.put('/siparisler/:id', async (req, res) => {
       WHERE id=$1 RETURNING id
       `,
       [
-        req.params.id, b.planned_delivery_date, b.description, b.status,
+        req.params.id, b.planned_delivery_date, b.description, null,
         b.currency_code, b.exchange_rate, userCode(req),
       ],
     );
@@ -665,7 +669,7 @@ router.get('/sevkiyatlar', async (req, res) => {
       JOIN partners c ON c.id=s.partner_id
       JOIN subcontract_orders o ON o.id=s.order_id
       WHERE ($1::int IS NULL OR s.company_id = $1)
-      ORDER BY s.id DESC LIMIT 300
+      ORDER BY s.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}
       `,
       [companyId(req) || null],
     );
@@ -684,7 +688,7 @@ router.get('/tuketimler', async (req, res) => {
       JOIN partners c ON c.id=t.partner_id
       JOIN subcontract_orders o ON o.id=t.order_id
       WHERE ($1::int IS NULL OR t.company_id = $1)
-      ORDER BY t.id DESC LIMIT 300
+      ORDER BY t.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}
       `,
       [companyId(req) || null],
     );
@@ -760,7 +764,7 @@ router.get('/teslimatlar', async (req, res) => {
       JOIN subcontract_orders o ON o.id=t.order_id
       LEFT JOIN qc_orders q ON q.id=t.qc_order_id
       ${where}
-      ORDER BY t.id DESC LIMIT 300
+      ORDER BY t.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}
       `,
       params,
     );

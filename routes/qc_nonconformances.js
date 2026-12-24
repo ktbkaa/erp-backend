@@ -2,6 +2,10 @@ const express = require('express');
 const router = express.Router();
 const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
+const { sendRouteError } = require('../src/middleware/errorHandler');
+const { durumGecis, assertPutDurumSabit } = require('../src/utils/durumGecis');
+
+const NCR_GECIS = { Kapali: ['Acik'], Iptal: ['Acik'] };
 
 router.get('/', async (req, res, next) => {
   try {
@@ -57,16 +61,21 @@ router.post('/', async (req, res, next) => {
 
 router.put('/:id', async (req, res, next) => {
   try {
-    const { rejection_reason_id, quantity, description, corrective_action, status } = req.body || {};
+    const mevcut = await pool.query('SELECT status FROM qc_nonconformances WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Uygunsuzluk bulunamadı.' });
+    assertPutDurumSabit(mevcut.rows[0].status, req.body);
+    if (['Kapali', 'Iptal'].includes(String(mevcut.rows[0].status))) {
+      return res.status(409).json({ hata: 'Kapanmış uygunsuzluk düzeltilemez.', kod: 'BELGE_KILITLI' });
+    }
+    const { rejection_reason_id, quantity, description, corrective_action } = req.body || {};
     const r = await pool.query(
       `UPDATE qc_nonconformances SET
          rejection_reason_id = COALESCE($2, rejection_reason_id),
          quantity = COALESCE($3, quantity),
          description = COALESCE($4, description),
-         corrective_action = COALESCE($5, corrective_action),
-         status = COALESCE($6, status)
+         corrective_action = COALESCE($5, corrective_action)
        WHERE id=$1 RETURNING *`,
-      [req.params.id, rejection_reason_id, quantity, description, corrective_action, status]
+      [req.params.id, rejection_reason_id, quantity, description, corrective_action]
     );
     if (!r.rows[0]) return res.status(404).json({ hata: 'Uygunsuzluk bulunamadı.' });
     res.json(r.rows[0]);
@@ -74,6 +83,20 @@ router.put('/:id', async (req, res, next) => {
     next(err);
   }
 });
+
+async function ncrGecis(req, res, hedef) {
+  try {
+    const row = await durumGecis(pool, {
+      table: 'qc_nonconformances', id: req.params.id, hedef, izin: NCR_GECIS, notFound: 'Uygunsuzluk bulunamadı.',
+    });
+    res.json(row);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+}
+
+router.post('/:id/kapat', (req, res) => ncrGecis(req, res, 'Kapali'));
+router.post('/:id/iptal', (req, res) => ncrGecis(req, res, 'Iptal'));
 
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
 registerIdCrud(router, pool, {

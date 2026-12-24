@@ -7,6 +7,7 @@ const { resolveDocumentRate } = require('../src/services/kurService');
 const { onaylaTahsilat, iptalTahsilat } = require('../src/services/tahsilatService');
 const { reqUserCode } = require('../src/utils/yetki');
 const { companyIdFromReq, andPartnerCompany } = require('../src/utils/firmaScope');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 
 async function fetchById(id) {
   const r = await pool.query(
@@ -192,6 +193,7 @@ router.put('/:id', async (req, res, next) => {
       return res.status(409).json({ hata: 'Onaylı tahsilat/ödeme düzeltilemez. İptal edip yeniden oluşturun.' });
     }
     const b = req.body || {};
+    assertPutDurumSabit(mevcut.status, b);
     if (b.type && !['Tahsilat', 'Odeme'].includes(b.type)) {
       return res.status(400).json({ hata: 'type Tahsilat veya Odeme olmalı.' });
     }
@@ -219,7 +221,7 @@ router.put('/:id', async (req, res, next) => {
         req.params.id, b.type || null, b.partner_id || null,
         b.amount != null && b.amount !== '' ? Number(b.amount) : null,
         b.currency_code || null, b.payment_method || null, b.invoice_id || null,
-        b.status || null, b.description || null, b.document_date || null,
+        null, b.description || null, b.document_date || null,
         b.project_code || null, b.plant_id || null, b.cash_account_code || null,
         b.bank_account_code || null, b.cheque_no || null, b.due_date || null,
         b.exchange_rate != null && b.exchange_rate !== '' ? b.exchange_rate : null,

@@ -5,6 +5,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 
 async function getPlan(id) {
     const r = await pool.query(
@@ -57,7 +58,7 @@ router.get('/', async (req, res) => {
             JOIN items s ON s.id = up.item_id
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
             ORDER BY up.id DESC
-            LIMIT 500
+            ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
         `;
         const liste = await pool.query(sql, params);
         const result = [];
@@ -167,10 +168,13 @@ router.post('/', async (req, res) => {
 
 router.put('/:id', async (req, res) => {
     try {
+        const mevcut = await pool.query('SELECT status FROM production_plans WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Üretim planı bulunamadı.' });
+        assertPutDurumSabit(mevcut.rows[0].status, req.body);
         const fields = [
             'company_id', 'plant_id', 'item_id', 'quantity', 'uom_code',
             'planned_start', 'delivery_date', 'is_fixed',
-            'status', 'material', 'mrp_result_id', 'description',
+            'material', 'mrp_result_id', 'description',
         ];
         const sets = [];
         const params = [req.params.id];
@@ -180,10 +184,6 @@ router.put('/:id', async (req, res) => {
                 sets.push(`${f}=$${params.length}`);
             }
         }
-        if (req.body.is_started !== undefined && req.body.status === undefined) {
-            params.push(req.body.is_started ? 'Baslatildi' : 'Acik');
-            sets.push(`status=$${params.length}`);
-        }
         if (!sets.length) return res.status(400).json({ hata: 'Güncellenecek alan yok.' });
         const r = await pool.query(
             `UPDATE production_plans SET ${sets.join(',')} WHERE id=$1 RETURNING id`,
@@ -192,7 +192,33 @@ router.put('/:id', async (req, res) => {
         if (!r.rows[0]) return res.status(404).json({ hata: 'Üretim planı bulunamadı.' });
         res.json(await getPlan(req.params.id));
     } catch (err) {
-        res.status(400).json({ hata: err.message });
+        sendRouteError(res, err);
+    }
+});
+
+router.post('/:id/iptal', async (req, res) => {
+    try {
+        const r = await pool.query(
+            `UPDATE production_plans SET status='Iptal'
+             WHERE id=$1 AND COALESCE(status,'Acik') IN ('Acik','Baslatildi')
+               AND production_order_id IS NULL
+             RETURNING id`,
+            [req.params.id],
+        );
+        if (!r.rows[0]) {
+            const cur = await pool.query(
+                `SELECT status, production_order_id FROM production_plans WHERE id=$1`,
+                [req.params.id],
+            );
+            if (!cur.rows[0]) return res.status(404).json({ hata: 'Üretim planı bulunamadı.' });
+            if (cur.rows[0].production_order_id) {
+                return res.status(409).json({ hata: 'İş emrine çevrilmiş plan iptal edilemez.', kod: 'PLAN_EMIR_VAR' });
+            }
+            return res.status(409).json({ hata: `Plan iptal edilemez (durum: ${cur.rows[0].status}).`, kod: 'PLAN_IPTAL_YOK' });
+        }
+        res.json(await getPlan(r.rows[0].id));
+    } catch (err) {
+        sendRouteError(res, err);
     }
 });
 

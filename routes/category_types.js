@@ -100,6 +100,7 @@ router.post('/', async (req, res) => {
 
 router.put('/:kod', async (req, res) => {
     try {
+        require('../src/utils/tanimKod').assertTanimKodSabit(req.params.kod, req.body.type_code, 'Kategori tipi kodu');
         const applies_to = req.body.applies_to != null
             ? trimOrNull(req.body.applies_to)
             : undefined;

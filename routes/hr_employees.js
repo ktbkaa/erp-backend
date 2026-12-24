@@ -7,6 +7,7 @@ const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { annualLeaveEntitlementDays } = require('../src/services/hrPayrollService');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 const { personelKapsami, andKapsam, hassasGorebilir, maskeleSatir } = require('../src/services/bordro/yetkiKapsam');
+const { assertPutAlanSabit } = require('../src/utils/putDurum');
 
 async function getEmployee(id) {
   const r = await pool.query(
@@ -85,7 +86,7 @@ router.get('/', async (req, res) => {
       LEFT JOIN hr_positions p ON p.id = e.position_id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}${kapsamSql}
       ORDER BY e.employee_no
-      LIMIT 5000
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 5000')}
     `;
     const r = await pool.query(sql, params);
     res.json(r.rows);
@@ -252,6 +253,7 @@ router.put('/:id', async (req, res) => {
     }
     const mevcut = await getEmployee(req.params.id);
     if (!mevcut) return res.status(404).json({ hata: 'Personel bulunamadı.' });
+    assertPutAlanSabit(mevcut.employment_status, b, 'employment_status', 'İstihdam durumu');
     assertNoManagerCycle(mevcut.id, b.manager_employee_id ?? mevcut.manager_employee_id);
 
     // Yönetici döngü kontrolü (yukarı yürüyüş)
@@ -323,7 +325,7 @@ router.put('/:id', async (req, res) => {
           mevcut.id, b.plant_id, b.first_name, b.last_name, b.national_id, b.birth_date,
           b.email, b.phone, b.mobile_phone, b.address, b.emergency_contact_name, b.emergency_contact_phone,
           b.department_id, b.position_id, b.manager_employee_id, b.user_id, b.contract_type,
-          b.employment_status, b.work_calendar_id, b.shift_id, b.cost_center_code, b.employee_type,
+          null, b.work_calendar_id, b.shift_id, b.cost_center_code, b.employee_type,
           b.iban, b.bank_name, b.social_security_no, b.description, b.marital_status, b.blood_type,
           b.is_active,
           b.collar_type, b.education_level, b.education_school, b.education_field,
@@ -371,6 +373,27 @@ router.put('/:id', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
+    sendRouteError(res, err);
+  }
+});
+
+const ISTIHDAM_DURUMLARI = new Set(['Aktif', 'Izinli', 'Ayrildi', 'Askida', 'Pasif']);
+
+router.post('/:id/durum', async (req, res) => {
+  try {
+    const mevcut = await getEmployee(req.params.id);
+    if (!mevcut) return res.status(404).json({ hata: 'Personel bulunamadı.' });
+    const hedef = String(req.body?.employment_status || '').trim();
+    if (!ISTIHDAM_DURUMLARI.has(hedef)) {
+      return res.status(400).json({ hata: 'Geçersiz istihdam durumu.' });
+    }
+    const pasif = hedef === 'Ayrildi' || hedef === 'Pasif';
+    await pool.query(
+      `UPDATE hr_employees SET employment_status=$2, is_active=$3, updated_at=CURRENT_TIMESTAMP WHERE id=$1`,
+      [mevcut.id, hedef, !pasif],
+    );
+    res.json(await getEmployee(mevcut.id));
+  } catch (err) {
     sendRouteError(res, err);
   }
 });

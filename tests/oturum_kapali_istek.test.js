@@ -6,6 +6,7 @@ const { describe, it, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('./helpers/app');
 const oturum = require('../src/services/oturumService');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('Kapalı oturum ve oturumsuz istek', () => {
   let pool;

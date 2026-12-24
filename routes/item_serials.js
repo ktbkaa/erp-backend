@@ -4,6 +4,7 @@ const pool = require('../db');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 
 router.get('/', async (req, res, next) => {
   try {
@@ -57,15 +58,17 @@ router.post('/', async (req, res, next) => {
 router.put('/:id', async (req, res, next) => {
   try {
     const { status, warehouse_id, lot_id } = req.body || {};
+    const mevcut = await pool.query('SELECT status FROM item_serials WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Seri bulunamadı.' });
+    assertPutDurumSabit(mevcut.rows[0].status, { status });
     const r = await pool.query(
       `
       UPDATE item_serials SET
-        status = COALESCE($2, status),
-        warehouse_id = COALESCE($3, warehouse_id),
-        lot_id = COALESCE($4, lot_id)
+        warehouse_id = COALESCE($2, warehouse_id),
+        lot_id = COALESCE($3, lot_id)
       WHERE id=$1 RETURNING *
       `,
-      [req.params.id, status, warehouse_id, lot_id]
+      [req.params.id, warehouse_id, lot_id]
     );
     if (!r.rows[0]) return res.status(404).json({ hata: 'Seri bulunamadı.' });
     res.json(r.rows[0]);

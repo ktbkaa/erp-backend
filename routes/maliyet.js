@@ -106,7 +106,7 @@ router.get('/calismalar', async (req, res) => {
     const companyId = firmaZorunlu(req, res);
     if (!companyId) return;
     const r = await pool.query(
-      `SELECT * FROM cost_calculation_runs WHERE company_id=$1 ORDER BY id DESC LIMIT 500`,
+      `SELECT * FROM cost_calculation_runs WHERE company_id=$1 ORDER BY id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
       [companyId],
     );
     res.json(r.rows);
@@ -238,7 +238,7 @@ router.get('/izleme', async (req, res) => {
        LEFT JOIN warehouses w ON w.id=h.warehouse_id
        WHERE ${where.join(' AND ')}
        ORDER BY h.movement_date, h.id, s.id
-       LIMIT 5000`,
+       ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 5000')}`,
       params,
     );
     res.json(r.rows);

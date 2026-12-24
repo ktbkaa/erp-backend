@@ -29,7 +29,8 @@ const {
 } = require('../src/utils/belgeAlanlari');
 
 const { companyIdFromReq, assertCompanyRecord, andCompany, andCompanyViaPlant, andItemCompany, andPartnerCompany } = require('../src/utils/firmaScope');
-const { belgeGuncellemeKontrol, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { belgeGuncellemeKontrol, belgeDurumGecisi, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 /** ATP: kullanılabilir stok (fiziksel − rezerv) vs sipariş kalemleri (REQ-SAL-008 / INV-004) */
 async function checkAtp(clientOrPool, kalemler, { sert = null, depoId = null } = {}) {
@@ -393,6 +394,7 @@ router.put('/:id', async (req, res) => {
                 err.status = 404;
                 throw err;
             }
+            assertPutDurumSabit(mevcut.rows[0].status, req.body);
             const kilit = await belgeGuncellemeKontrol(client, 'sales_orders', Number(req.params.id), req.body, { req });
             if (kilit.uygulandi) return Number(req.params.id);
 
@@ -463,14 +465,6 @@ router.put('/:id', async (req, res) => {
             if (order_type != null && order_type !== '') extras.order_type = order_type;
             const oncekiDurum = mevcut.rows[0].status;
             let onayaGonder = false;
-            if (status != null && status !== '') {
-                if (status === 'Onayli' && !['Onayli', 'OnayBekliyor'].includes(oncekiDurum)) {
-                    onayaGonder = true;
-                } else {
-                    await assertManualStatusChange(client, 'SATIS_SIPARIS', mevcut.rows[0], status);
-                    extras.status = status;
-                }
-            }
             if (extras.subtotal == null && Array.isArray(kalemler)) extras.subtotal = toplam;
             if (extras.grand_total == null && Array.isArray(kalemler)) extras.grand_total = toplam;
             if (extras.company_id == null) {
@@ -734,6 +728,7 @@ router.post('/:id/onayla', async (req, res) => {
             await pool.query(`UPDATE sales_orders SET status='OnayBekliyor' WHERE id=$1`, [siparis.id]);
             return res.json({ ...(await getOrder(siparis.id)), onay_bekliyor: true, kod: 'KREDI_LIMITI_ASILDI', detay: kredi.detay });
         }
+        let onayKayit = null;
         await withTransaction(pool, async (client) => {
             const kapi = await submitForApproval(client, {
                 documentTypeCode: 'SATIS_SIPARIS',
@@ -741,17 +736,41 @@ router.post('/:id/onayla', async (req, res) => {
                 user: await requestUser(client, req),
                 fromStatuses: [siparis.status],
             });
-            if (!kapi.gated) {
+            if (kapi.gated) onayKayit = kapi.record;
+            else {
                 await client.query(`UPDATE sales_orders SET status='Onayli', updated_at=NOW() WHERE id=$1`, [siparis.id]);
             }
         });
-        res.json(await getOrder(siparis.id));
+        const row = await getOrder(siparis.id);
+        res.json(onayKayit ? { ...row, onay_bekliyor: true, onay_kayit: onayKayit } : row);
     } catch (err) {
         res.status(err.status || 500).json({ hata: err.message, kod: err.code, detay: err.detay });
     }
 });
 
 /** POST /sales_orders/:id/iptal — silme yerine iptal (rezervasyonlar çözülür) */
+router.post('/:id/taslak', async (req, res) => {
+    try {
+        const sonuc = await withTransaction(pool, (client) => belgeDurumGecisi(client, 'sales_orders', Number(req.params.id), 'Taslak', { req }));
+        if (!sonuc) return res.status(404).json({ hata: 'Sipariş bulunamadı.' });
+        res.json(await getOrder(req.params.id));
+    } catch (err) {
+        if (kilitHatasiYanit(res, err, req)) return;
+        sendRouteError(res, err);
+    }
+});
+
+router.post('/:id/kapat', async (req, res) => {
+    try {
+        const sonuc = await withTransaction(pool, (client) => belgeDurumGecisi(client, 'sales_orders', Number(req.params.id), 'Kapali', { req }));
+        if (!sonuc) return res.status(404).json({ hata: 'Sipariş bulunamadı.' });
+        res.json(await getOrder(req.params.id));
+    } catch (err) {
+        if (kilitHatasiYanit(res, err, req)) return;
+        sendRouteError(res, err);
+    }
+});
+
 router.post('/:id/iptal', async (req, res) => {
     try {
         const firmaId = companyIdFromReq(req);

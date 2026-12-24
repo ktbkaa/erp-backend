@@ -124,6 +124,8 @@ const SPECS = {
   '/kk-emirleri': doc('qc_orders', { warehouse: W }),
   '/kk-uygunsuzluklar': doc('qc_nonconformances'),
   '/kk-capa': doc('qc_capa'),
+  '/kk-kalite/cihazlar': doc('qc_instruments'),
+  '/kk-kalite/kalibrasyonlar': doc('qc_calibrations'),
   '/transfer-emirleri': doc('transfer_orders', { plant: P, warehouse: 'source_warehouse_id' }),
   '/sayim-belgeleri': doc('inventory_counts', { plant: P, warehouse: W }),
   '/crm-adaylar': doc('crm_leads'),
@@ -165,7 +167,7 @@ const SPECS = {
   '/prj-automations': doc('prj_automations'),
 };
 
-const PATH_RE = /^(\/[^/]+)\/(\d+)(?:\/|$)/;
+const PATH_RE = /^(\/kk-kalite\/(?:cihazlar|kalibrasyonlar)|\/[^/]+)\/(\d+)(?:\/|$)/;
 
 function notInScope(res) {
   return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });

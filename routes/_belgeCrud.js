@@ -7,7 +7,8 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { directSql, kayitKapsamParam } = require('../src/middleware/firmaKayitKapsami');
-const { KURALLAR, belgeGuncellemeKontrol, belgeSil, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { KURALLAR, belgeGuncellemeKontrol, belgeDurumGecisi, belgeSil, belgeIptal, kilitHatasiYanit } = require('../src/services/belgeKilitService');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 
 function createDocumentRouter(cfg) {
@@ -181,7 +182,7 @@ function createDocumentRouter(cfg) {
             }
             const id = await withTransaction(pool, async (client) => {
                 const mevcut = await client.query(
-                    `SELECT id FROM ${table} WHERE id=$1 FOR UPDATE`,
+                    `SELECT id, status FROM ${table} WHERE id=$1 FOR UPDATE`,
                     [req.params.id]
                 );
                 if (!mevcut.rows[0]) {
@@ -189,6 +190,7 @@ function createDocumentRouter(cfg) {
                     e.status = 404;
                     throw e;
                 }
+                assertPutDurumSabit(mevcut.rows[0].status, req.body);
                 if (kilitli) {
                     const kilit = await belgeGuncellemeKontrol(client, table, Number(req.params.id), req.body, { req });
                     if (kilit.uygulandi) return Number(req.params.id);
@@ -200,7 +202,6 @@ function createDocumentRouter(cfg) {
                     sets.push(`${col}=$${params.length}`);
                 };
                 if (description !== undefined) add('description', description);
-                if (status) add('status', status);
                 if (requireCari && partner_id) add('partner_id', partner_id);
                 const handled = new Set(['description', 'status', 'partner_id']);
                 for (const f of extraFields) {
@@ -242,6 +243,73 @@ function createDocumentRouter(cfg) {
                             kod: 'ERR-FK-23503',
                         });
                     }
+            sendRouteError(res, err);
+        }
+    });
+
+    if (cfg.onayKaynak && cfg.onayHedef) {
+        router.post('/:id/onayla', async (req, res) => {
+            try {
+                const id = Number(req.params.id);
+                const sonuc = await withTransaction(pool, async (client) => {
+                    const mevcut = await client.query(`SELECT * FROM ${table} WHERE id=$1 FOR UPDATE`, [id]);
+                    if (!mevcut.rows[0]) return { yok: true };
+                    if (!cfg.onayKaynak.includes(String(mevcut.rows[0].status || ''))) {
+                        const err = new Error(`${notFound.replace(' bulunamadı.', '')} onaylanamaz (durum: ${mevcut.rows[0].status}).`);
+                        err.status = 409;
+                        throw err;
+                    }
+                    if (kilitli) {
+                        await belgeDurumGecisi(client, table, id, cfg.onayHedef, { req });
+                        return { id };
+                    }
+                    await client.query(`UPDATE ${table} SET status=$2 WHERE id=$1`, [id, cfg.onayHedef]);
+                    return { id };
+                });
+                if (sonuc.yok) return res.status(404).json({ hata: notFound });
+                res.json(await fetchById(sonuc.id));
+            } catch (err) {
+                if (kilitHatasiYanit(res, err, req)) return;
+                sendRouteError(res, err);
+            }
+        });
+    }
+
+    if (kilitli) {
+        router.post('/:id/taslak', async (req, res) => {
+            try {
+                const id = Number(req.params.id);
+                const taslakHedef = (cfg.allowedDurum || []).includes('Taslak') ? 'Taslak' : 'Acik';
+                const sonuc = await withTransaction(pool, (client) => belgeDurumGecisi(client, table, id, taslakHedef, { req }));
+                if (!sonuc) return res.status(404).json({ hata: notFound });
+                res.json(await fetchById(id));
+            } catch (err) {
+                if (kilitHatasiYanit(res, err, req)) return;
+                sendRouteError(res, err);
+            }
+        });
+    }
+
+    router.post('/:id/iptal', async (req, res) => {
+        try {
+            const id = Number(req.params.id);
+            if (kilitli) {
+                const iptal = await withTransaction(pool, (client) => belgeIptal(client, table, id, { req }));
+                if (!iptal) return res.status(404).json({ hata: notFound });
+                return res.json(await fetchById(id));
+            }
+            const mevcut = await pool.query(`SELECT id, status FROM ${table} WHERE id=$1`, [id]);
+            if (!mevcut.rows[0]) return res.status(404).json({ hata: notFound });
+            if (String(mevcut.rows[0].status) === 'Iptal') {
+                return res.status(409).json({ hata: 'Belge zaten iptal.', kod: 'BELGE_IPTAL' });
+            }
+            if (allowedDurum && !allowedDurum.includes('Iptal')) {
+                return res.status(409).json({ hata: 'Bu belge tipi iptal edilemez.' });
+            }
+            await pool.query(`UPDATE ${table} SET status='Iptal' WHERE id=$1`, [id]);
+            res.json(await fetchById(id));
+        } catch (err) {
+            if (kilitHatasiYanit(res, err, req)) return;
             sendRouteError(res, err);
         }
     });

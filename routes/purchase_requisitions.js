@@ -8,6 +8,7 @@ const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { assertPermission, reqUserCode } = require('../src/utils/yetki');
 const { epostaKuyrugaAl, gonderBir } = require('../src/services/epostaService');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertPutDurumSabit } = require('../src/utils/putDurum');
 
 const TALEP_BASLIK_KEYS = [
   'plant_id', 'description', 'supplier_partner_id', 'company_id', 'status',
@@ -231,7 +232,7 @@ router.put('/:id', async (req, res) => {
 
     const id = await withTransaction(pool, async (client) => {
       const mevcut = await client.query(
-        'SELECT id FROM purchase_requisitions WHERE id=$1 FOR UPDATE',
+        'SELECT id, status FROM purchase_requisitions WHERE id=$1 FOR UPDATE',
         [req.params.id]
       );
       if (!mevcut.rows[0]) {
@@ -239,6 +240,7 @@ router.put('/:id', async (req, res) => {
         err.status = 404;
         throw err;
       }
+      assertPutDurumSabit(mevcut.rows[0].status, body);
       await client.query(
         `UPDATE purchase_requisitions SET
             description = COALESCE($2, description),
@@ -258,7 +260,7 @@ router.put('/:id', async (req, res) => {
          WHERE id = $1`,
         [
           req.params.id,
-          p.description ?? null, p.status || null, p.plant_id || null,
+          p.description ?? null, null, p.plant_id || null,
           p.supplier_partner_id || null, p.warehouse_id || null, p.project_code || null, p.region || null,
           p.target_delivery_date || null, p.requisition_date || null,
           p.currency_code || null, p.exchange_rate ?? null, p.rate_type || null, p.internal_note ?? null,
@@ -377,6 +379,26 @@ router.post('/:id/onayla', async (req, res) => {
                     kod: 'ERR-FK-23503',
                 });
             }
+    sendRouteError(res, err);
+  }
+});
+
+router.post('/:id/iptal', async (req, res) => {
+  try {
+    const r = await pool.query(
+      `UPDATE purchase_requisitions
+          SET status='Iptal'
+        WHERE id=$1 AND status IN ('Acik', 'Onayli')
+        RETURNING id`,
+      [req.params.id],
+    );
+    if (!r.rows[0]) {
+      const mevcut = await pool.query('SELECT status FROM purchase_requisitions WHERE id=$1', [req.params.id]);
+      if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Talep bulunamadı.' });
+      return res.status(409).json({ hata: `Talep iptal edilemez (durum: ${mevcut.rows[0].status}).`, kod: 'TALEP_IPTAL_YOK' });
+    }
+    res.json(await getRequisition(req.params.id));
+  } catch (err) {
     sendRouteError(res, err);
   }
 });

@@ -166,12 +166,14 @@ describe('satış onay kapısı', () => {
     orderIds.push(created.json.id);
     assert.equal(created.json.status, 'Taslak');
 
-    const put = await request(app, 'PUT', `/sales_orders/${created.json.id}`, { headers: headers(), body: { status: 'Onayli' } });
-    assert.equal(put.status, 200, put.text);
-    assert.equal(put.json.status, 'OnayBekliyor');
-    assert.equal(put.json.onay_bekliyor, true);
+    const putDurum = await request(app, 'PUT', `/sales_orders/${created.json.id}`, { headers: headers(), body: { status: 'Onayli' } });
+    assert.equal(putDurum.status, 409, putDurum.text);
+    const onayla = await request(app, 'POST', `/sales_orders/${created.json.id}/onayla`, { headers: headers() });
+    assert.equal(onayla.status, 200, onayla.text);
+    assert.equal(onayla.json.status, 'OnayBekliyor');
+    assert.equal(onayla.json.onay_bekliyor, true);
 
-    const red = await request(app, 'POST', `/onay-kayitlari/${put.json.onay_kayit.id}/reddet`, {
+    const red = await request(app, 'POST', `/onay-kayitlari/${onayla.json.onay_kayit.id}/reddet`, {
       headers: headers(), body: { notes: 'fiyat hatalı' },
     });
     assert.equal(red.status, 200, red.text);

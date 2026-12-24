@@ -8,6 +8,7 @@ const { request } = require('./helpers/app');
 const { fieldNote, fieldColumn, normalizeNumericDefault, extractScreens } = require('../scripts/doc/ui-db-sozluk');
 const fs = require('fs');
 const path = require('path');
+require('./helpers/testVeriTemizligi').kur();
 
 function buildApp() {
   const { authOptional, authRequired } = require('../src/middleware/authJwt');

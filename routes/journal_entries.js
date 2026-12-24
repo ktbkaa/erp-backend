@@ -46,7 +46,7 @@ router.get('/', async (req, res) => {
       SELECT id FROM journal_entries
       WHERE ($1::int IS NULL OR company_id=$1)
       ORDER BY id DESC
-      LIMIT 500
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
       `,
       [firmaId]
     );

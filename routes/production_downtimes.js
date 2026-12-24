@@ -14,7 +14,7 @@ router.get('/', async (req, res) => {
             where.push(`d.company_id = $${params.length}`);
         }
         const r = await pool.query(
-            `SELECT d.* FROM production_downtimes d WHERE ${where.join(' AND ')} ORDER BY d.id DESC LIMIT 500`,
+            `SELECT d.* FROM production_downtimes d WHERE ${where.join(' AND ')} ORDER BY d.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
             params,
         );
         res.json(r.rows);

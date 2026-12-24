@@ -137,7 +137,7 @@ router.get('/calendar', async (req, res, next) => {
       LEFT JOIN prj_work_item_statuses s ON s.id = w.status_id
       ${where}
       ORDER BY w.plan_end_date
-      LIMIT 500
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
       `,
       params
     );
@@ -185,7 +185,7 @@ router.get('/backlog', async (req, res, next) => {
         AND COALESCE(s.is_done,FALSE)=FALSE
         AND COALESCE(s.is_cancelled,FALSE)=FALSE
       ORDER BY p.id DESC, w.backlog_rank NULLS LAST, pr.rank_no NULLS LAST, w.id
-      LIMIT 500
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
       `,
       [projectId, firmaId]
     );

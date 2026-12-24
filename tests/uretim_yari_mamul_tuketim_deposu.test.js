@@ -8,6 +8,7 @@ const assert = require('node:assert/strict');
 const { createApp, request } = require('./helpers/app');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { createStockMovement } = require('../src/services/stokHareketService');
+require('./helpers/testVeriTemizligi').kur();
 
 describe('üretim: yarı mamul tüketimi WIP deposundan düşer', () => {
   let app;

@@ -79,6 +79,7 @@ app.use(firmaKayitKapsami());
 app.use(require('./src/middleware/oturumTakip').oturumTakip);
 app.use(require('./src/middleware/traceIzle').traceIzle);
 app.use(require('./src/middleware/sayfalama').sayfalama);
+app.use(require('./src/middleware/listeSuzgec').listeSuzgec);
 
 app.use('/companies', require('./routes/companies'));
 app.use('/is-yerleri', require('./routes/plants'));

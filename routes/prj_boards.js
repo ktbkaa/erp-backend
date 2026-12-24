@@ -58,7 +58,7 @@ router.get('/', async (req, res, next) => {
       const projects = await pool.query(
         `SELECT p.id, p.project_code, p.project_name, p.percent_complete
          FROM projects p ${where}
-         ORDER BY p.id DESC LIMIT 100`,
+         ORDER BY p.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 100')}`,
         params
       );
       return res.json({
@@ -157,6 +157,7 @@ router.post('/move', async (req, res, next) => {
       toStatusId: to_status_id,
       note: 'board-move',
       userId: req.user?.id,
+      requireTransition: true,
     });
     if (board_rank != null) {
       await pool.query(`UPDATE work_items SET board_rank=$2 WHERE id=$1`, [work_item_id, board_rank]);

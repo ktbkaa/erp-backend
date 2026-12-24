@@ -76,7 +76,7 @@ router.get('/', async (req, res, next) => {
       LEFT JOIN warehouses d ON d.id = r.warehouse_id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
       ORDER BY r.id DESC
-      LIMIT 500
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
       `,
       params
     );

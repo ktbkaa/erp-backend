@@ -5,6 +5,7 @@ const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { durumGecis, assertPutDurumSabit } = require('../src/utils/durumGecis');
 
 async function getLead(id) {
     const a = await pool.query(
@@ -156,6 +157,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
     try {
         const b = req.body;
+        const mevcut = await pool.query('SELECT status FROM crm_leads WHERE id=$1', [req.params.id]);
+        if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Müşteri adayı bulunamadı.' });
+        assertPutDurumSabit(mevcut.rows[0].status, b);
         const allowed = ['Yeni', 'Nitelikli', 'Kazanildi', 'Kaybedildi', 'Donusturuldu'];
         if (b.status && !allowed.includes(b.status)) {
             return res.status(400).json({ hata: `Geçersiz durum: ${b.status}` });
@@ -186,7 +190,7 @@ router.put('/:id', async (req, res) => {
             WHERE id=$1 RETURNING id
             `,
             [
-                req.params.id, b.lead_name || null, b.status || null, b.owner_id || null,
+                req.params.id, b.lead_name || null, null, b.owner_id || null,
                 b.rating ?? null, b.preference_reason ?? null, b.lead_source ?? null,
                 b.priority ?? null, b.phone ?? null, b.mobile_phone ?? null, b.email ?? null,
                 b.website ?? null, b.fax ?? null, b.address ?? null, b.province ?? null,
@@ -296,6 +300,23 @@ router.post('/:id/cariye-donustur', async (req, res) => {
         res.status(400).json({ hata: err.message });
     }
 });
+
+async function adayGecis(req, res, hedef) {
+    try {
+        await durumGecis(pool, {
+            table: 'crm_leads',
+            id: req.params.id,
+            hedef,
+            izin: { Nitelikli: ['Yeni'], Kaybedildi: ['Yeni', 'Nitelikli'] },
+            notFound: 'Müşteri adayı bulunamadı.',
+        });
+        res.json(await getLead(req.params.id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+}
+router.post('/:id/nitelikli', (req, res) => adayGecis(req, res, 'Nitelikli'));
+router.post('/:id/kaybedildi', (req, res) => adayGecis(req, res, 'Kaybedildi'));
 
 router.delete('/:id', async (req, res) => {
     try {

@@ -43,6 +43,17 @@ describe('meta ekran tablolari', () => {
     assert.equal(res.json.columnName, 'partner_id');
   });
 
+  it('sayfa sorguları liste ucu ekranları döner', async () => {
+    const res = await request(app, 'GET', '/meta/sorgular');
+    assert.equal(res.status, 200);
+    assert.ok(Array.isArray(res.json));
+    assert.ok(res.json.length >= 120);
+    assert.ok(res.json.some((s) => s.screenId === 'stok-karti' && s.endpoint === '/items'));
+    const detay = await request(app, 'GET', '/meta/sorgular/stok-karti');
+    assert.equal(detay.status, 200);
+    assert.equal(detay.json.screenId, 'stok-karti');
+  });
+
   it('audit-log table_name queryParam kabul eder', async () => {
     const res = await request(app, 'GET', '/audit-log?table_name=sales_orders&limit=5');
     assert.equal(res.status, 200);

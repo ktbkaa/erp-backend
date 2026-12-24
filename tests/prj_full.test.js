@@ -49,7 +49,7 @@ describe('prj full stages 4-7', () => {
         headers,
         body: { work_item_id: card.id, to_status_id: todoCol.status_id },
       });
-      assert.ok(mv.status === 200 || mv.status === 400, JSON.stringify(mv.json));
+      assert.ok(mv.status === 200 || mv.status === 400 || mv.status === 409, JSON.stringify(mv.json));
     }
   });
 
@@ -158,6 +158,12 @@ describe('prj full stages 4-7', () => {
       headers,
       body: { project_id: p2.json.id, parent_id: parent.json.id, title: 'TEST_ child open' },
     });
+    const inProg = await pool.query(`SELECT id FROM prj_work_item_statuses WHERE status_code='IN_PROGRESS'`);
+    const started = await request(app, 'POST', `/prj-workflows/work-items/${parent.json.id}/transition`, {
+      headers,
+      body: { to_status_id: inProg.rows[0].id },
+    });
+    assert.equal(started.status, 200, JSON.stringify(started.json));
     const doneSt = await pool.query(`SELECT id FROM prj_work_item_statuses WHERE status_code='DONE'`);
     const tr = await request(app, 'POST', `/prj-workflows/work-items/${parent.json.id}/transition`, {
       headers,

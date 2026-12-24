@@ -25,7 +25,7 @@ router.get('/', async (req, res) => {
             `
             SELECT * FROM email_dispatches
             ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-            ORDER BY id DESC LIMIT 500
+            ORDER BY id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}
             `,
             params
         );

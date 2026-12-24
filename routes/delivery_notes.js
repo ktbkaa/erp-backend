@@ -20,6 +20,7 @@ const { allocateConsumptionLots } = require('../src/services/partiService');
 const { documentHtml } = require('../src/services/belgePdfService');
 const eBelge = require('../src/services/eBelgeAdapterService');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { assertPutDurumSabit, assertPutAlanSabit } = require('../src/utils/putDurum');
 const {
     pickFields,
     appendInsert,
@@ -764,18 +765,25 @@ router.put('/:id', async (req, res) => {
                 e.status = 404;
                 throw e;
             }
+            assertPutDurumSabit(mevcut.rows[0].status, body);
+            assertPutAlanSabit(mevcut.rows[0].invoice_status, body, 'invoice_status', 'Fatura durumu');
+            assertPutAlanSabit(mevcut.rows[0].e_document_status, body, 'e_document_status', 'e-Belge durumu');
             const kilit = await belgeGuncellemeKontrol(client, 'delivery_notes', Number(req.params.id), body, { req });
             if (kilit.uygulandi) return Number(req.params.id);
             const m = mevcut.rows[0];
             const merged = {
                 ...m,
                 ...body,
+                status: m.status,
                 partner_id: body.partner_id != null ? body.partner_id : m.partner_id,
                 warehouse_id: body.warehouse_id != null ? body.warehouse_id : m.warehouse_id,
             };
             const { kaynakTip, kaynakId } = headerSource(merged);
             const stamped = {
                 ...merged,
+                status: m.status,
+                invoice_status: m.invoice_status,
+                e_document_status: m.e_document_status,
                 company_id: merged.company_id || resolveDocumentCompanyId(req, body) || m.company_id,
                 _firmaId: merged.company_id || resolveDocumentCompanyId(req, body) || m.company_id,
             };

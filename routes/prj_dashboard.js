@@ -27,7 +27,7 @@ router.get('/overview', async (req, res, next) => {
         LEFT JOIN prj_project_types t ON t.id=p.type_id
         ${where}
         ORDER BY p.id DESC
-        LIMIT 200
+        ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}
         `,
         params
       );
@@ -182,7 +182,7 @@ router.get('/portfolio', async (req, res, next) => {
       LEFT JOIN prj_project_types t ON t.id=p.type_id
       ${where}
       ORDER BY p.id DESC
-      LIMIT 200
+      ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 200')}
       `,
       params
     );

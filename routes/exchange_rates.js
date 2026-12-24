@@ -130,7 +130,7 @@ router.get('/', async (req, res, next) => {
     }
     const r = await pool.query(
       `SELECT * FROM exchange_rates WHERE ${where.join(' AND ')}
-       ORDER BY rate_date DESC, source_currency LIMIT 500`,
+       ORDER BY rate_date DESC, source_currency ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
       params
     );
     res.json(r.rows);

@@ -7,6 +7,7 @@ const pool = require('../db');
 const { companyIdFromReq, requireCompanyRecord } = require('../src/utils/firmaScope');
 const { nextDocumentNo } = require('../src/utils/belgeNo');
 const { sendRouteError } = require('../src/middleware/errorHandler');
+const { durumGecis, assertPutDurumSabit } = require('../src/utils/durumGecis');
 
 router.get('/', async (req, res) => {
   try {
@@ -32,7 +33,7 @@ router.get('/', async (req, res) => {
       LEFT JOIN work_centers w ON w.id = m.work_center_id
       LEFT JOIN plants p ON p.id = m.plant_id
       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
-      ORDER BY m.id DESC LIMIT 300
+      ORDER BY m.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 300')}
       `,
       params,
     );
@@ -78,22 +79,47 @@ router.post('/', async (req, res) => {
 router.put('/:id', requireCompanyRecord('maintenance_orders'), async (req, res) => {
   try {
     const b = req.body || {};
+    const mevcut = await pool.query('SELECT status FROM maintenance_orders WHERE id=$1', [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Bakım emri bulunamadı.' });
+    assertPutDurumSabit(mevcut.rows[0].status, b);
     const r = await pool.query(
       `UPDATE maintenance_orders SET
-        status=COALESCE($2, status),
-        priority=COALESCE($3, priority),
-        due_date=COALESCE($4, due_date),
-        description=COALESCE($5, description),
-        resolution_notes=COALESCE($6, resolution_notes),
-        completed_at=CASE WHEN $2 IN ('Tamam','Kapali') THEN COALESCE(completed_at, NOW()) ELSE completed_at END,
+        priority=COALESCE($2, priority),
+        due_date=COALESCE($3, due_date),
+        description=COALESCE($4, description),
+        resolution_notes=COALESCE($5, resolution_notes),
         updated_at=NOW()
        WHERE id=$1 RETURNING *`,
-      [req.params.id, b.status, b.priority, b.due_date, b.description, b.resolution_notes],
+      [req.params.id, b.priority, b.due_date, b.description, b.resolution_notes],
     );
     if (!r.rows[0]) return res.status(404).json({ hata: 'Bakım emri bulunamadı.' });
     res.json(r.rows[0]);
   } catch (err) {
-    res.status(400).json({ hata: err.message });
+    sendRouteError(res, err);
+  }
+});
+
+router.post('/:id/devam', requireCompanyRecord('maintenance_orders'), async (req, res) => {
+  try {
+    const row = await durumGecis(pool, {
+      table: 'maintenance_orders', id: req.params.id, hedef: 'Devam',
+      izin: { Devam: ['Acik'] }, notFound: 'Bakım emri bulunamadı.',
+    });
+    res.json(row);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+router.post('/:id/iptal', requireCompanyRecord('maintenance_orders'), async (req, res) => {
+  try {
+    const row = await durumGecis(pool, {
+      table: 'maintenance_orders', id: req.params.id, hedef: 'Iptal',
+      izin: { Iptal: ['Acik', 'Devam'] }, notFound: 'Bakım emri bulunamadı.',
+    });
+    res.json(row);
+  } catch (err) {
+    sendRouteError(res, err);
   }
 });
 

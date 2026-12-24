@@ -179,7 +179,7 @@ function analyzeTrace(events = []) {
   const failedSql = ordered.find((e) => e.event_type === 'SQL' && (e.error_code || e.severity === 'hata' || e.severity === 'kritik'));
   const table = failedSql ? (failedSql.table_name || tableFromSql(failedSql.sql_text)) : null;
   const flow = ordered
-    .filter((e) => ['UI', 'API', 'SERVICE', 'SQL', 'TX_BEGIN', 'TX_COMMIT', 'TX_ROLLBACK'].includes(e.event_type))
+    .filter((e) => ['UI', 'API', 'SERVICE', 'SAYFA', 'HATA', 'SQL', 'TX_BEGIN', 'TX_COMMIT', 'TX_ROLLBACK'].includes(e.event_type))
     .slice(0, 40)
     .map((e) => e.user_action || e.endpoint || e.service_name || e.sql_command || e.event_type);
   const critical = errors.filter((e) => (e.severity === 'kritik') || classifyError(e).onem === 'kritik').length;

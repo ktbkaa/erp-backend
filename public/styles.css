@@ -7697,6 +7697,31 @@ html .screen-view > .action-bar { align-self: start; }
   }
 }
 
+.trace-script-page {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-1, #fff);
+  color: var(--ink);
+}
+.trace-script-body { flex: 1; overflow: auto; padding: 1rem 1.15rem 1.25rem; display: grid; gap: 0.75rem; }
+.trace-script-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.35rem; font-size: 0.86rem; }
+.trace-script-step.is-bad { color: var(--danger); }
+.trace-script-sinif { display: inline-block; min-width: 4.5rem; font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+.trace-script-text {
+  width: 100%;
+  min-height: 16rem;
+  font: 0.82rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.55rem;
+  background: var(--surface-secondary, #f3f6fa);
+  color: var(--ink);
+  resize: vertical;
+}
+
 /* Trace inceleme penceresi */
 .trace-dlg .trace-card {
   position: relative;

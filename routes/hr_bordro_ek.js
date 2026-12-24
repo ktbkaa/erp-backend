@@ -287,7 +287,11 @@ router.get('/puantaj-ozet', async (req, res) => {
 router.get('/puantaj-ozet/:id', async (req, res) => {
   try {
     const r = await pool.query(
-      `SELECT t.*, e.employee_no, e.first_name, e.last_name FROM hr_timesheets t JOIN hr_employees e ON e.id=t.employee_id WHERE t.id=$1`, [req.params.id],
+      `SELECT t.*, e.employee_no, e.first_name, e.last_name, p.period_code
+       FROM hr_timesheets t
+       JOIN hr_employees e ON e.id=t.employee_id
+       JOIN hr_payroll_periods p ON p.id=t.period_id
+       WHERE t.id=$1`, [req.params.id],
     );
     if (!r.rows[0]) return res.status(404).json({ hata: 'Puantaj özeti bulunamadı.' });
     res.json(r.rows[0]);
@@ -322,9 +326,48 @@ router.post('/puantaj-ozet/onayla', async (req, res) => {
     res.json(out);
   } catch (err) { hata(res, err); }
 });
+router.post('/puantaj-ozet/:id/onayla', async (req, res) => {
+  try {
+    const f = zorunluFirma(req, res);
+    if (!f) return undefined;
+    const cur = (await pool.query(
+      `SELECT t.id, t.period_id, t.employee_id, t.status, p.company_id, p.status AS ps
+       FROM hr_timesheets t JOIN hr_payroll_periods p ON p.id=t.period_id WHERE t.id=$1`,
+      [req.params.id],
+    )).rows[0];
+    if (!cur) return res.status(404).json({ hata: 'Puantaj özeti bulunamadı.' });
+    if (Number(cur.company_id) !== Number(f)) return res.status(404).json({ hata: 'Puantaj özeti bulunamadı.' });
+    if (['Kesin', 'OdemeAktarildi', 'Muhasebelesti', 'Iptal'].includes(cur.ps)) {
+      return res.status(409).json({ hata: `Dönem durumunda puantaj onaylanamaz: ${cur.ps}` });
+    }
+    const out = await withTransaction(pool, async (client) => onaylaOzetler(client, {
+      periodId: cur.period_id,
+      employeeIds: [cur.employee_id],
+      userCode: reqUserCode(req),
+      force: req.body?.force === true,
+      note: req.body?.note || null,
+    }));
+    const row = (await pool.query(
+      `SELECT t.*, e.employee_no, e.first_name, e.last_name, p.period_code
+       FROM hr_timesheets t
+       JOIN hr_employees e ON e.id=t.employee_id
+       JOIN hr_payroll_periods p ON p.id=t.period_id
+       WHERE t.id=$1`,
+      [req.params.id],
+    )).rows[0];
+    res.json({ ...row, ...out });
+  } catch (err) { hata(res, err); }
+});
+
 router.put('/puantaj-ozet/:id', async (req, res) => {
   try {
     const b = req.body || {};
+    if (b.status != null && b.status !== '') {
+      const mevcut = (await pool.query(`SELECT status FROM hr_timesheets WHERE id=$1`, [req.params.id])).rows[0];
+      if (mevcut && String(b.status) !== String(mevcut.status)) {
+        return res.status(409).json({ hata: 'Puantaj durumu PUT ile değiştirilemez. Onay işlemini kullanın.', kod: 'BELGE_DURUM_GECISI' });
+      }
+    }
     if (!b.override_note) return bad(res, 'Elle düzeltme için override_note (gerekçe) zorunlu.');
     const cols = ['pay_days', 'sgk_days', 'overtime_minutes', 'weekly_rest_work_days', 'holiday_work_days', 'meal_days', 'night_minutes', 'absence_days', 'unpaid_leave_days', 'sick_days'];
     const sets = [];
@@ -812,7 +855,7 @@ function bekleyenListe(statuses, { odemeYok = false, fisYok = false } = {}) {
       const r = await pool.query(
         `SELECT r.id, r.run_no, r.run_type, r.status, r.employee_count, r.total_gross, r.total_net, r.total_employer_cost, r.calculated_at, r.approved_by, r.approved_at,
                 p.period_code
-         FROM hr_payroll_runs r JOIN hr_payroll_periods p ON p.id=r.period_id ${w} ORDER BY r.id DESC LIMIT 500`,
+         FROM hr_payroll_runs r JOIN hr_payroll_periods p ON p.id=r.period_id ${w} ORDER BY r.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 500')}`,
         params,
       );
       res.json(r.rows);
@@ -884,7 +927,7 @@ router.get('/tazminat', async (req, res) => {
               (t.calc_detail->'notice'->>'weeks')::int AS ihbar_hafta, t.notice_amount AS ihbar_brut, t.notice_income_tax AS ihbar_gv, t.notice_stamp_tax AS ihbar_damga,
               (t.calc_detail->'notice'->>'net')::numeric AS ihbar_net, t.unused_leave_days AS izin_gun, t.unused_leave_amount AS izin_brut,
               t.deduction_amount AS kesinti, t.net_settlement AS net_odenecek, t.calc_version
-       FROM hr_terminations t JOIN hr_employees e ON e.id=t.employee_id ${w} ORDER BY t.id DESC LIMIT 1500`,
+       FROM hr_terminations t JOIN hr_employees e ON e.id=t.employee_id ${w} ORDER BY t.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 1500')}`,
       params,
     );
     res.json(r.rows);
