@@ -53,7 +53,7 @@ router.get('/', async (req, res) => {
  * Body: { purchase_order_id, warehouse_id, satirlar?: [{ order_line_id, quantity }] }
  * satirlar yoksa kalan miktarın tamamı alınır.
  */
-router.post('/', async (req, res) => {
+async function createGoodsReceipt(req, res) {
     try {
         const {
             purchase_order_id, warehouse_id, satirlar, company_id,
@@ -414,7 +414,9 @@ router.post('/', async (req, res) => {
     } catch (err) {
         res.status(400).json({ hata: err.message });
     }
-});
+}
+
+router.post('/', createGoodsReceipt);
 
 router.get('/:id', async (req, res) => {
     try {
@@ -741,3 +743,4 @@ router.post('/:id/iade', async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.createGoodsReceipt = createGoodsReceipt;

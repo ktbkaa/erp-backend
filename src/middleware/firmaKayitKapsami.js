@@ -104,6 +104,10 @@ const SPECS = {
   '/mal-kabuller': doc('goods_receipts', { plant: P, warehouse: W }),
   '/giris-kontrolleri': doc('incoming_inspections', { plant: P, warehouse: 'source_warehouse_id' }),
   '/tedarikci-irsaliyeleri': doc('vendor_delivery_notes', { plant: P }),
+  '/fason/siparisler': doc('subcontract_orders', { plant: P }),
+  '/fason/sevkiyatlar': doc('subcontract_shipments'),
+  '/fason/teslimatlar': doc('subcontract_receipts'),
+  '/finans-nakit/hareketler': doc('fin_cash_movements'),
   '/uretim-emirleri': doc('production_orders', { plant: P }),
   '/uretim-planlari': doc('production_plans'),
   '/is-takvimleri': doc('work_calendars'),
@@ -167,7 +171,7 @@ const SPECS = {
   '/prj-automations': doc('prj_automations'),
 };
 
-const PATH_RE = /^(\/kk-kalite\/(?:cihazlar|kalibrasyonlar)|\/[^/]+)\/(\d+)(?:\/|$)/;
+const PATH_RE = /^(\/kk-kalite\/(?:cihazlar|kalibrasyonlar)|\/fason\/(?:sevkiyatlar|teslimatlar|siparisler)|\/finans-nakit\/hareketler|\/[^/]+)\/(\d+)(?:\/|$)/;
 
 function notInScope(res) {
   return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });

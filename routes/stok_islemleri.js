@@ -4,7 +4,13 @@ const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 const { withTransaction } = require('../src/utils/withTransaction');
-const { postStockTransaction, loadTransaction, approveStockTransaction } = require('../src/services/stockLedgerService');
+const {
+  postStockTransaction,
+  loadTransaction,
+  approveStockTransaction,
+  cancelStockTransaction,
+  presentTransaction,
+} = require('../src/services/stockLedgerService');
 const { moveContainerAtomic } = require('../src/services/ambalajService');
 
 function firmaZorunlu(req, res) {
@@ -17,7 +23,13 @@ function firmaZorunlu(req, res) {
 }
 
 function userCode(req) {
-  return req.user?.user_code || req.headers['x-kullanici-kodu'] || null;
+  return req.user?.user_code || null;
+}
+
+function txStatus(body, fallback) {
+  const raw = String(body?.status || fallback || 'APPROVED').toUpperCase();
+  if (raw === 'DRAFT' || raw === 'TASLAK') return 'DRAFT';
+  return 'APPROVED';
 }
 
 router.get('/', async (req, res) => {
@@ -55,7 +67,7 @@ router.get('/:id', async (req, res) => {
     if (!tx || Number(tx.header.company_id) !== companyId) {
       return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
     }
-    res.json(tx);
+    res.json(presentTransaction(tx, { ui: true }));
   } catch (err) {
     sendRouteError(res, err);
   }
@@ -116,13 +128,13 @@ router.post('/transfer', async (req, res) => {
       movementType: 'TRANSFER',
       sourceWarehouseId: Number(b.source_warehouse_id),
       targetWarehouseId: Number(b.target_warehouse_id),
-      status: b.status || 'APPROVED',
+      status: txStatus(b, 'APPROVED'),
       description: b.description,
       userCode: userCode(req),
       idempotencyKey: b.idempotency_key || null,
       lines,
     }));
-    res.status(201).json(result);
+    res.status(201).json(presentTransaction(result));
   } catch (err) {
     sendRouteError(res, err);
   }
@@ -134,8 +146,14 @@ router.post('/donusturme', async (req, res) => {
     if (!companyId) return;
     const b = req.body || {};
     const warehouseId = Number(b.warehouse_id);
+    const outputs = b.outputs || b.cikanlar || [];
+    const inputs = b.inputs || b.girenler || [];
+    if (!warehouseId) return res.status(400).json({ hata: 'Depo zorunlu.', kod: 'DEPO_ZORUNLU' });
+    if (!outputs.length || !inputs.length) {
+      return res.status(400).json({ hata: 'Dönüştürme için çıkan ve giren stok satırı zorunlu.', kod: 'SATIR_YOK' });
+    }
     const lines = [];
-    for (const s of (b.outputs || b.cikanlar || [])) {
+    for (const s of outputs) {
       lines.push({
         direction: 'OUT',
         item_id: s.item_id,
@@ -147,7 +165,7 @@ router.post('/donusturme', async (req, res) => {
         unit_cost: s.unit_cost,
       });
     }
-    for (const s of (b.inputs || b.girenler || [])) {
+    for (const s of inputs) {
       lines.push({
         direction: 'IN',
         item_id: s.item_id,
@@ -164,13 +182,13 @@ router.post('/donusturme', async (req, res) => {
       movementType: 'CONVERSION',
       sourceWarehouseId: warehouseId,
       targetWarehouseId: warehouseId,
-      status: b.status || 'APPROVED',
+      status: txStatus(b, 'APPROVED'),
       description: b.description,
       userCode: userCode(req),
       idempotencyKey: b.idempotency_key || null,
       lines,
     }));
-    res.status(201).json(result);
+    res.status(201).json(presentTransaction(result));
   } catch (err) {
     sendRouteError(res, err);
   }
@@ -190,10 +208,47 @@ router.post('/:id/onayla', async (req, res) => {
       }
       return approveStockTransaction(client, Number(req.params.id), { userCode: userCode(req) });
     });
-    res.json(result);
+    res.json(presentTransaction(result));
   } catch (err) {
     sendRouteError(res, err);
   }
+});
+
+router.post('/:id/iptal', async (req, res) => {
+  try {
+    const companyId = firmaZorunlu(req, res);
+    if (!companyId) return;
+    const result = await withTransaction(pool, async (client) => {
+      const cur = await loadTransaction(client, Number(req.params.id));
+      if (!cur || Number(cur.header.company_id) !== companyId) {
+        const err = new Error('Kayıt bulunamadı (firma kapsamı).');
+        err.status = 404;
+        err.kod = 'FIRMA_KAPSAM';
+        throw err;
+      }
+      return cancelStockTransaction(client, Number(req.params.id), {
+        userCode: userCode(req),
+        description: req.body?.description || req.body?.aciklama || null,
+      });
+    });
+    res.json(presentTransaction(result));
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+router.put('/:id', (req, res) => {
+  res.status(409).json({
+    hata: 'Stok işlem fişi düzeltilemez. İptal edip yeni fiş girin.',
+    kod: 'FIS_KILITLI',
+  });
+});
+
+router.delete('/:id', (req, res) => {
+  res.status(409).json({
+    hata: 'Stok işlem fişi silinemez. İptal aksiyonunu kullanın.',
+    kod: 'FIS_KILITLI',
+  });
 });
 
 module.exports = router;

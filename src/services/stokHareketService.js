@@ -173,6 +173,7 @@ async function createStockMovement(client, {
                     `Kalitede/Bloke stok çıkışa kapalı. item_id=${s.item_id}, statu=${cikisStatu}`
                 );
                 err.code = 'STATU_CIKIS_ENGEL';
+                err.status = 400;
                 throw err;
             }
             if (!eksiIzin) {

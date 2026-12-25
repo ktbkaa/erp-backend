@@ -165,8 +165,28 @@ async function shipMaterials(client, {
   if (['Iptal', 'Kapali'].includes(order.status)) {
     throw Object.assign(new Error('İptal/kapalı siparişe sevk yapılamaz.'), { status: 400 });
   }
-  if (!Array.isArray(lines) || !lines.length) throw new Error('Sevk satırları zorunlu.');
-  if (!fromWarehouseId) throw new Error('Çıkış deposu zorunlu.');
+  if (!Array.isArray(lines) || !lines.length) {
+    throw Object.assign(new Error('Sevk satırları zorunlu.'), { status: 400, kod: 'SATIR_YOK' });
+  }
+  if (!fromWarehouseId) {
+    throw Object.assign(new Error('Çıkış deposu zorunlu.'), { status: 400, kod: 'DEPO_ZORUNLU' });
+  }
+
+  for (const l of lines) {
+    if (!l.order_line_id) continue;
+    const ol = await client.query(
+      `SELECT ordered_qty, COALESCE(sent_qty,0) AS sent_qty FROM subcontract_order_lines WHERE id=$1 AND order_id=$2 FOR UPDATE`,
+      [l.order_line_id, order.id],
+    );
+    if (!ol.rows[0]) throw Object.assign(new Error(`Sipariş satırı yok: ${l.order_line_id}`), { status: 400 });
+    const kalan = Number(ol.rows[0].ordered_qty || 0) - Number(ol.rows[0].sent_qty || 0);
+    if (Number(l.quantity) - kalan > 1e-9) {
+      throw Object.assign(
+        new Error(`Fazla sevk engellendi. Satır=${l.order_line_id}, kalan=${kalan}, istenen=${l.quantity}`),
+        { status: 409, code: 'FAZLA_SEVK' },
+      );
+    }
+  }
 
   // Parti seçilmeyen satırlarda lot takipli stok FIFO dağıtılır
   const { allocateConsumptionLots } = require('./partiService');
@@ -1175,6 +1195,191 @@ async function emanetBalances(pool, { partnerId, companyId } = {}) {
   return res.rows;
 }
 
+async function reverseMovementIds(client, movementIds, userCode, description) {
+  const { reversePostedMovement } = require('./stockLedgerService');
+  const ids = [...new Set((movementIds || []).filter(Boolean).map(Number))];
+  // Giriş yönlü hareket önce geri alınır.
+  const rows = [];
+  for (const id of ids) {
+    const r = await client.query(
+      `SELECT id, movement_type, linked_movement_id FROM stock_movements WHERE id=$1`,
+      [id],
+    );
+    if (r.rows[0]) rows.push(r.rows[0]);
+  }
+  rows.sort((a, b) => {
+    const rank = (row) => (
+      row.linked_movement_id
+      || String(row.movement_type).includes('GIRIS')
+      || row.movement_type === 'URETIM_GIRIS'
+        ? 0 : 1
+    );
+    return rank(a) - rank(b);
+  });
+  const ters = [];
+  for (const row of rows) {
+    const id = await reversePostedMovement(client, row.id, userCode, description);
+    if (id) ters.push(id);
+  }
+  return ters;
+}
+
+async function cancelShipment(client, { shipmentId, companyId, userCode, description }) {
+  const sh = await client.query(`SELECT * FROM subcontract_shipments WHERE id=$1 FOR UPDATE`, [shipmentId]);
+  const shipment = sh.rows[0];
+  if (!shipment) throw Object.assign(new Error('Sevkiyat bulunamadı.'), { status: 404 });
+  if (companyId && Number(shipment.company_id) !== Number(companyId)) {
+    throw Object.assign(new Error('Kayıt bulunamadı (firma kapsamı).'), { status: 404, code: 'FIRMA_KAPSAM' });
+  }
+  if (shipment.status === 'Iptal') {
+    throw Object.assign(new Error('Sevkiyat zaten iptal.'), { status: 409, code: 'FASON_SEVK_IPTAL' });
+  }
+  const later = await client.query(
+    `SELECT 1 FROM subcontract_receipts WHERE order_id=$1 AND COALESCE(status,'') <> 'Iptal' LIMIT 1`,
+    [shipment.order_id],
+  );
+  if (later.rows[0]) {
+    throw Object.assign(new Error('Teslimatı olan fason siparişinin sevki iptal edilemez. Önce teslimatı iptal edin.'), {
+      status: 409, code: 'FASON_SEVK_TESLIM',
+    });
+  }
+  const consumed = await client.query(
+    `SELECT 1 FROM subcontract_consumptions WHERE order_id=$1 AND COALESCE(status,'') <> 'Iptal' LIMIT 1`,
+    [shipment.order_id],
+  );
+  if (consumed.rows[0]) {
+    throw Object.assign(new Error('Tüketim bildirimi olan sevkiyat iptal edilemez.'), { status: 409, code: 'FASON_SEVK_TUKETIM' });
+  }
+
+  const linked = await client.query(
+    `SELECT id FROM stock_movements
+     WHERE id=$1 OR linked_movement_id=$1
+     ORDER BY id`,
+    [shipment.stock_movement_id],
+  );
+  await reverseMovementIds(client, linked.rows.map((r) => r.id), userCode, description || `Fason sevk iptal ${shipment.shipment_no}`);
+
+  const lines = await client.query(`SELECT * FROM subcontract_shipment_lines WHERE shipment_id=$1`, [shipment.id]);
+  for (const l of lines.rows) {
+    if (!l.order_line_id) continue;
+    await client.query(
+      `UPDATE subcontract_order_lines SET sent_qty = GREATEST(0, COALESCE(sent_qty,0) - $2) WHERE id=$1`,
+      [l.order_line_id, Number(l.quantity)],
+    );
+    const ol = await client.query(`SELECT production_order_operation_id FROM subcontract_order_lines WHERE id=$1`, [l.order_line_id]);
+    const opId = ol.rows[0]?.production_order_operation_id;
+    if (opId) {
+      await client.query(
+        `UPDATE production_order_operations SET qty_sent = GREATEST(0, COALESCE(qty_sent,0) - $2) WHERE id=$1`,
+        [opId, Number(l.quantity)],
+      );
+      await syncOperationStatus(client, opId);
+    }
+  }
+
+  await client.query(`UPDATE subcontract_shipments SET status='Iptal' WHERE id=$1`, [shipment.id]);
+  const totals = await client.query(
+    `SELECT COALESCE(SUM(sent_qty),0) AS sent FROM subcontract_order_lines WHERE order_id=$1`,
+    [shipment.order_id],
+  );
+  const nextStatus = Number(totals.rows[0].sent) > 0 ? 'KismiSevk' : 'Acik';
+  await client.query(
+    `UPDATE subcontract_orders SET status=$2, updated_at=NOW() WHERE id=$1 AND status NOT IN ('Iptal','Tamamlandi')`,
+    [shipment.order_id, nextStatus],
+  );
+  return { shipment: { ...shipment, status: 'Iptal' } };
+}
+
+async function cancelReceipt(client, { receiptId, companyId, userCode, description }) {
+  const rec = await client.query(`SELECT * FROM subcontract_receipts WHERE id=$1 FOR UPDATE`, [receiptId]);
+  const receipt = rec.rows[0];
+  if (!receipt) throw Object.assign(new Error('Teslimat bulunamadı.'), { status: 404 });
+  if (companyId && Number(receipt.company_id) !== Number(companyId)) {
+    throw Object.assign(new Error('Kayıt bulunamadı (firma kapsamı).'), { status: 404, code: 'FIRMA_KAPSAM' });
+  }
+  if (receipt.status === 'Iptal') {
+    throw Object.assign(new Error('Teslimat zaten iptal.'), { status: 409, code: 'FASON_TESLIM_IPTAL' });
+  }
+
+  const lines = await client.query(`SELECT * FROM subcontract_receipt_lines WHERE receipt_id=$1`, [receipt.id]);
+  const qcIds = [...new Set([
+    receipt.qc_order_id,
+    ...lines.rows.map((l) => l.qc_order_id),
+  ].filter(Boolean).map(Number))];
+  for (const qcId of qcIds) {
+    const qc = await client.query(`SELECT status FROM qc_orders WHERE id=$1`, [qcId]);
+    const st = String(qc.rows[0]?.status || '');
+    if (st && !['Acik', 'Kaydedildi', 'Iptal'].includes(st)) {
+      throw Object.assign(new Error(`GKK emri ${st} durumunda; teslimat iptal edilemez.`), { status: 409, code: 'FASON_TESLIM_KK' });
+    }
+  }
+
+  const movements = await client.query(
+    `SELECT id FROM stock_movements
+     WHERE (document_type IN ('FasonTeslimat','FasonTuketim') AND document_id=$1)
+        OR id=$2
+     ORDER BY id`,
+    [receipt.id, receipt.stock_movement_id],
+  );
+  await reverseMovementIds(
+    client,
+    movements.rows.map((r) => r.id),
+    userCode,
+    description || `Fason teslimat iptal ${receipt.receipt_no}`,
+  );
+
+  for (const l of lines.rows) {
+    if (l.qc_order_id) {
+      await client.query(
+        `UPDATE qc_orders SET status='Iptal' WHERE id=$1 AND status IN ('Acik','Kaydedildi')`,
+        [l.qc_order_id],
+      );
+    }
+  }
+  if (receipt.qc_order_id) {
+    await client.query(
+      `UPDATE qc_orders SET status='Iptal' WHERE id=$1 AND status IN ('Acik','Kaydedildi')`,
+      [receipt.qc_order_id],
+    );
+  }
+  for (const l of lines.rows) {
+    if (!l.order_line_id) continue;
+    await client.query(
+      `UPDATE subcontract_order_lines
+       SET received_qty = GREATEST(0, COALESCE(received_qty,0) - $2),
+           accepted_qty = GREATEST(0, COALESCE(accepted_qty,0) - $3)
+       WHERE id=$1`,
+      [l.order_line_id, Number(l.received_qty || 0), Number(l.accepted_qty || 0)],
+    );
+    if (l.production_order_operation_id) {
+      await client.query(
+        `UPDATE production_order_operations
+         SET qty_received = GREATEST(0, COALESCE(qty_received,0) - $2),
+             qty_accepted = GREATEST(0, COALESCE(qty_accepted,0) - $3)
+         WHERE id=$1`,
+        [l.production_order_operation_id, Number(l.received_qty || 0), Number(l.accepted_qty || 0)],
+      );
+      await syncOperationStatus(client, l.production_order_operation_id);
+    }
+  }
+
+  await client.query(`UPDATE subcontract_receipts SET status='Iptal' WHERE id=$1`, [receipt.id]);
+  await refreshOrderLineTotals(client, receipt.order_id);
+  const totals = await client.query(
+    `SELECT COALESCE(SUM(received_qty),0) AS recv, COALESCE(SUM(sent_qty),0) AS sent
+     FROM subcontract_order_lines WHERE order_id=$1`,
+    [receipt.order_id],
+  );
+  const recv = Number(totals.rows[0].recv);
+  const sent = Number(totals.rows[0].sent);
+  const nextStatus = recv > 0 ? 'KismiTeslim' : (sent > 0 ? 'SevkEdildi' : 'Acik');
+  await client.query(
+    `UPDATE subcontract_orders SET status=$2, updated_at=NOW() WHERE id=$1 AND status NOT IN ('Iptal','Tamamlandi')`,
+    [receipt.order_id, nextStatus],
+  );
+  return { receipt: { ...receipt, status: 'Iptal' } };
+}
+
 module.exports = {
   OP_STATUS,
   getParams,
@@ -1189,4 +1394,6 @@ module.exports = {
   refreshOrderLineTotals,
   emanetBalances,
   addCostEntry,
+  cancelShipment,
+  cancelReceipt,
 };
