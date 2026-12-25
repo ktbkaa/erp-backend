@@ -36,6 +36,16 @@ describe('liste süzgeci', () => {
     assert.deepEqual(out.map((r) => r.id), [1]);
   });
 
+  it('iş yeri boş satırı varsayılan plant_id süzgecinde gizlemez', () => {
+    const satirlar = [
+      { id: 1, plant_id: null, order_no: 'FSO1' },
+      { id: 2, plant_id: 3, order_no: 'FSO2' },
+      { id: 3, plant_id: 9, order_no: 'FSO3' },
+    ];
+    const out = listeSuz(satirlar, { plant_id: '3', plant_id_op: 'esit' });
+    assert.deepEqual(out.map((r) => r.id), [1, 2]);
+  });
+
   it('süzgeç varken SQL kuyruğu boş kalır', () => {
     const kapali = sinir({ query: {} });
     assert.match(kapali.tail, /LIMIT/);

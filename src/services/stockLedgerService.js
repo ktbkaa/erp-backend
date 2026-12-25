@@ -95,13 +95,115 @@ async function findIdempotent(client, companyId, { idempotencyKey, sourceDocumen
 }
 
 async function loadTransaction(client, id) {
-  const h = await client.query(`SELECT * FROM stock_transactions WHERE id=$1`, [id]);
+  const h = await client.query(
+    `SELECT t.*,
+            sw.warehouse_code AS source_warehouse_code, sw.warehouse_name AS source_warehouse_name,
+            tw.warehouse_code AS target_warehouse_code, tw.warehouse_name AS target_warehouse_name
+     FROM stock_transactions t
+     LEFT JOIN warehouses sw ON sw.id = t.source_warehouse_id
+     LEFT JOIN warehouses tw ON tw.id = t.target_warehouse_id
+     WHERE t.id=$1`,
+    [id],
+  );
   if (!h.rows[0]) return null;
   const lines = await client.query(
-    `SELECT * FROM stock_transaction_lines WHERE transaction_id=$1 ORDER BY line_no, id`,
+    `SELECT l.*, i.item_code, i.item_name, p.lot_no
+     FROM stock_transaction_lines l
+     LEFT JOIN items i ON i.id = l.item_id
+     LEFT JOIN item_lots p ON p.id = l.lot_id
+     WHERE l.transaction_id=$1
+     ORDER BY l.line_no, l.id`,
     [id],
   );
   return { header: h.rows[0], lines: lines.rows };
+}
+
+/** SPA formunun beklediği düz kayıt; header/lines testleri için korunur. */
+function presentTransaction(tx, { ui = false } = {}) {
+  if (!tx || !tx.header) return tx;
+  const lines = tx.lines || [];
+  const transferOut = ui && tx.header.movement_type === 'TRANSFER'
+    ? lines.filter((l) => l.direction === 'OUT')
+    : lines;
+  return {
+    ...tx.header,
+    warehouse_id: tx.header.source_warehouse_id || tx.header.target_warehouse_id || null,
+    header: tx.header,
+    lines: transferOut,
+    all_lines: lines,
+    outputs: lines.filter((l) => l.direction === 'OUT'),
+    inputs: lines.filter((l) => l.direction === 'IN'),
+  };
+}
+
+async function reversePostedMovement(client, movementId, userCode, description) {
+  if (!movementId) return null;
+  const locked = await client.query(`SELECT * FROM stock_movements WHERE id=$1 FOR UPDATE`, [movementId]);
+  const h = locked.rows[0];
+  if (!h) return null;
+  if (h.approval_status === 'Iptal') return null;
+  const satirlar = (await client.query(
+    `SELECT * FROM stock_movement_lines WHERE movement_id=$1 ORDER BY id`,
+    [movementId],
+  )).rows;
+  if (!satirlar.length) return null;
+  const tersTip = h.movement_type === 'STOK_GIRIS' ? 'STOK_CIKIS'
+    : h.movement_type === 'STOK_CIKIS' ? 'STOK_GIRIS'
+      : h.movement_type;
+  const ters = await createStockMovement(client, {
+    hareketTipi: tersTip,
+    isYeriId: h.plant_id || null,
+    depoId: h.warehouse_id,
+    belgeTipi: 'STOK_IPTAL',
+    belgeId: h.id,
+    description: description || `İptal ← ${h.movement_no}`,
+    hareketKoduId: h.movement_code_id || null,
+    firmaId: h.company_id,
+    cariId: h.partner_id || null,
+    kullaniciKodu: userCode || null,
+    satirlar: satirlar.map((s) => ({
+      item_id: s.item_id,
+      quantity: Number(s.quantity),
+      direction: -Number(s.direction || 1),
+      uom_code: s.uom_code || null,
+      lot_id: s.lot_id || null,
+      lot_no: s.lot_no || null,
+      serial_no: s.serial_no || null,
+      stock_status: s.stock_status || 'Kullanilabilir',
+      statu_cikis_izin: true,
+      bin_code: s.bin_code || null,
+      location_code: s.location_code || null,
+      uom_cost: s.uom_cost,
+    })),
+  });
+  await client.query(`UPDATE stock_movements SET approval_status='Iptal' WHERE id=$1`, [h.id]);
+  return ters.hareket.id;
+}
+
+/**
+ * Taslak fişi iptal eder. Onaylı fişte önce giriş, sonra çıkış terslenir.
+ * Bakiye yine createStockMovement üzerinden değişir.
+ */
+async function cancelStockTransaction(client, transactionId, { userCode = null, description = null } = {}) {
+  const locked = await client.query(`SELECT * FROM stock_transactions WHERE id=$1 FOR UPDATE`, [transactionId]);
+  const header = locked.rows[0];
+  if (!header) throw httpErr(404, 'FIS_YOK', 'Stok işlem fişi bulunamadı.');
+  if (header.status === 'CANCELLED') throw httpErr(409, 'FIS_IPTAL', 'Fiş zaten iptal edilmiş.');
+  if (header.status === 'APPROVED') {
+    await assertCostPeriodOpen(client, header.company_id, header.movement_date);
+    // Giriş önce geri alınır; hedef depoda eksi bakiye oluşmasın.
+    await reversePostedMovement(client, header.posted_target_movement_id, userCode, description);
+    if (Number(header.posted_movement_id) !== Number(header.posted_target_movement_id)) {
+      await reversePostedMovement(client, header.posted_movement_id, userCode, description);
+    }
+  } else if (header.status !== 'DRAFT') {
+    throw httpErr(409, 'FIS_DURUM', `Fiş iptal edilemez (durum: ${header.status}).`);
+  }
+  await client.query(
+    `UPDATE stock_transactions SET status='CANCELLED' WHERE id=$1`,
+    [transactionId],
+  );
+  return loadTransaction(client, transactionId);
 }
 
 /**
@@ -615,6 +717,9 @@ async function moveContainerSubtree(client, rootId, warehouseId, binId) {
 module.exports = {
   postStockTransaction,
   approveStockTransaction,
+  cancelStockTransaction,
+  presentTransaction,
+  reversePostedMovement,
   assertCostPeriodOpen,
   assertCompanyWarehouse,
   assertBin,

@@ -12,6 +12,68 @@ const { parametreAl } = require('../src/utils/yetki');
 const { belgeSil, kilitHatasiYanit, BelgeKilitHatasi } = require('../src/services/belgeKilitService');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 
+function wantsDraft(status) {
+    const s = String(status || '').trim();
+    return s === 'Taslak' || s === 'DRAFT';
+}
+
+async function insertDraftGoodsReceipt(client, ctx) {
+    const {
+        purchase_order_id, hedefDepoId, firmaId, plantId, kabulSatirlari,
+        vendor_delivery_note_no, delivery_date, vendor_invoice_no, receipt_date,
+        description, internal_note, incoming_qc_required, received_by, vendor_delivery_note_id,
+    } = ctx;
+    const kabulNo = await nextDocumentNo(client, 'MAL_KABUL');
+    const kabul = await client.query(
+        `INSERT INTO goods_receipts (
+            receipt_no, purchase_order_id, warehouse_id, company_id, plant_id,
+            vendor_delivery_note_no, delivery_date, vendor_invoice_no,
+            receipt_date, description, internal_note, incoming_qc_required, received_by, status,
+            vendor_delivery_note_id
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,COALESCE($9,CURRENT_DATE),$10,$11,$12,$13,'Taslak',$14)
+         RETURNING id`,
+        [
+            kabulNo, purchase_order_id, hedefDepoId, firmaId, plantId,
+            vendor_delivery_note_no || null, delivery_date || null, vendor_invoice_no || null,
+            receipt_date || null, description || null, internal_note || null,
+            incoming_qc_required !== false, received_by || null, vendor_delivery_note_id || null,
+        ],
+    );
+    const kabulId = kabul.rows[0].id;
+    let subtotal = 0;
+    let taxAmount = 0;
+    for (const s of kabulSatirlari) {
+        const item = await client.query(`SELECT uom_code FROM items WHERE id=$1`, [s.item_id]);
+        const miktar = Number(s.quantity || 0);
+        const fiyat = Number(s.unit_price ?? 0);
+        const iskonto = Number(s.discount_rate ?? 0);
+        const kdvOran = Number(s.vat_rate ?? 20);
+        const net = miktar * fiyat * (1 - iskonto / 100);
+        const kdvTutar = Math.round(net * kdvOran) / 100;
+        subtotal += net;
+        taxAmount += kdvTutar;
+        await client.query(
+            `INSERT INTO goods_receipt_lines (
+                receipt_id, order_line_id, item_id, quantity, accepted_quantity, rejected_qty,
+                uom_code, unit_price, lot_id, lot_no, serial_no, stock_status, bin_code,
+                expiry_date, line_description, vat_rate, discount_rate, vat_amount
+             ) VALUES ($1,$2,$3,$4,$5,0,$6,$7,$8,$9,$10,'Kullanilabilir',$11,$12,$13,$14,$15,$16)`,
+            [
+                kabulId, s.order_line_id || null, s.item_id, miktar, s.accepted_quantity ?? miktar,
+                s.uom_code || item.rows[0]?.uom_code || null, fiyat,
+                s.lot_id || null, s.lot_no || null, s.serial_no || null,
+                s.bin_code || null, s.expiry_date || null, s.line_description || null,
+                kdvOran, iskonto, kdvTutar,
+            ],
+        );
+    }
+    await client.query(
+        `UPDATE goods_receipts SET subtotal=$2, tax_amount=$3, grand_total=$4 WHERE id=$1`,
+        [kabulId, subtotal, taxAmount, subtotal + taxAmount],
+    );
+    return kabulId;
+}
+
 async function getGoodsReceipt(id) {
     const k = await pool.query(`
         SELECT mk.*, sas.order_no, sas.partner_id, d.warehouse_code, d.warehouse_name
@@ -53,7 +115,7 @@ router.get('/', async (req, res) => {
  * Body: { purchase_order_id, warehouse_id, satirlar?: [{ order_line_id, quantity }] }
  * satirlar yoksa kalan miktarın tamamı alınır.
  */
-router.post('/', async (req, res) => {
+async function createGoodsReceipt(req, res) {
     try {
         const {
             purchase_order_id, warehouse_id, satirlar, company_id,
@@ -169,6 +231,31 @@ router.post('/', async (req, res) => {
             // Mal kabul her zaman Giriş Depo'ya düşer; miktar kontrolü → GKK → Hammadde
             const hedefDepoId = girisDepo.id;
             const depoZorunlu = String(await parametreAl(client, 'STOK_DEPO_ZORUNLU', 'Evet')).toLowerCase() === 'evet';
+
+            if (wantsDraft(kabulDurum)) {
+                let firmaId = company_id || siparis.rows[0].company_id || companyIdFromReq(req) || null;
+                if (!firmaId && plantId) {
+                    const pf = await client.query(`SELECT company_id FROM plants WHERE id=$1`, [plantId]);
+                    firmaId = pf.rows[0]?.company_id || null;
+                }
+                for (const ks of kabulSatirlari) {
+                    const satir = siparisSatirlari.rows.find((x) => x.id === Number(ks.order_line_id));
+                    if (!satir) throw new Error(`Sipariş satırı yok: ${ks.order_line_id}`);
+                    const kalan = Number(satir.quantity) - Number(satir.received_quantity);
+                    if (Number(ks.quantity) - kalan > 1e-9) {
+                        throw new Error(`Fazla kabul engellendi. Satır=${satir.id}, kalan=${kalan}, istenen=${ks.quantity}`);
+                    }
+                    if (depoZorunlu) await assertItemWarehouseAllowed(client, satir.item_id, hedefDepoId);
+                    ks.item_id = satir.item_id;
+                    ks.uom_code = ks.uom_code || satir.uom_code || null;
+                    if (ks.unit_price == null) ks.unit_price = satir.unit_price;
+                }
+                return insertDraftGoodsReceipt(client, {
+                    purchase_order_id, hedefDepoId, firmaId, plantId, kabulSatirlari,
+                    vendor_delivery_note_no, delivery_date, vendor_invoice_no, receipt_date,
+                    description, internal_note, incoming_qc_required, received_by, vendor_delivery_note_id,
+                });
+            }
 
             for (const ks of kabulSatirlari) {
                 const satir = siparisSatirlari.rows.find((x) => x.id === Number(ks.order_line_id));
@@ -414,7 +501,9 @@ router.post('/', async (req, res) => {
     } catch (err) {
         res.status(400).json({ hata: err.message });
     }
-});
+}
+
+router.post('/', createGoodsReceipt);
 
 router.get('/:id', async (req, res) => {
     try {
@@ -437,11 +526,211 @@ router.get('/:id', async (req, res) => {
     }
 });
 
-router.put('/:id', (req, res) => {
-    kilitHatasiYanit(res, new BelgeKilitHatasi(
-        'Mal kabul stok hareketi üretir; düzenlenemez. Düzeltme için «İade» işlemi yapıp yeni mal kabul girin.',
-        { kod: 'BELGE_STOK_ISLENMIS', tablo: 'goods_receipts', id: Number(req.params.id), alternatif: `İade: POST /mal-kabuller/${req.params.id}/iade` }
-    ), req);
+router.put('/:id', async (req, res) => {
+    try {
+        const cur = await pool.query(
+            `SELECT id, status, item_movement_id FROM goods_receipts WHERE id=$1`,
+            [req.params.id],
+        );
+        if (!cur.rows[0]) return res.status(404).json({ hata: 'Mal kabul bulunamadı.' });
+        if (cur.rows[0].item_movement_id || String(cur.rows[0].status || '') !== 'Taslak') {
+            return kilitHatasiYanit(res, new BelgeKilitHatasi(
+                'Mal kabul stok hareketi üretir; düzenlenemez. Düzeltme için «İade» işlemi yapıp yeni mal kabul girin.',
+                { kod: 'BELGE_STOK_ISLENMIS', tablo: 'goods_receipts', id: Number(req.params.id), alternatif: `İade: POST /mal-kabuller/${req.params.id}/iade` }
+            ), req);
+        }
+        const body = req.body || {};
+        await withTransaction(pool, async (client) => {
+            await client.query(
+                `UPDATE goods_receipts
+                 SET description=COALESCE($2, description),
+                     receipt_date=COALESCE($3::date, receipt_date),
+                     internal_note=COALESCE($4, internal_note)
+                 WHERE id=$1`,
+                [req.params.id, body.description ?? null, body.receipt_date || null, body.internal_note ?? null],
+            );
+            if (Array.isArray(body.satirlar)) {
+                if (!body.satirlar.length) throw Object.assign(new Error('satirlar zorunlu.'), { status: 400 });
+                await client.query(`DELETE FROM goods_receipt_lines WHERE receipt_id=$1`, [req.params.id]);
+                for (const s of body.satirlar) {
+                    if (!s.item_id || !(Number(s.quantity) > 0)) continue;
+                    const item = await client.query(`SELECT uom_code FROM items WHERE id=$1`, [s.item_id]);
+                    await client.query(
+                        `INSERT INTO goods_receipt_lines (
+                            receipt_id, order_line_id, item_id, quantity, accepted_quantity, rejected_qty,
+                            uom_code, unit_price, lot_no, line_description
+                         ) VALUES ($1,$2,$3,$4,$4,0,$5,$6,$7,$8)`,
+                        [
+                            req.params.id, s.order_line_id || null, s.item_id, Number(s.quantity),
+                            s.uom_code || item.rows[0]?.uom_code || null,
+                            s.unit_price ?? 0, s.lot_no || null, s.line_description || null,
+                        ],
+                    );
+                }
+            }
+        });
+        res.json(await getGoodsReceipt(req.params.id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
+});
+
+async function postDraftGoodsReceipt(client, receipt, req) {
+    const siparis = await client.query(`SELECT * FROM purchase_orders WHERE id=$1 FOR UPDATE`, [receipt.purchase_order_id]);
+    if (!siparis.rows[0]) throw Object.assign(new Error('Sipariş bulunamadı.'), { status: 404 });
+    if (['Iptal', 'Kapali'].includes(siparis.rows[0].status)) {
+        throw Object.assign(new Error(`Sipariş kapalı/iptal: ${siparis.rows[0].status}`), { status: 409 });
+    }
+    const poLines = await client.query(
+        `SELECT * FROM purchase_order_lines WHERE purchase_order_id=$1 FOR UPDATE`,
+        [receipt.purchase_order_id],
+    );
+    const plantId = receipt.plant_id || siparis.rows[0].plant_id || null;
+    const girisDepo = await resolveReceivingWarehouse(client, plantId);
+    if (!girisDepo) throw new Error('Giriş deposu tanımlı değil (GIRIS_DEPO_KODU / warehouse_role=Giris).');
+    const hedefDepoId = girisDepo.id;
+    const depoZorunlu = String(await parametreAl(client, 'STOK_DEPO_ZORUNLU', 'Evet')).toLowerCase() === 'evet';
+    const gkkDepo = await resolveIncomingQcWarehouse(client, plantId);
+    const hareketSatirlari = [];
+    const islenen = [];
+    for (const line of receipt.satirlar || []) {
+        const satir = poLines.rows.find((x) => Number(x.id) === Number(line.order_line_id));
+        if (!satir) throw new Error(`Sipariş satırı yok: ${line.order_line_id}`);
+        const kalan = Number(satir.quantity) - Number(satir.received_quantity);
+        const quantity = Number(line.quantity);
+        if (!(quantity > 0)) throw new Error('Kabul miktarı > 0 olmalı.');
+        if (quantity - kalan > 1e-9) {
+            throw new Error(`Fazla kabul engellendi. Satır=${satir.id}, kalan=${kalan}, istenen=${quantity}`);
+        }
+        const stok = await client.query(
+            `SELECT id, uom_code, quality_control_required, item_code, item_name FROM items WHERE id=$1`,
+            [satir.item_id],
+        );
+        if (!stok.rows[0]) throw new Error(`Stok yok: ${satir.item_id}`);
+        if (depoZorunlu) await assertItemWarehouseAllowed(client, satir.item_id, hedefDepoId);
+        await client.query(
+            `UPDATE purchase_order_lines SET received_quantity = received_quantity + $1 WHERE id=$2`,
+            [quantity, satir.id],
+        );
+        const qc = receipt.incoming_qc_required === true
+            || (receipt.incoming_qc_required !== false && stok.rows[0].quality_control_required);
+        hareketSatirlari.push({
+            item_id: satir.item_id,
+            quantity,
+            direction: 1,
+            uom_code: line.uom_code || satir.uom_code || stok.rows[0].uom_code,
+            stock_status: qc ? 'Kalitede' : 'Kullanilabilir',
+            lot_id: line.lot_id || null,
+            lot_no: line.lot_no || null,
+            warehouse_id: hedefDepoId,
+            order_line_id: satir.id,
+        });
+        islenen.push({ ...line, item_code: stok.rows[0].item_code, item_name: stok.rows[0].item_name, ordered_quantity: satir.quantity, stock_status: qc ? 'Kalitede' : 'Kullanilabilir' });
+        await client.query(
+            `UPDATE goods_receipt_lines SET stock_status=$2, uom_code=COALESCE(uom_code, $3) WHERE id=$1`,
+            [line.id, qc ? 'Kalitede' : 'Kullanilabilir', line.uom_code || stok.rows[0].uom_code],
+        );
+    }
+    const { findMovementCode, BELGE_TIPI } = require('../src/utils/belgeOmurga');
+    const hk = await findMovementCode(client, BELGE_TIPI.MAL_KABUL);
+    const hareket = await createStockMovement(client, {
+        hareketTipi: 'SATINALMA_GIRIS',
+        isYeriId: plantId,
+        depoId: hedefDepoId,
+        belgeTipi: 'MAL_KABUL',
+        belgeId: receipt.id,
+        description: `SAS ${siparis.rows[0].order_no} mal kabul → Giriş Depo`,
+        hareketKoduId: hk?.id || null,
+        firmaId: receipt.company_id,
+        satirlar: hareketSatirlari,
+    });
+    if (receipt.vendor_delivery_note_id) {
+        for (const s of islenen) {
+            await client.query(
+                `UPDATE vendor_delivery_note_lines
+                 SET accepted_quantity = COALESCE(accepted_quantity,0) + $1
+                 WHERE delivery_note_id=$2 AND (order_line_id=$3 OR (order_line_id IS NULL AND item_id=$4))`,
+                [Number(s.quantity), receipt.vendor_delivery_note_id, s.order_line_id, s.item_id],
+            );
+        }
+        const kalanDn = await client.query(
+            `SELECT COUNT(*)::int AS n FROM vendor_delivery_note_lines
+             WHERE delivery_note_id=$1 AND COALESCE(accepted_quantity,0) + 1e-9 < quantity`,
+            [receipt.vendor_delivery_note_id],
+        );
+        await client.query(
+            `UPDATE vendor_delivery_notes SET status=$2 WHERE id=$1`,
+            [receipt.vendor_delivery_note_id, kalanDn.rows[0].n === 0 ? 'Kapali' : 'Kismi'],
+        );
+    }
+    const inspNo = await nextDocumentNo(client, 'GIRIS_KONTROL');
+    const insp = await client.query(
+        `INSERT INTO incoming_inspections (
+            inspection_no, company_id, plant_id, purchase_order_id, goods_receipt_id,
+            source_warehouse_id, target_warehouse_id, status, description
+         ) VALUES ($1,$2,$3,$4,$5,$6,$7,'Acik',$8) RETURNING id`,
+        [
+            inspNo, receipt.company_id, plantId, receipt.purchase_order_id, receipt.id,
+            hedefDepoId, gkkDepo?.id || null, `Mal kabul ${receipt.receipt_no} giriş kontrolü`,
+        ],
+    );
+    let lineNo = 1;
+    for (const s of islenen) {
+        await client.query(
+            `INSERT INTO incoming_inspection_lines (
+                inspection_id, line_no, order_line_id, receipt_line_id, item_id,
+                ordered_quantity, received_quantity, accepted_quantity, rejected_quantity,
+                uom_code, match_ok, item_code, item_name, lot_id
+             ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,0,$9,$10,$11,$12,$13)`,
+            [
+                insp.rows[0].id, lineNo++, s.order_line_id, s.id, s.item_id,
+                s.ordered_quantity, s.quantity, s.quantity,
+                s.uom_code || null, Math.abs(Number(s.ordered_quantity) - Number(s.quantity)) < 1e-9,
+                s.item_code || null, s.item_name || null, s.lot_id || null,
+            ],
+        );
+    }
+    const guncel = await client.query(
+        `SELECT quantity, received_quantity FROM purchase_order_lines WHERE purchase_order_id=$1`,
+        [receipt.purchase_order_id],
+    );
+    const hepsi = guncel.rows.every((r) => Number(r.received_quantity) + 1e-9 >= Number(r.quantity));
+    const hic = guncel.rows.every((r) => Number(r.received_quantity) === 0);
+    await client.query(
+        `UPDATE purchase_orders SET status=$1 WHERE id=$2`,
+        [hepsi ? 'Kapali' : hic ? 'Onayli' : 'KismiTeslim', receipt.purchase_order_id],
+    );
+    await client.query(
+        `UPDATE goods_receipts
+         SET item_movement_id=$2, warehouse_id=$3, status='Onayli'
+         WHERE id=$1`,
+        [receipt.id, hareket.hareket.id, hedefDepoId],
+    );
+    void req;
+}
+
+router.post('/:id/onayla', async (req, res) => {
+    try {
+        const cur = await getGoodsReceipt(req.params.id);
+        if (!cur) return res.status(404).json({ hata: 'Mal kabul bulunamadı.' });
+        const firmaId = companyIdFromReq(req);
+        if (firmaId && Number(cur.company_id) !== Number(firmaId)) {
+            return res.status(404).json({ hata: 'Mal kabul bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
+        }
+        if (String(cur.status || '') !== 'Taslak' || cur.item_movement_id) {
+            return res.status(409).json({ hata: `Mal kabul onaylanamaz (durum: ${cur.status}).`, kod: 'MK_ONAY_YOK' });
+        }
+        await withTransaction(pool, async (client) => {
+            const locked = await client.query(`SELECT * FROM goods_receipts WHERE id=$1 FOR UPDATE`, [cur.id]);
+            if (!locked.rows[0] || locked.rows[0].status !== 'Taslak' || locked.rows[0].item_movement_id) {
+                throw Object.assign(new Error('Mal kabul onaylanamaz.'), { status: 409, kod: 'MK_ONAY_YOK' });
+            }
+            await postDraftGoodsReceipt(client, { ...locked.rows[0], satirlar: cur.satirlar }, req);
+        });
+        res.json(await getGoodsReceipt(cur.id));
+    } catch (err) {
+        sendRouteError(res, err);
+    }
 });
 
 router.delete('/:id', async (req, res) => {
@@ -741,3 +1030,4 @@ router.post('/:id/iade', async (req, res, next) => {
 });
 
 module.exports = router;
+module.exports.createGoodsReceipt = createGoodsReceipt;

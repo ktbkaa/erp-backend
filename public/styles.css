@@ -3614,7 +3614,7 @@ body.col-resizing iframe { pointer-events: none; }
 .detail-table .col--xs { width: 3.2rem; }
 .detail-table .col--s { width: 5.5rem; }
 .detail-table .col--m { width: 7.5rem; }
-.detail-table .col--l { width: 12rem; }
+.detail-table .col--l { width: 18rem; }
 .detail-table .col--xl { width: 16rem; }
 .detail-table .col--num { text-align: right; }
 .detail-table td input,
@@ -5155,11 +5155,15 @@ body.sql-splitting iframe { pointer-events: none; }
   min-width: 6.4rem;
 }
 .form-view.erp-form--document .detail-table .col-seq {
-  left: 6.4rem;
   width: 2.2rem;
 }
-.form-view.erp-form--document .detail-table thead .col-seq {
+.form-view.erp-form--document .detail-table:has(.col-acts) .col-seq,
+.form-view.erp-form--document .detail-table:has(.col-acts) thead .col-seq {
   left: 6.4rem;
+}
+.form-view.erp-form--document .detail-table:not(:has(.col-acts)) .col-seq,
+.form-view.erp-form--document .detail-table:not(:has(.col-acts)) thead .col-seq {
+  left: 0;
 }
 .detail-row-actions .btn.sm.danger {
   color: var(--danger);

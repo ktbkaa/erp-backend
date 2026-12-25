@@ -423,8 +423,17 @@ router.post('/siparisler', async (req, res) => {
       await client.query(`UPDATE partners SET is_subcontractor=TRUE WHERE id=$1 AND is_subcontractor=FALSE`, [b.partner_id]);
       // Emanet deposu sipariş anında açılır: kullanıcı sevkten önce ürünleri bu depoya bağlayabilsin
       // (stok-depo bağı otomatik kurulmaz; sevk içinde açılan depo hata halinde geri alınıyordu)
+      const firmaId = companyId(req) || b.company_id || null;
+      let plantId = b.plant_id || null;
+      if (!plantId && firmaId) {
+        const p = await client.query(
+          `SELECT id FROM plants WHERE company_id=$1 ORDER BY id LIMIT 1`,
+          [firmaId],
+        );
+        plantId = p.rows[0]?.id || null;
+      }
       await fason.ensureEmanetWarehouse(client, {
-        companyId: companyId(req) || b.company_id || null, plantId: b.plant_id || null, partnerId: b.partner_id,
+        companyId: firmaId, plantId, partnerId: b.partner_id,
       });
       const no = b.order_no || await nextDocumentNo(client, 'FASON_SIPARIS');
       const baslik = await client.query(
@@ -436,7 +445,7 @@ router.post('/siparisler', async (req, res) => {
         RETURNING id
         `,
         [
-          companyId(req) || b.company_id || null, b.plant_id || null, no, b.order_date || null,
+          firmaId, plantId, no, b.order_date || null,
           b.partner_id, b.production_order_id || null, b.route_id || null,
           b.order_mode || 'Operasyon', b.status || 'Acik', b.planned_delivery_date || null,
           b.currency_code || 'TRY', b.exchange_rate || 1, b.description || null, userCode(req),
@@ -525,19 +534,37 @@ router.put('/siparisler/:id', async (req, res) => {
   }
 });
 
+async function attachOrderLineIds(client, orderId, lines) {
+  const out = [];
+  for (const l of lines || []) {
+    if (l.order_line_id || !l.item_id) {
+      out.push(l);
+      continue;
+    }
+    const hit = await client.query(
+      `SELECT id FROM subcontract_order_lines
+       WHERE order_id=$1 AND item_id=$2
+       ORDER BY id LIMIT 1`,
+      [orderId, l.item_id],
+    );
+    out.push(hit.rows[0] ? { ...l, order_line_id: hit.rows[0].id } : l);
+  }
+  return out;
+}
+
 router.post('/siparisler/:id/sevk', async (req, res) => {
   try {
-    const result = await withTransaction(pool, (client) => fason.shipMaterials(client, {
+    const result = await withTransaction(pool, async (client) => fason.shipMaterials(client, {
       orderId: Number(req.params.id),
       fromWarehouseId: req.body.from_warehouse_id || req.body.warehouse_id,
-      lines: req.body.satirlar || req.body.lines || [],
+      lines: await attachOrderLineIds(client, Number(req.params.id), req.body.satirlar || req.body.lines || []),
       companyId: companyId(req),
       userCode: userCode(req),
       description: req.body.description,
     }));
     res.status(201).json(result);
   } catch (err) {
-    res.status(err.status || 500).json({ hata: err.message, kod: err.code, detay: err.detay });
+    sendRouteError(res, err);
   }
 });
 
@@ -576,10 +603,10 @@ router.post('/siparisler/:id/iade', async (req, res) => {
 
 router.post('/siparisler/:id/teslimat', async (req, res) => {
   try {
-    const result = await withTransaction(pool, (client) => fason.receiveProduct(client, {
+    const result = await withTransaction(pool, async (client) => fason.receiveProduct(client, {
       orderId: Number(req.params.id),
       toWarehouseId: req.body.to_warehouse_id || req.body.warehouse_id,
-      lines: req.body.satirlar || req.body.lines || [],
+      lines: await attachOrderLineIds(client, Number(req.params.id), req.body.satirlar || req.body.lines || []),
       companyId: companyId(req),
       userCode: userCode(req),
       description: req.body.description,
@@ -587,7 +614,7 @@ router.post('/siparisler/:id/teslimat', async (req, res) => {
     }));
     res.status(201).json(result);
   } catch (err) {
-    res.status(err.status || 500).json({ hata: err.message, kod: err.code });
+    sendRouteError(res, err);
   }
 });
 
@@ -621,17 +648,19 @@ router.post('/siparisler/:id/iptal', async (req, res) => {
 // ─── Listeler: sevk / tüketim / teslimat / emanet ────────────────────────────
 router.post('/sevkiyatlar', async (req, res) => {
   try {
-    const result = await withTransaction(pool, (client) => fason.shipMaterials(client, {
-      orderId: Number(req.body.order_id),
+    const orderId = Number(req.body.order_id);
+    const result = await withTransaction(pool, async (client) => fason.shipMaterials(client, {
+      orderId,
       fromWarehouseId: req.body.from_warehouse_id || req.body.warehouse_id,
-      lines: req.body.satirlar || req.body.lines || [],
+      lines: await attachOrderLineIds(client, orderId, req.body.satirlar || req.body.lines || []),
       companyId: companyId(req),
       userCode: userCode(req),
       description: req.body.description,
     }));
-    res.status(201).json(result.shipment || result);
+    const shipment = result.shipment || result;
+    res.status(201).json({ ...shipment, satirlar: req.body.satirlar || req.body.lines || [] });
   } catch (err) {
-    res.status(err.status || 500).json({ hata: err.message, kod: err.code, detay: err.detay });
+    sendRouteError(res, err);
   }
 });
 
@@ -654,7 +683,33 @@ router.get('/sevkiyatlar/:id', async (req, res) => {
        WHERE l.shipment_id=$1 ORDER BY l.id`,
       [req.params.id],
     );
+    const cid = companyId(req);
+    if (cid && r.rows[0].company_id && Number(r.rows[0].company_id) !== Number(cid)) {
+      return res.status(404).json({ hata: 'Sevkiyat bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
+    }
     res.json({ ...r.rows[0], satirlar: lines.rows });
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+router.put('/sevkiyatlar/:id', (req, res) => {
+  res.status(409).json({ hata: 'Fason sevkiyatı stok hareketi üretir; düzeltilemez. İptal edip yeniden sevk edin.', kod: 'FASON_SEVK_KILIT' });
+});
+
+router.delete('/sevkiyatlar/:id', (req, res) => {
+  res.status(409).json({ hata: 'Fason sevkiyatı silinemez. İptal aksiyonunu kullanın.', kod: 'FASON_SEVK_KILIT' });
+});
+
+router.post('/sevkiyatlar/:id/iptal', async (req, res) => {
+  try {
+    const result = await withTransaction(pool, (client) => fason.cancelShipment(client, {
+      shipmentId: Number(req.params.id),
+      companyId: companyId(req),
+      userCode: userCode(req),
+      description: req.body?.description || req.body?.aciklama || null,
+    }));
+    res.json(result.shipment);
   } catch (err) {
     sendRouteError(res, err);
   }
@@ -700,22 +755,23 @@ router.get('/tuketimler', async (req, res) => {
 
 router.post('/teslimatlar', async (req, res) => {
   try {
-    const lines = (req.body.satirlar || req.body.lines || []).map((l) => ({
+    const orderId = Number(req.body.order_id);
+    const raw = (req.body.satirlar || req.body.lines || []).map((l) => ({
       ...l,
       received_qty: l.received_qty ?? l.quantity,
     }));
-    const result = await withTransaction(pool, (client) => fason.receiveProduct(client, {
-      orderId: Number(req.body.order_id),
+    const result = await withTransaction(pool, async (client) => fason.receiveProduct(client, {
+      orderId,
       toWarehouseId: req.body.to_warehouse_id || req.body.warehouse_id,
-      lines,
+      lines: await attachOrderLineIds(client, orderId, raw),
       companyId: companyId(req),
       userCode: userCode(req),
       description: req.body.description,
       createQc: req.body.create_qc,
     }));
-    res.status(201).json({ ...(result.receipt || result), satirlar: lines });
+    res.status(201).json({ ...(result.receipt || result), satirlar: raw });
   } catch (err) {
-    res.status(err.status || 500).json({ hata: err.message, kod: err.code });
+    sendRouteError(res, err);
   }
 });
 
@@ -740,7 +796,33 @@ router.get('/teslimatlar/:id', async (req, res) => {
        WHERE l.receipt_id=$1 ORDER BY l.id`,
       [req.params.id],
     );
+    const cid = companyId(req);
+    if (cid && r.rows[0].company_id && Number(r.rows[0].company_id) !== Number(cid)) {
+      return res.status(404).json({ hata: 'Teslimat bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
+    }
     res.json({ ...r.rows[0], satirlar: lines.rows });
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+router.put('/teslimatlar/:id', (req, res) => {
+  res.status(409).json({ hata: 'Fason teslimatı stok hareketi üretir; düzeltilemez. İptal edip yeniden alın.', kod: 'FASON_TESLIM_KILIT' });
+});
+
+router.delete('/teslimatlar/:id', (req, res) => {
+  res.status(409).json({ hata: 'Fason teslimatı silinemez. İptal aksiyonunu kullanın.', kod: 'FASON_TESLIM_KILIT' });
+});
+
+router.post('/teslimatlar/:id/iptal', async (req, res) => {
+  try {
+    const result = await withTransaction(pool, (client) => fason.cancelReceipt(client, {
+      receiptId: Number(req.params.id),
+      companyId: companyId(req),
+      userCode: userCode(req),
+      description: req.body?.description || req.body?.aciklama || null,
+    }));
+    res.json(result.receipt);
   } catch (err) {
     sendRouteError(res, err);
   }

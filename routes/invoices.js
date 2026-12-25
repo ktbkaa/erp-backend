@@ -47,14 +47,19 @@ function headerUpdateParams(body) {
 async function getInvoice(id, clientOrPool = pool) {
   const f = await clientOrPool.query(
     `
-    SELECT f.*, c.partner_code, c.partner_name
+    SELECT f.*, c.partner_code, c.partner_name,
+           kaynak.invoice_no AS source_invoice_no
     FROM invoices f
     JOIN partners c ON f.partner_id = c.id
+    LEFT JOIN invoices kaynak ON kaynak.id = COALESCE(f.invoice_source_id, f.source_document_id)
     WHERE f.id = $1
     `,
     [id]
   );
   if (!f.rows[0]) return null;
+  if (!f.rows[0].invoice_source_id && f.rows[0].source_invoice_no && f.rows[0].source_document_id) {
+    f.rows[0].invoice_source_id = f.rows[0].source_document_id;
+  }
   const kalemler = await clientOrPool.query(
     `
     SELECT fd.*, s.item_code, s.item_name
@@ -119,9 +124,10 @@ router.get('/', async (req, res, next) => {
     const liste = await pool.query(
       `
       WITH s AS (
-        SELECT f.*, c.partner_code, c.partner_name
+        SELECT f.*, c.partner_code, c.partner_name, kaynak.invoice_no AS source_invoice_no
         FROM invoices f
         JOIN partners c ON f.partner_id = c.id
+        LEFT JOIN invoices kaynak ON kaynak.id = COALESCE(f.invoice_source_id, f.source_document_id)
         ${whereSql}
         ORDER BY f.id DESC
         ${sayfaSql}

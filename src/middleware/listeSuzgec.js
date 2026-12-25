@@ -50,12 +50,19 @@ function listeSuz(satirlar, query) {
   if (!Array.isArray(satirlar) || !satirlar.length) return satirlar;
   const anahtarlar = suzgecAnahtarlari(query).filter((k) => satirlar.some((r) => r && Object.prototype.hasOwnProperty.call(r, k)));
   if (!anahtarlar.length) return satirlar;
-  return satirlar.filter((row) => anahtarlar.every((k) => karsilastir(
-    row[k],
-    query[k],
-    query[`${k}_max`],
-    query[`${k}_op`],
-  )));
+  return satirlar.filter((row) => anahtarlar.every((k) => {
+    // SPA ile aynı: satırda iş yeri/firma boşsa varsayılan kapsam süzgeci kaydı gizlemez
+    if ((k === 'plant_id' || k === 'company_id')
+      && (row[k] == null || row[k] === '')) {
+      return true;
+    }
+    return karsilastir(
+      row[k],
+      query[k],
+      query[`${k}_max`],
+      query[`${k}_op`],
+    );
+  }));
 }
 
 function listeSuzgec(req, res, next) {
