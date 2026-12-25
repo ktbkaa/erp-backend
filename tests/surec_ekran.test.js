@@ -131,7 +131,9 @@ describe('süreç ekranı belge akışları', () => {
     const got = await request(app, 'GET', `/stok-islemleri/${draft.json.id}`, { headers: hdr() });
     assert.equal(got.status, 200, got.text);
     assert.equal(Number(got.json.warehouse_id), Number(whA));
+    assert.ok(got.json.source_warehouse_code || got.json.warehouse_id);
     assert.equal(got.json.outputs.length, 1);
+    assert.equal(got.json.outputs[0].item_code, `SRAI-${sfx}`);
     assert.equal(got.json.inputs.length, 1);
 
     const onay = await request(app, 'POST', `/stok-islemleri/${draft.json.id}/onayla`, { headers: hdr(), body: {} });
@@ -395,6 +397,8 @@ describe('süreç ekranı belge akışları', () => {
     });
     assert.equal(dn.status, 201, dn.text);
     assert.equal(Number(dn.json.plant_id), Number(plantId));
+    assert.equal(dn.json.satirlar[0].uom_code, 'AD');
+    assert.equal(Number(dn.json.satirlar[0].unit_price), 10);
 
     const kabul = await request(app, 'POST', `/tedarikci-irsaliyeleri/${dn.json.id}/mal-kabul`, {
       headers: hdr(),
@@ -402,7 +406,48 @@ describe('süreç ekranı belge akışları', () => {
     });
     assert.equal(kabul.status, 201, kabul.text);
     assert.ok(kabul.json.id);
+    assert.equal(kabul.json.status, 'Taslak');
+    assert.equal(kabul.json.item_movement_id, null);
+    const taslakSonra = await request(app, 'GET', `/tedarikci-irsaliyeleri/${dn.json.id}`, { headers: hdr() });
+    assert.equal(taslakSonra.json.status, 'Acik');
+    const tekrar = await request(app, 'POST', `/tedarikci-irsaliyeleri/${dn.json.id}/mal-kabul`, {
+      headers: hdr(),
+      body: { warehouse_id: whGiris },
+    });
+    assert.equal(tekrar.status, 409, tekrar.text);
+    const onay = await request(app, 'POST', `/mal-kabuller/${kabul.json.id}/onayla`, { headers: hdr(), body: {} });
+    assert.equal(onay.status, 200, onay.text);
+    assert.equal(onay.json.status, 'Onayli');
     const sonra = await request(app, 'GET', `/tedarikci-irsaliyeleri/${dn.json.id}`, { headers: hdr() });
     assert.equal(sonra.json.status, 'Kapali');
+  });
+
+  it('mal kabul taslağı stok yazmaz; onaylayınca bakiye artar', async () => {
+    const po = await pool.query(
+      `INSERT INTO purchase_orders (order_no, partner_id, status, company_id, plant_id)
+       VALUES ($1,$2,'Onayli',$3,$4) RETURNING id`,
+      [`POD-${sfx}`, partnerId, companyId, plantId],
+    );
+    await pool.query(
+      `INSERT INTO purchase_order_lines (purchase_order_id, item_id, quantity, unit_price, uom_code)
+       VALUES ($1,$2,5,10,'AD')`,
+      [po.rows[0].id, itemA],
+    );
+    const once = await bakiye(whGiris, itemA);
+    const taslak = await request(app, 'POST', '/mal-kabuller', {
+      headers: hdr(),
+      body: { purchase_order_id: po.rows[0].id, warehouse_id: whGiris, status: 'Taslak' },
+    });
+    assert.equal(taslak.status, 201, taslak.text);
+    assert.equal(taslak.json.status, 'Taslak');
+    assert.equal(taslak.json.item_movement_id, null);
+    assert.equal(await bakiye(whGiris, itemA), once);
+
+    const onay = await request(app, 'POST', `/mal-kabuller/${taslak.json.id}/onayla`, { headers: hdr(), body: {} });
+    assert.equal(onay.status, 200, onay.text);
+    assert.equal(onay.json.status, 'Onayli');
+    assert.ok(onay.json.item_movement_id);
+    assert.equal(Number(onay.json.id), Number(taslak.json.id));
+    assert.equal(await bakiye(whGiris, itemA), once + 5);
   });
 });

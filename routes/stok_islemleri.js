@@ -47,7 +47,12 @@ router.get('/', async (req, res) => {
       where.push(`t.status=$${params.length}`);
     }
     const r = await pool.query(
-      `SELECT t.* FROM stock_transactions t
+      `SELECT t.*,
+              sw.warehouse_code AS source_warehouse_code, sw.warehouse_name AS source_warehouse_name,
+              tw.warehouse_code AS target_warehouse_code, tw.warehouse_name AS target_warehouse_name
+       FROM stock_transactions t
+       LEFT JOIN warehouses sw ON sw.id = t.source_warehouse_id
+       LEFT JOIN warehouses tw ON tw.id = t.target_warehouse_id
        WHERE ${where.join(' AND ')}
        ORDER BY t.id DESC
        ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 1500')}`,

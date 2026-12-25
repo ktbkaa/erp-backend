@@ -95,7 +95,16 @@ async function findIdempotent(client, companyId, { idempotencyKey, sourceDocumen
 }
 
 async function loadTransaction(client, id) {
-  const h = await client.query(`SELECT * FROM stock_transactions WHERE id=$1`, [id]);
+  const h = await client.query(
+    `SELECT t.*,
+            sw.warehouse_code AS source_warehouse_code, sw.warehouse_name AS source_warehouse_name,
+            tw.warehouse_code AS target_warehouse_code, tw.warehouse_name AS target_warehouse_name
+     FROM stock_transactions t
+     LEFT JOIN warehouses sw ON sw.id = t.source_warehouse_id
+     LEFT JOIN warehouses tw ON tw.id = t.target_warehouse_id
+     WHERE t.id=$1`,
+    [id],
+  );
   if (!h.rows[0]) return null;
   const lines = await client.query(
     `SELECT l.*, i.item_code, i.item_name, p.lot_no

@@ -57,6 +57,7 @@ async function fetchById(id) {
   const satirlar = await pool.query(
     `
     SELECT s.*, st.item_code, st.item_name,
+           COALESCE(NULLIF(s.uom_code, ''), st.uom_code) AS uom_code,
            (s.quantity - COALESCE(s.accepted_quantity,0)) AS remaining_quantity,
            s.accepted_quantity AS accepted_flag
     FROM vendor_delivery_note_lines s
@@ -163,6 +164,10 @@ router.post('/', async (req, res) => {
       let taxAmount = 0;
       for (const s of satirlar) {
         if (!s.item_id || s.quantity == null) continue;
+        if (!s.uom_code) {
+          const uom = await client.query(`SELECT uom_code FROM items WHERE id=$1`, [s.item_id]);
+          s.uom_code = uom.rows[0]?.uom_code || null;
+        }
         const fiyat = Number(s.unit_price ?? 0);
         const miktar = Number(s.quantity || 0);
         const iskonto = Number(s.discount_rate ?? 0);
@@ -236,6 +241,10 @@ router.put('/:id', async (req, res) => {
         let taxAmount = 0;
         for (const s of satirlar) {
           if (!s.item_id || s.quantity == null) continue;
+          if (!s.uom_code) {
+            const uom = await client.query(`SELECT uom_code FROM items WHERE id=$1`, [s.item_id]);
+            s.uom_code = uom.rows[0]?.uom_code || null;
+          }
           const fiyat = Number(s.unit_price ?? 0);
           const miktar = Number(s.quantity || 0);
           const iskonto = Number(s.discount_rate ?? 0);
@@ -297,6 +306,19 @@ router.post('/:id/mal-kabul', async (req, res) => {
     if (!satirlar.length) {
       return res.status(409).json({ hata: 'İrsaliyede kabul edilecek kalan miktar yok.', kod: 'TED_IRS_KALAN_YOK' });
     }
+    const acikTaslak = await pool.query(
+      `SELECT id, receipt_no FROM goods_receipts
+       WHERE vendor_delivery_note_id=$1 AND status='Taslak' AND item_movement_id IS NULL
+       ORDER BY id LIMIT 1`,
+      [row.id],
+    );
+    if (acikTaslak.rows[0]) {
+      return res.status(409).json({
+        hata: `Bu irsaliye için açık mal kabul taslağı var (${acikTaslak.rows[0].receipt_no}). Önce onu onaylayın veya silin.`,
+        kod: 'MK_TASLAK_VAR',
+        id: acikTaslak.rows[0].id,
+      });
+    }
     req.body = {
       purchase_order_id: row.purchase_order_id,
       warehouse_id: warehouseId,
@@ -305,6 +327,7 @@ router.post('/:id/mal-kabul', async (req, res) => {
       delivery_date: row.delivery_date,
       receipt_date: req.body?.receipt_date || null,
       description: req.body?.description || `İrsaliye ${row.delivery_note_no} mal kabul`,
+      status: 'Taslak',
       satirlar,
     };
     return goodsReceipts.createGoodsReceipt(req, res);

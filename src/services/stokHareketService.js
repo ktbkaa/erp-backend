@@ -137,7 +137,7 @@ async function createStockMovement(client, {
         } else if (lotPolitika === 'Zorunlu') {
             // BUG-008: parti zorunlu stokta lotsuz çıkış engeli
             const err = new Error(
-                `Parti zorunlu stokta çıkış için lot_id gerekli. item_id=${s.item_id} (${stokPolitika.item_code})`
+                `Parti zorunlu: ${stokPolitika.item_code} çıkışı için satırda parti seçin.`
             );
             err.code = 'PARTI_ZORUNLU';
             err.status = 400;
@@ -156,8 +156,8 @@ async function createStockMovement(client, {
             );
             if (Number(lotlu.rows[0].bakiye) > 1e-9) {
                 const err = new Error(
-                    `Lot'lu stok bakiyesi varken lotsuz çıkış engellendi (BUG-008). `
-                    + `item_id=${s.item_id}, depo=${depoId}, lotlu_bakiye=${lotlu.rows[0].bakiye}. lot_id seçin.`
+                    `Parti seçilmedi: ${stokPolitika.item_code || s.item_id} için depoda partili bakiye var `
+                    + `(${Number(lotlu.rows[0].bakiye)}). Çıkan satırda partiyi seçip yeniden onaylayın.`
                 );
                 err.code = 'PARTI_CIKIS_ENGEL';
                 err.status = 400;

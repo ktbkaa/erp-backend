@@ -2343,8 +2343,8 @@ const MODULES = [
         columns: [
           { key: 'document_no', label: 'Fiş', mono: true },
           { key: 'movement_date', label: 'Tarih' },
-          { key: 'source_warehouse_id', label: 'Kaynak' },
-          { key: 'target_warehouse_id', label: 'Hedef' },
+          { key: 'source_warehouse_code', label: 'Kaynak' },
+          { key: 'target_warehouse_code', label: 'Hedef' },
           { key: 'status', label: 'Durum' },
         ],
         masterFields: [
@@ -2595,6 +2595,9 @@ const MODULES = [
         detailKey: 'items',
         detailSlots: 8,
         approveAction: { label: 'Kapat (SEALED)', path: '/ambalaj/konteynerler/{id}/kapat' },
+        extraActions: [
+          { label: 'Çöz', path: '/ambalaj/konteynerler/{id}/coz', when: ['OPEN', 'SEALED'], reload: true },
+        ],
         defaults: { status: 'OPEN', items: [] },
       },
       {
@@ -3026,6 +3029,7 @@ const MODULES = [
         numeratorSeri: 'MAL_KABUL',
         codeField: 'receipt_no',
         nameField: 'order_no',
+        approveAction: { label: 'Onayla', path: '/mal-kabuller/{id}/onayla' },
         convertAction: {
           label: 'Alış Faturası Oluştur',
           path: '/mal-kabuller/{id}/fatura-olustur',
@@ -3084,6 +3088,7 @@ const MODULES = [
         ],
         detailKey: 'satirlar',
         detailSlots: 5,
+        defaults: { status: 'Taslak' },
       },
       {
         id: 'tedarikci-irsaliyeleri',
@@ -3112,7 +3117,7 @@ const MODULES = [
           { key: 'status', label: 'Durum' },
         ],
         masterFields: [
-          { key: 'delivery_note_no', label: 'İrsaliye no', code: true, required: true },
+          { key: 'delivery_note_no', label: 'İrsaliye no', code: true },
           { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code' },
           { key: 'partner_id', label: 'Tedarikçi', type: 'lookup', lookup: 'partners-tedarikci', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true },
           { key: 'purchase_order_id', label: 'Satınalma siparişi', type: 'lookup', lookup: 'satin-alma-siparisleri', valueKey: 'id', labelKey: 'order_no', fillFrom: 'siparis-satirlar' },
@@ -3254,6 +3259,8 @@ const MODULES = [
           { key: 'partner_id', label: 'Tedarikçi', type: 'lookup', lookup: 'partners', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true },
           { key: 'invoice_date', label: 'Tarih', type: 'date', required: true },
           { key: 'goods_receipt_id', label: 'Kaynak mal kabul', type: 'lookup', lookup: 'mal-kabuller', valueKey: 'id', labelKey: 'receipt_no' },
+          { key: 'invoice_source_id', label: 'Kaynak fatura', type: 'lookup', lookup: 'alis-faturalari', valueKey: 'id', labelKey: 'invoice_no', codeKey: 'invoice_no' },
+          { key: 'source_invoice_no', label: 'Kaynak fatura no', readOnly: true },
           { key: 'description', label: 'Açıklama', name: true },
           { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal'], readOnly: true },
         ],
@@ -4097,6 +4104,8 @@ const MODULES = [
           { key: 'partner_id', label: 'Müşteri', type: 'lookup', lookup: 'partners-musteri', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', required: true },
           { key: 'invoice_date', label: 'Tarih', type: 'date', required: true },
           { key: 'delivery_note_id', label: 'Kaynak irsaliye', type: 'lookup', lookup: 'delivery_notes', valueKey: 'id', labelKey: 'delivery_note_no' },
+          { key: 'invoice_source_id', label: 'Kaynak fatura', type: 'lookup', lookup: 'satis-faturalari', valueKey: 'id', labelKey: 'invoice_no', codeKey: 'invoice_no' },
+          { key: 'source_invoice_no', label: 'Kaynak fatura no', readOnly: true },
           { key: 'description', label: 'Açıklama', name: true },
           { key: 'status', label: 'Durum', type: 'select', options: ['Taslak', 'Onayli', 'Iptal'], readOnly: true },
         ],
@@ -6559,7 +6568,7 @@ const MODULES = [
           { key: 'status', label: 'Durum' },
         ],
         masterFields: [
-          { key: 'order_id', label: 'Emir ID', type: 'number', required: true },
+          { key: 'order_id', label: 'Kalite emri', type: 'lookup', lookup: 'kk-emirleri', valueKey: 'id', labelKey: 'order_no', codeKey: 'order_no', required: true },
           { key: 'rejection_reason_id', label: 'Ret nedeni', type: 'lookup', lookup: 'kk-ret-nedenleri', valueKey: 'id', labelKey: 'reason_name', codeKey: 'reason_code' },
           { key: 'quantity', label: 'Miktar', type: 'number' },
           { key: 'description', label: 'Açıklama', name: true },
@@ -13747,12 +13756,13 @@ async function openLinkedForm({ targetScreenId, link, sourceRec, convertAct, ext
     if (!record.stage_id) record.stage_id = resolveDefaultFirsatStageId();
   }
   const seri = resolveNumeratorSeries(target, record);
-  if (seri && target.codeField) {
+  if (seri && target.codeField && !numeratorOnSave(target)) {
     try {
       record[target.codeField] = await reserveCode(seri);
       state.formNumeratorSeri = seri;
     } catch (err) { toast(err.message); }
   } else {
+    if (numeratorOnSave(target) && target.codeField) record[target.codeField] = '';
     state.formNumeratorSeri = null;
   }
   // grid satırlarını normalize et
@@ -14954,6 +14964,7 @@ async function openConvertDialog(act, rec, kind) {
         return;
       }
       const payload = { warehouse_id: depoId };
+      if (state.screenId === 'tedarikci-irsaliyeleri') payload.status = 'Taslak';
       if (dialog === 'irsaliye') {
         payload.vehicle_plate = $('#cvtPlaka')?.value || null;
         payload.driver_name = $('#cvtSoforAdi')?.value || null;
@@ -15093,6 +15104,14 @@ function resolveNumeratorSeries(screen, record = {}) {
     return screen.numeratorFromField.map[val] || screen.numeratorSeri;
   }
   return screen.numeratorSeri;
+}
+
+const NUMARATOR_KAYITTA = new Set([
+  'finans-nakit-hareketleri', 'stok-transfer', 'stok-donusturme', 'tedarikci-irsaliyeleri', 'mal-kabuller',
+]);
+
+function numeratorOnSave(screen) {
+  return Boolean(screen && NUMARATOR_KAYITTA.has(screen.id));
 }
 
 async function reserveCode(seriKodu) {
@@ -18669,6 +18688,8 @@ function cellHtml(col, row, index = 0) {
   } else if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)
     && (col?.type === 'date' || /(_date$|tarih|_at$)/i.test(String(col?.key || '')))) {
     val = formatListDateOnly(val) || val;
+  } else if (col?.type === 'number' || /^(quantity|amount|unit_price|payable_amount)$/.test(String(col?.key || ''))) {
+    val = formatGridNumber(val);
   }
   if (val === null || val === undefined || val === '') val = '—';
   return col.mono ? `<span class="mono">${escapeHtml(String(val))}</span>` : escapeHtml(String(val));
@@ -20003,6 +20024,7 @@ const LOOKUP_ENDPOINTS = {
   'ambalaj-tipleri': '/ambalaj/tipler',
   'palet-yonetimi': '/ambalaj/konteynerler',
   'stok-partileri': '/stok-partileri',
+  'kk-emirleri': '/kk-emirleri',
   companies: '/companies',
   'is-yerleri': '/is-yerleri',
   warehouses: '/warehouses',
@@ -20565,11 +20587,12 @@ function fieldControl(field, value, attrName = 'data-master', extraAttrs = '', c
     const dep = field.dependsOn ? ` data-depends-on="${escAttr(field.dependsOn)}"` : '';
     const bom = field.filterByBomKey ? ` data-filter-bom="${escAttr(field.filterByBomKey)}"` : '';
     const sel = `<select class="lookup-select lookup-pick lookup-combo-select" ${name} ${dis} ${req}${dep}${bom}>${buildLookupOptionsHtml(field, v, rows)}</select>`;
-    const display = lookupDisplay(field, v);
+    const display = lookupDisplay(field, v, scopeCtx);
     return wrapLookupCombobox(sel, display === '—' ? '' : display, Boolean(dis));
   }
   if (field.type === 'number') {
-    return `<input type="number" ${name} value="${escAttr(v)}" ${dis} ${req} />`;
+    const shown = (dis && v !== '' && v != null && Number.isFinite(Number(v))) ? String(Number(v)) : v;
+    return `<input type="number" ${name} value="${escAttr(shown)}" ${dis} ${req} />`;
   }
   if (field.type === 'date') {
     const rawDate = v == null ? '' : String(v);
@@ -20580,7 +20603,10 @@ function fieldControl(field, value, attrName = 'data-master', extraAttrs = '', c
   if (field.type === 'datetime') {
     return `<input type="datetime-local" step="60" ${name} value="${escAttr(toDatetimeLocalValue(v))}" ${dis} ${req} />`;
   }
-  return `<input type="text" ${name} value="${escAttr(v)}" ${dis} ${req} />`;
+  const ph = field.code && numeratorOnSave(findScreen(state.screenId)) && (v == null || v === '')
+    ? ' placeholder="Kayıtta verilir"'
+    : '';
+  return `<input type="text" ${name} value="${escAttr(v)}"${ph} ${dis} ${req} />`;
 }
 
 /** datetime-local value (YYYY-MM-DDTHH:mm) — API ISO / Postgres timestamp */
@@ -20753,7 +20779,14 @@ function ensureGridSlots(tab, rows) {
   return normalizeGridRows(tab, rows);
 }
 
-function lookupDisplay(field, value) {
+function formatGridNumber(value, digits = 4) {
+  if (value === undefined || value === null || value === '') return '';
+  const n = Number(value);
+  if (!Number.isFinite(n)) return String(value);
+  return n.toLocaleString('tr-TR', { minimumFractionDigits: 0, maximumFractionDigits: digits });
+}
+
+function lookupDisplay(field, value, row = null) {
   if (value === undefined || value === null || value === '') return '—';
   const rows = state.lookupCache[field.lookup] || [];
   const vk = field.valueKey || 'id';
@@ -20763,8 +20796,13 @@ function lookupDisplay(field, value) {
     String(r[vk]) === String(value)
     || (lk && String(r[lk]) === String(value))
     || (ck && String(r[ck]) === String(value)));
-  if (!hit) return String(value);
-  return ck ? `${hit[ck] || ''} — ${hit[lk] || ''}` : `${hit[lk] || hit[vk]}`;
+  if (hit) return ck ? `${hit[ck] || ''} — ${hit[lk] || ''}` : `${hit[lk] || hit[vk]}`;
+  const src = row || state.formRecord || {};
+  const base = String(field.key || '').replace(/_id$/, '');
+  const code = (ck && src[ck]) || src[`${base}_code`] || src[`${field.key}_code`] || '';
+  const name = (lk && src[lk]) || src[`${base}_name`] || src[`${base}_no`] || '';
+  if (code || name) return ck || code ? `${code || ''} — ${name || ''}`.replace(/^ — | — $/g, '') : String(name);
+  return String(value);
 }
 
 function itemLookupById(id) {
@@ -24630,8 +24668,9 @@ function renderDetailCell(field, row, idx, gridKey, canEdit) {
   }
   if (!canEdit) {
     let text = '';
-    if (field.type === 'lookup') text = lookupDisplay(field, row[field.key]);
+    if (field.type === 'lookup') text = lookupDisplay(field, row[field.key], row);
     else if (field.type === 'checkbox') text = row[field.key] ? '✓' : '';
+    else if (field.type === 'number') text = formatGridNumber(row[field.key], field.key === 'unit_price' ? 4 : 4);
     else text = row[field.key] == null || row[field.key] === '' ? '' : String(row[field.key]);
     const mono = field.code || field.type === 'lookup' ? ' mono' : '';
     return `<span class="cell-ro${mono}">${escAttr(text)}</span>`;
@@ -25717,6 +25756,10 @@ function renderFormUnsafe(screen) {
     if (screen.id === 'finans-nakit-hareketleri') {
       show = Boolean(screen.approveAction && rec.id && rec.status === 'Taslak' && state.formMode !== 'yeni');
     }
+    if (screen.id === 'mal-kabuller') {
+      if (rec.status === 'Taslak') show = Boolean(screen.approveAction && rec.id && state.formMode !== 'yeni');
+      else show = Boolean(screen.convertAction && rec.id && rec.status === 'Onayli' && state.formMode !== 'yeni');
+    }
     if (screen.id === 'tedarikci-irsaliyeleri') {
       show = Boolean(screen.convertAction && rec.id && ['Acik', 'Kismi'].includes(rec.status) && state.formMode !== 'yeni');
     }
@@ -25807,6 +25850,7 @@ function renderFormUnsafe(screen) {
           || (screen.id === 'tahsilat-odemeler' && rec.status === 'Taslak')
           || ((screen.id === 'stok-transfer' || screen.id === 'stok-donusturme') && rec.status === 'DRAFT')
           || (screen.id === 'finans-nakit-hareketleri' && rec.status === 'Taslak')
+          || (screen.id === 'mal-kabuller' && rec.status === 'Taslak')
           || (screen.id === 'satis-faturalari' && !rec.is_posted)
           || ((screen.id === 'kk-emirleri-gkk' || screen.id === 'kk-emirleri-ckk')
               && ['Acik', 'Kaydedildi', 'Kismi'].includes(rec.status))
@@ -29794,12 +29838,13 @@ async function openForm(mode, opts = {}) {
       }];
     }
     const seri = resolveNumeratorSeries(screen, record);
-    if (seri && screen.codeField) {
+    if (seri && screen.codeField && !numeratorOnSave(screen)) {
       try {
         record[screen.codeField] = await reserveCode(seri);
         state.formNumeratorSeri = seri;
       } catch (err) { toast(err.message); }
     } else {
+      if (numeratorOnSave(screen) && screen.codeField) record[screen.codeField] = '';
       state.formNumeratorSeri = null;
     }
     initSpecialTabs(adayPrefill && screen.id === 'toplu-is-emri' ? { kalemler: record.kalemler } : {});
@@ -29809,7 +29854,7 @@ async function openForm(mode, opts = {}) {
     delete record.id;
     if (screen.nameField) record[screen.nameField] = '';
     const seri = resolveNumeratorSeries(screen, record);
-    if (seri && screen.codeField) {
+    if (seri && screen.codeField && !numeratorOnSave(screen)) {
       try {
         record[screen.codeField] = await reserveCode(seri);
         state.formNumeratorSeri = seri;
@@ -29818,6 +29863,9 @@ async function openForm(mode, opts = {}) {
         record[screen.codeField] = '';
         state.formNumeratorSeri = null;
       }
+    } else if (numeratorOnSave(screen) && screen.codeField) {
+      record[screen.codeField] = '';
+      state.formNumeratorSeri = null;
     } else {
       if (screen.codeField) record[screen.codeField] = '';
       state.formNumeratorSeri = null;
@@ -30049,6 +30097,7 @@ function belgeSurecKilitli(screen, rec) {
   const id = screen?.id;
   if ((id === 'stok-transfer' || id === 'stok-donusturme') && ['APPROVED', 'CANCELLED'].includes(d)) return true;
   if (id === 'finans-nakit-hareketleri' && ['Onayli', 'Iptal'].includes(d)) return true;
+  if (id === 'mal-kabuller' && d && d !== 'Taslak') return true;
   if (id === 'fason-sevkiyatlar' && d && d !== 'Taslak') return true;
   if (id === 'fason-teslimatlar' && d && d !== 'Taslak') return true;
   return false;
@@ -31909,11 +31958,9 @@ function bindEvents() {
         } else if (result?.invoice_type || (result?.goods_receipt_id && result?.invoice_no)) {
           toast(act.label + ' tamam.');
           openScreen('fatura-yonetimi');
-        } else if (screen.id === 'tedarikci-irsaliyeleri') {
-          toast(act.label + ' tamam.');
-          state.formRecord = await api(`${screenApiBase(screen.endpoint)}/${rec.id}`);
-          await ensureLookups(screen);
-          renderForm(screen);
+        } else if (screen.id === 'tedarikci-irsaliyeleri' && result?.id) {
+          toast('Mal kabul taslağı açıldı. Stok için mal kabulü onaylayın.');
+          await openRecordById('mal-kabuller', result.id, 'incele');
         } else {
           toast(act.label + ' tamam.');
           openScreen(screen.id);
