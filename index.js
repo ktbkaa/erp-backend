@@ -254,6 +254,7 @@ app.use('/prj-integrations', require('./routes/prj_integrations'));
 app.use('/prj-sablonlar', require('./routes/prj_templates'));
 app.use('/prj-automations', require('./routes/prj_automations'));
 app.use('/prj-riskler', require('./routes/prj_risks'));
+app.use('/raporlar', require('./routes/raporlar'));
 
 const { errorHandler, notFoundHandler } = require('./src/middleware/errorHandler');
 app.use(notFoundHandler);

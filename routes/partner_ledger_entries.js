@@ -44,10 +44,10 @@ router.get('/', async (req, res, next) => {
       if (format === 'html' || format === 'pdf') {
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         return res.send(renderListeEkstreHtml({
-          baslangic, bitis, hareketler: r.rows, title: 'Cari Ekstre (liste)',
+          baslangic, bitis, hareketler: ekstreSatirlari(r.rows), title: 'Cari Ekstre (liste)',
         }));
       }
-      return res.json(r.rows);
+      return res.json(ekstreSatirlari(r.rows));
     }
     const data = await partnerStatement(pool, cariId, { baslangic, bitis, companyId: companyIdFromReq(req) });
     if (format === 'html' || format === 'pdf') {
@@ -60,11 +60,11 @@ router.get('/', async (req, res, next) => {
         baslangic, bitis,
         cari,
         ozet: { debit: data.debit, credit: data.credit, bakiye: data.bakiye, doviz: data.doviz },
-        hareketler: data.hareketler || [],
+        hareketler: ekstreSatirlari(data.hareketler || []),
         title: `Cari Ekstre — ${cari?.partner_code || cariId}`,
       }));
     }
-    res.json(data.hareketler || data);
+    res.json(ekstreSatirlari(data.hareketler || data || []));
   } catch (err) {
     next(err);
   }
@@ -92,6 +92,37 @@ router.get('/:id', async (req, res, next) => {
   }
 });
 
+function ekstreSatir(h) {
+  const tutar = Number(h.amount_try != null ? h.amount_try : h.amount || 0);
+  const borc = h.direction === 'Borc' ? tutar : 0;
+  const alacak = h.direction === 'Alacak' ? tutar : 0;
+  return { ...h, borc, alacak, bakiye: h.balance_after };
+}
+
+/** balance_after boşsa cari bazında yürüyen bakiyeyi hareket sırasıyla kurar. */
+function ekstreSatirlari(rows) {
+  const liste = Array.isArray(rows) ? rows : [];
+  const sirali = [...liste].sort((a, b) => {
+    const t = String(a.movement_date || '').localeCompare(String(b.movement_date || ''));
+    return t || Number(a.id || 0) - Number(b.id || 0);
+  });
+  const yuruyen = new Map();
+  const bakiye = new Map();
+  for (const h of sirali) {
+    const tutar = Number(h.amount_try != null ? h.amount_try : h.amount || 0);
+    const delta = h.direction === 'Borc' ? tutar : -tutar;
+    const onceki = yuruyen.get(h.partner_id) || 0;
+    const sonraki = h.balance_after != null && h.balance_after !== '' ? Number(h.balance_after) : onceki + delta;
+    yuruyen.set(h.partner_id, sonraki);
+    bakiye.set(h.id, sonraki);
+  }
+  return liste.map((h) => {
+    const satir = ekstreSatir(h);
+    if (satir.bakiye == null || satir.bakiye === '') satir.bakiye = bakiye.get(h.id) ?? null;
+    return satir;
+  });
+}
+
 function esc(s) {
   return String(s ?? '')
     .replace(/&/g, '&amp;')
@@ -107,7 +138,9 @@ function renderListeEkstreHtml({ title, baslangic, bitis, cari, ozet, hareketler
     <td class="mono">${esc(h.movement_no)}</td>
     <td>${esc(h.movement_date)}</td>
     <td>${esc(h.direction)}</td>
-    <td class="num">${esc(h.amount)}</td>
+    <td class="num">${esc(h.borc != null ? h.borc : (h.direction === 'Borc' ? (h.amount_try != null ? h.amount_try : h.amount) : 0))}</td>
+    <td class="num">${esc(h.alacak != null ? h.alacak : (h.direction === 'Alacak' ? (h.amount_try != null ? h.amount_try : h.amount) : 0))}</td>
+    <td class="num">${esc(h.bakiye != null ? h.bakiye : h.balance_after)}</td>
     <td>${esc(h.currency_code || 'TRY')}</td>
     <td class="num">${esc(h.exchange_rate)}</td>
     <td class="num">${esc(h.amount_try != null ? h.amount_try : h.amount)}</td>
@@ -134,8 +167,8 @@ ${ozet ? ` · TRY Borç ${esc(ozet.debit)} / Alacak ${esc(ozet.credit)} / Bakiye
 ${ozet && ozet.doviz && ozet.doviz.length ? ozet.doviz.map((d) => ` · ${esc(d.currency_code)} bakiye ${esc(d.bakiye)} (TRY ${esc(d.bakiye_try)})`).join('') : ''}
 </div>
 <table><thead><tr>
-<th>Cari kod</th><th>Cari ad</th><th>No</th><th>Tarih</th><th>Yön</th><th>Tutar</th><th>PB</th><th>Kur</th><th>TRY</th><th>Belge</th><th>Açıklama</th>
-</tr></thead><tbody>${rows || '<tr><td colspan="11">Kayıt yok</td></tr>'}</tbody></table>
+<th>Cari kod</th><th>Cari ad</th><th>No</th><th>Tarih</th><th>Yön</th><th>Borç</th><th>Alacak</th><th>Bakiye</th><th>PB</th><th>Kur</th><th>TRY</th><th>Belge</th><th>Açıklama</th>
+</tr></thead><tbody>${rows || '<tr><td colspan="13">Kayıt yok</td></tr>'}</tbody></table>
 </body></html>`;
 }
 

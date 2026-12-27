@@ -69,6 +69,42 @@ router.get('/', async (req, res) => {
       ORDER BY toplam DESC
     `;
     const r = await pool.query(sql, params);
+    const detay = String(req.query.detay || '') === '1' || String(req.query.gorunum || '') === 'fatura';
+    if (detay) {
+      const d = await pool.query(
+        `
+        SELECT f.id, f.invoice_no, f.partner_id, c.partner_code, c.partner_name,
+               f.invoice_date, f.due_date, f.currency_code, f.payment_status,
+               COALESCE(f.due_date, f.invoice_date + INTERVAL '30 days')::date AS vade_kullanilan,
+               (CASE WHEN f.invoice_type ILIKE '%iade%' THEN -1 ELSE 1 END
+                 * COALESCE(f.remaining_amount, f.payable_amount, f.total_amount, f.net_amount, 0)
+                 * COALESCE(NULLIF(f.exchange_rate, 0), 1))::numeric AS amount,
+               GREATEST($1::date - COALESCE(f.due_date, f.invoice_date + INTERVAL '30 days')::date, 0)::int AS days_overdue
+          FROM invoices f
+          JOIN partners c ON c.id = f.partner_id
+         WHERE COALESCE(f.status,'') NOT IN ('Iptal', 'İptal', 'Taslak')
+           AND ${typeFilter}
+           AND COALESCE(f.remaining_amount, f.payable_amount, f.total_amount, 0) > 0.004
+           AND f.invoice_date <= $1::date
+           ${firmaSql}
+         ORDER BY c.partner_code, f.due_date NULLS LAST, f.invoice_no
+        `,
+        params,
+      );
+      return res.json({
+        yon: alisMi ? 'borc' : 'alacak',
+        company_id: firmaId,
+        as_of: asOf,
+        satirlar: d.rows.map((row) => ({
+          ...row,
+          yon: alisMi ? 'borc' : 'alacak',
+          kova: row.days_overdue === 0 ? 'vadesi_gelmemis'
+            : row.days_overdue <= 30 ? 'd_1_30'
+              : row.days_overdue <= 60 ? 'd_31_60'
+                : row.days_overdue <= 90 ? 'd_61_90' : 'd_90_plus',
+        })),
+      });
+    }
     res.json({
       yon: alisMi ? 'borc' : 'alacak',
       company_id: firmaId,
