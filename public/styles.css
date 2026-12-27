@@ -1422,7 +1422,8 @@ body:not(.doc-tabs-open) .doc-tabs-dock {
 .report-launch {
   margin: 0.85rem;
   padding: 1.25rem 1.35rem;
-  background: #fff;
+  background: var(--surface, #fff);
+  color: var(--ink);
   border: 1px solid var(--line);
   border-radius: var(--erp-card-radius);
   box-shadow: var(--shadow-card);
@@ -5503,6 +5504,7 @@ html[data-appearance="dark"] .sidebar-raporlar-btn {
 }
 html[data-appearance="dark"] .workspace-bar,
 html[data-appearance="dark"] .screen-banner,
+html[data-appearance="dark"] .report-launch,
 html[data-appearance="dark"] .action-bar,
 html[data-appearance="dark"] .filter-pane,
 html[data-appearance="dark"] .list-pane,
