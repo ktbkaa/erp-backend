@@ -12801,12 +12801,57 @@ const KTB_MENU_SCREEN_VARIANTS = [
 })();
 
 /** Modül menü bölümleri — sections yoksa düz liste. */
+const MENU_REPORT_SECTION_IDS = new Set(['raporlar', 'mnt-raporlar', 'bordro-rapor']);
+const MENU_REPORT_SECTION_TITLES = new Set(['Raporlar', 'Finansal Raporlar']);
+const MENU_NON_REPORT_IDS = new Set(['hr-hassas-veri']);
+
+function isMenuReportSection(sec) {
+  if (!sec) return false;
+  if (MENU_REPORT_SECTION_IDS.has(sec.id)) return true;
+  if (MENU_REPORT_SECTION_TITLES.has(sec.title)) return true;
+  return false;
+}
+
+function isMenuReportScreen(screen, sec) {
+  if (!screen?.id || MENU_NON_REPORT_IDS.has(screen.id)) return false;
+  const id = String(screen.id);
+  if (id.startsWith('rapor-') || id.startsWith('hr-rapor-')) return true;
+  if (isMenuReportSection(sec)) return true;
+  return false;
+}
+
+/** Rapor ekranlarını tek "Raporlar" alt başlığında toplar; operasyon ekranları kendi bölümünde kalır. */
+function groupMenuReportSections(sections) {
+  const reportScreens = [];
+  const seen = new Set();
+  const next = [];
+  (sections || []).forEach((sec) => {
+    const kept = [];
+    (sec.screens || []).forEach((s) => {
+      if (isMenuReportScreen(s, sec)) {
+        if (!seen.has(s.id)) {
+          seen.add(s.id);
+          reportScreens.push(s);
+        }
+      } else {
+        kept.push(s);
+      }
+    });
+    if (kept.length) next.push({ ...sec, screens: kept });
+  });
+  if (reportScreens.length) {
+    next.push({ id: 'raporlar', title: 'Raporlar', screens: reportScreens });
+  }
+  return next;
+}
+
 function moduleMenuSections(mod) {
   const screens = (mod.screens || []).filter((s) => s && s.id && !s.hidden && !s.deprecated);
   const byId = Object.fromEntries(screens.map((s) => [s.id, s]));
+  let sections;
   if (Array.isArray(mod.sections) && mod.sections.length) {
     const used = new Set();
-    const sections = mod.sections.map((sec) => {
+    sections = mod.sections.map((sec) => {
       const secScreens = (sec.screenIds || [])
         .map((id) => {
           used.add(id);
@@ -12819,9 +12864,52 @@ function moduleMenuSections(mod) {
     if (leftovers.length) {
       sections.push({ id: '_diger', title: 'Diğer', screens: leftovers });
     }
-    return sections;
+  } else {
+    sections = [{ id: '_all', title: null, screens }];
   }
-  return [{ id: '_all', title: null, screens }];
+  return groupMenuReportSections(sections);
+}
+
+function moduleMenuSectionsForNav(mod) {
+  const sections = moduleMenuSections(mod);
+  if (!state.sidebarReportsOnly) return sections;
+  const reports = [];
+  const seen = new Set();
+  sections.forEach((sec) => {
+    (sec.screens || []).forEach((s) => {
+      if (!seen.has(s.id) && isMenuReportScreen(s, sec)) {
+        seen.add(s.id);
+        reports.push(s);
+      }
+    });
+  });
+  if (!reports.length) return [];
+  return [{ id: 'raporlar', title: null, screens: reports }];
+}
+
+function syncSidebarReportsButton() {
+  const btn = $('#btnSidebarRaporlar');
+  if (!btn) return;
+  const on = Boolean(state.sidebarReportsOnly);
+  btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+  btn.classList.toggle('active', on);
+  btn.textContent = L('Raporlar');
+  btn.title = on ? L('Tüm ekranları göster') : L('Yalnız raporları göster');
+}
+
+function setSidebarReportsOnly(on, { persist = true } = {}) {
+  state.sidebarReportsOnly = Boolean(on);
+  if (persist) {
+    try { localStorage.setItem('ktb_sidebar_raporlar', state.sidebarReportsOnly ? '1' : '0'); } catch (_) { /* ignore */ }
+  }
+  if (state.sidebarReportsOnly) {
+    state.sidebarOpen = state.sidebarOpen || {};
+    MODULES.filter((m) => modulYetkiliMi(m.id)).forEach((mod) => {
+      const reports = moduleMenuSectionsForNav(mod)[0]?.screens || [];
+      if (reports.some((s) => isScreenVisibleInMenu(s.id))) state.sidebarOpen[mod.id] = true;
+    });
+  }
+  renderSidebar();
 }
 
 /**
@@ -13865,6 +13953,7 @@ const SECTION_TITLE_EN = {
   'Muhasebe Tanımlamaları': 'Accounting Setup',
   'Banka ve Kasa': 'Bank & Cash',
   'Finansal Raporlar': 'Financial Reports',
+  Raporlar: 'Reports',
   'Müşteri Yönetimi': 'Customer Management',
   'Faaliyet ve Görevler': 'Activities & Tasks',
   'Proje ve Portföy': 'Projects & Portfolio',
@@ -13902,6 +13991,9 @@ const UI_EN = {
   Temizle: 'Clear',
   Uygula: 'Apply',
   Liste: 'List',
+  Raporlar: 'Reports',
+  'Yalnız raporları göster': 'Show reports only',
+  'Tüm ekranları göster': 'Show all screens',
   Yeni: 'New',
   İncele: 'View',
   Düzelt: 'Edit',
@@ -14109,6 +14201,7 @@ function syncStaticChromeLabels() {
     btnSet.title = L('Ayarlar');
     btnSet.setAttribute('aria-label', L('Ayarlar'));
   }
+  syncSidebarReportsButton();
   const actionMap = {
     yeni: 'Yeni',
     incele: 'İncele',
@@ -14304,6 +14397,11 @@ function initUiPrefs() {
   applyUiAppearance(appearance, { persist: false });
   applyUiView(view, { persist: false });
   applyUiLanguage(lang, { persist: false, refresh: false });
+  try {
+    state.sidebarReportsOnly = localStorage.getItem('ktb_sidebar_raporlar') === '1';
+  } catch (_) {
+    state.sidebarReportsOnly = false;
+  }
 }
 
 const state = {
@@ -14338,6 +14436,7 @@ const state = {
   rotaShowAdvanced: false,
   sidebarOpen: {},
   sidebarSectionOpen: {},
+  sidebarReportsOnly: false,
   tabCtxKey: null,
   nestedLink: null, // { fromScreenId, fromId, convertPath, bodyKey, extra }
   mrpCalismaId: null,
@@ -17514,8 +17613,10 @@ function collectSidebarKeys() {
   const mods = [];
   const sections = [];
   MODULES.filter((m) => modulYetkiliMi(m.id)).forEach((mod) => {
+    const secs = moduleMenuSectionsForNav(mod);
+    if (state.sidebarReportsOnly && !secs.some((sec) => sec.screens.some((s) => isScreenVisibleInMenu(s.id)))) return;
     mods.push(mod.id);
-    moduleMenuSections(mod).forEach((sec) => {
+    secs.forEach((sec) => {
       if (sec.title == null) return;
       if (!sec.screens.some((s) => isScreenVisibleInMenu(s.id))) return;
       sections.push(`${mod.id}:${sec.id}`);
@@ -17592,15 +17693,14 @@ function renderSidebar() {
   if (!nav) return;
   if (!state.sidebarOpen) state.sidebarOpen = {};
   if (!state.sidebarSectionOpen) state.sidebarSectionOpen = {};
+  syncSidebarReportsButton();
   // Aktif ekranın modülü açık kalsın (alt başlık kullanıcı tercihine saygı)
   const activeScreen = findScreen(state.screenId);
   const activeMod = activeScreen?.moduleId;
   if (activeMod) state.sidebarOpen[activeMod] = true;
 
   nav.innerHTML = MODULES.filter((mod) => modulYetkiliMi(mod.id)).map((mod) => {
-    const open = Boolean(state.sidebarOpen[mod.id]);
-    const icon = MOD_ICONS[mod.id] || MOD_ICONS['ana-veri'];
-    const sections = moduleMenuSections(mod);
+    const sections = moduleMenuSectionsForNav(mod);
     const itemsHtml = sections.map((sec) => {
       const secKey = `${mod.id}:${sec.id}`;
       if (sec.title == null) {
@@ -17633,6 +17733,9 @@ function renderSidebar() {
           </div>
         </div>`;
     }).join('');
+    if (state.sidebarReportsOnly && !itemsHtml.trim()) return '';
+    const open = Boolean(state.sidebarOpen[mod.id]);
+    const icon = MOD_ICONS[mod.id] || MOD_ICONS['ana-veri'];
     return `
     <div class="mod-group ${open ? 'open' : 'collapsed'}" data-mod="${mod.id}">
       <button type="button" class="mod-title" data-mod-toggle="${mod.id}" aria-expanded="${open}">
@@ -32475,6 +32578,10 @@ function bindEvents() {
     syncMenuButtonLabel();
   });
 
+  $('#btnSidebarRaporlar')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    setSidebarReportsOnly(!state.sidebarReportsOnly);
+  });
   $('#btnSidebarLocate')?.addEventListener('click', (e) => {
     e.preventDefault();
     sidebarLocateActive();
