@@ -1163,6 +1163,11 @@ const MODULES = [
         title: 'e-Belge',
         screenIds: ['e-belge-kuyruk', 'e-belge-ayarlari', 'e-belge-mukellefler'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-cari-bakiye', 'rapor-acik-kalem', 'rapor-mutabakat-mektup', 'rapor-kredi-risk', 'rapor-ebelge-ozet', 'rapor-ebelge-hata', 'rapor-gelen-ebelge'],
+      }
     ],
     screens: [
       {
@@ -1409,6 +1414,9 @@ const MODULES = [
           { key: 'movement_date', label: 'Tarih' },
           { key: 'direction', label: 'Yön' },
           { key: 'amount', label: 'Tutar' },
+          { key: 'borc', label: 'Borç' },
+          { key: 'alacak', label: 'Alacak' },
+          { key: 'bakiye', label: 'Bakiye' },
           { key: 'document_type', label: 'Belge' },
           { key: 'description', label: 'Açıklama' },
         ],
@@ -1535,6 +1543,90 @@ const MODULES = [
           { key: 'title', label: 'Unvan' },
         ],
       },
+      {
+        id: 'rapor-cari-bakiye',
+        noDetail: true,
+        title: 'Cari Bakiye Listesi',
+        endpoint: '/raporlar/cari-bakiye',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }, { key: 'partner_type', label: 'Cari tipi', queryParam: true }],
+        columns: [{ key: 'partner_code', label: 'Cari', mono: true }, { key: 'partner_name', label: 'Unvan' }, { key: 'partner_type', label: 'Tip' }, { key: 'borc', label: 'Borç' }, { key: 'alacak', label: 'Alacak' }, { key: 'bakiye', label: 'Bakiye' }],
+      },
+      {
+        id: 'rapor-acik-kalem',
+        noDetail: true,
+        title: 'Açık Kalem',
+        endpoint: '/raporlar/acik-kalem',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }, { key: 'partner_id', label: 'Cari', type: 'lookup', lookup: 'partners', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', queryParam: true }],
+        columns: [{ key: 'invoice_no', label: 'Fatura', mono: true }, { key: 'partner_code', label: 'Cari', mono: true }, { key: 'partner_name', label: 'Unvan' }, { key: 'invoice_date', label: 'Tarih' }, { key: 'due_date', label: 'Vade' }, { key: 'remaining_amount', label: 'Kalan' }, { key: 'payment_status', label: 'Ödeme' }, { key: 'currency_code', label: 'PB', mono: true }],
+      },
+      {
+        id: 'rapor-mutabakat-mektup',
+        noDetail: true,
+        title: 'Cari Mutabakat Mektubu',
+        endpoint: '/raporlar/mutabakat-mektup',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }, { key: 'partner_id', label: 'Cari', type: 'lookup', lookup: 'partners', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', queryParam: true }],
+        columns: [{ key: 'partner_code', label: 'Cari', mono: true }, { key: 'partner_name', label: 'Unvan' }, { key: 'kesit_tarihi', label: 'Kesit' }, { key: 'borc', label: 'Borç' }, { key: 'alacak', label: 'Alacak' }, { key: 'bakiye', label: 'Bakiye' }],
+      },
+      {
+        id: 'rapor-kredi-risk',
+        noDetail: true,
+        title: 'Kredi Limiti ve Risk',
+        endpoint: '/raporlar/kredi-risk',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Açık siparişin riske dahil edilip edilmeyeceği tanımlı değil; tutarlar ayrı kolonlardadır.',
+        filters: [],
+        columns: [{ key: 'partner_code', label: 'Cari', mono: true }, { key: 'partner_name', label: 'Unvan' }, { key: 'credit_limit', label: 'Limit' }, { key: 'acik_fatura', label: 'Açık fatura' }, { key: 'acik_siparis', label: 'Açık sipariş' }, { key: 'fatura_asim', label: 'Fatura aşımı' }],
+      },
+      {
+        id: 'rapor-ebelge-ozet',
+        noDetail: true,
+        title: 'e-Belge Durum Özeti',
+        endpoint: '/raporlar/ebelge-ozet',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'document_type', label: 'Tip' }, { key: 'direction', label: 'Yön' }, { key: 'status', label: 'Durum' }, { key: 'adet', label: 'Adet' }, { key: 'hatali', label: 'Hatalı' }],
+      },
+      {
+        id: 'rapor-ebelge-hata',
+        noDetail: true,
+        title: 'e-Belge Hata ve Red',
+        endpoint: '/raporlar/ebelge-hata',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'document_type', label: 'Tip' }, { key: 'document_no', label: 'Belge', mono: true }, { key: 'status', label: 'Durum' }, { key: 'attempt_count', label: 'Deneme' }, { key: 'last_error_code', label: 'Hata kodu', mono: true }, { key: 'last_error', label: 'Hata' }],
+      },
+      {
+        id: 'rapor-gelen-ebelge',
+        noDetail: true,
+        title: 'Gelen e-Belge',
+        endpoint: '/raporlar/gelen-ebelge',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Ayrı gelen kutu tablosu görülmedi; kuyruk yönü gelen olan kayıtlar listelenir.',
+        filters: [],
+        columns: [{ key: 'document_type', label: 'Tip' }, { key: 'document_no', label: 'Belge', mono: true }, { key: 'direction', label: 'Yön' }, { key: 'status', label: 'Durum' }, { key: 'gib_number', label: 'GİB no' }],
+      }
     ],
   },
   {
@@ -1581,6 +1673,11 @@ const MODULES = [
         title: 'Parti, Seri ve Rezervasyon',
         screenIds: ['stok-partileri', 'stok-serileri', 'stok-rezervasyonlari', 'stok-ikame'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-tarihli-envanter', 'rapor-stok-degerleme', 'rapor-stok-yaslandirma', 'rapor-skt', 'rapor-emniyet-stok', 'rapor-hareketsiz-stok', 'rapor-abc', 'rapor-sayim-fark', 'rapor-yoldaki-stok', 'rapor-raf-icerik', 'rapor-toplama-is'],
+      }
     ],
     screens: [
       {
@@ -1988,6 +2085,9 @@ const MODULES = [
           { key: 'fiziksel_miktar', label: 'Fiziksel miktar', mono: true },
           { key: 'rezerve', label: 'Rezerve miktar', mono: true },
           { key: 'kullanilabilir', label: 'Kullanılabilir net', mono: true },
+          { key: 'avg_unit_cost', label: 'Ort. birim maliyet' },
+          { key: 'total_cost', label: 'Toplam maliyet' },
+          { key: 'expiry_date', label: 'SKT' },
         ],
       },
       {
@@ -2704,6 +2804,138 @@ const MODULES = [
           { key: 'walking_unit_cost', label: 'Yürüyen birim' },
         ],
       },
+      {
+        id: 'rapor-tarihli-envanter',
+        noDetail: true,
+        title: 'Tarihli Envanter',
+        endpoint: '/raporlar/tarihli-envanter',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Miktar, kesit tarihine kadar stok hareketlerinden yeniden kurulur.',
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'item_name', label: 'Ad' }, { key: 'lot_no', label: 'Parti', mono: true }, { key: 'stock_status', label: 'Statü' }, { key: 'miktar', label: 'Miktar' }],
+      },
+      {
+        id: 'rapor-stok-degerleme',
+        noDetail: true,
+        title: 'Stok Değerleme',
+        endpoint: '/raporlar/stok-degerleme',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'item_name', label: 'Ad' }, { key: 'quantity', label: 'Miktar' }, { key: 'avg_unit_cost', label: 'Ort. birim' }, { key: 'last_cost', label: 'Son maliyet' }, { key: 'tutar', label: 'Tutar' }, { key: 'maliyet_kaynak', label: 'Kaynak' }],
+      },
+      {
+        id: 'rapor-stok-yaslandirma',
+        noDetail: true,
+        title: 'Stok Yaşlandırma',
+        endpoint: '/raporlar/stok-yaslandirma',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Yaşın giriş tarihinden mi parti tarihinden mi sayılacağı tanımlı değil; iki gün sayısı ayrı kolonda.',
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'lot_no', label: 'Parti', mono: true }, { key: 'quantity', label: 'Miktar' }, { key: 'ilk_giris', label: 'İlk giriş' }, { key: 'gun_hareket', label: 'Gün (hareket)' }, { key: 'production_date', label: 'Parti üretim' }, { key: 'gun_parti_uretim', label: 'Gün (parti)' }],
+      },
+      {
+        id: 'rapor-skt',
+        noDetail: true,
+        title: 'SKT / Raf Ömrü',
+        endpoint: '/raporlar/skt',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'lot_no', label: 'Parti', mono: true }, { key: 'expiry_date', label: 'SKT' }, { key: 'kalan_gun', label: 'Kalan gün' }, { key: 'quantity', label: 'Miktar' }],
+      },
+      {
+        id: 'rapor-emniyet-stok',
+        noDetail: true,
+        title: 'Emniyet ve Asgari Stok',
+        endpoint: '/raporlar/emniyet-stok',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'item_code', label: 'Stok', mono: true }, { key: 'item_name', label: 'Ad' }, { key: 'eldeki', label: 'Eldeki' }, { key: 'safety_stock', label: 'Emniyet' }, { key: 'min_stock', label: 'Asgari' }, { key: 'max_stock', label: 'Azami' }, { key: 'reorder_level', label: 'Sipariş noktası' }],
+      },
+      {
+        id: 'rapor-hareketsiz-stok',
+        noDetail: true,
+        title: 'Hareketsiz Stok',
+        endpoint: '/raporlar/hareketsiz-stok',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Hareketsiz gün eşiği tanımlı değil; eşik girilmeden gün sayısı listelenir.',
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }, { key: 'gun_esik', label: 'Gün eşiği', queryParam: true }],
+        columns: [{ key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'eldeki', label: 'Eldeki' }, { key: 'tutar', label: 'Tutar' }, { key: 'son_hareket', label: 'Son hareket' }, { key: 'hareketsiz_gun', label: 'Gün' }],
+      },
+      {
+        id: 'rapor-abc',
+        noDetail: true,
+        title: 'ABC',
+        endpoint: '/raporlar/abc',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'ABC sınıf eşiği tanımlı değil; karttaki abc_code varsa gösterilir, yeni sınıf atanmaz.',
+        filters: [],
+        columns: [{ key: 'sira', label: 'Sıra' }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'item_name', label: 'Ad' }, { key: 'abc_code', label: 'Kart ABC', mono: true }, { key: 'tutar', label: 'Tutar' }, { key: 'pay_yuzde', label: 'Pay %' }, { key: 'kumulatif_yuzde', label: 'Kümülatif %' }],
+      },
+      {
+        id: 'rapor-sayim-fark',
+        noDetail: true,
+        title: 'Sayım Fark Özeti',
+        endpoint: '/raporlar/sayim-fark',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'document_no', label: 'Sayım', mono: true }, { key: 'count_date', label: 'Tarih' }, { key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'system_quantity', label: 'Sistem' }, { key: 'counted_quantity', label: 'Sayılan' }, { key: 'variance_quantity', label: 'Fark' }],
+      },
+      {
+        id: 'rapor-yoldaki-stok',
+        noDetail: true,
+        title: 'Yoldaki Stok',
+        endpoint: '/raporlar/yoldaki-stok',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Ayrı yoldaki stok statüsü tanımlı değil; kaynak hareketi yazılıp hedef hareketi olmayan transferler listelenir.',
+        filters: [],
+        columns: [{ key: 'order_no', label: 'Transfer', mono: true }, { key: 'kaynak_depo', label: 'Kaynak' }, { key: 'hedef_depo', label: 'Hedef' }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'lot_no', label: 'Parti', mono: true }, { key: 'quantity', label: 'Miktar' }],
+      },
+      {
+        id: 'rapor-raf-icerik',
+        noDetail: true,
+        title: 'Raf İçerik Raporu',
+        endpoint: '/raporlar/raf-icerik',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'bin_code', label: 'Raf', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'item_name', label: 'Ad' }, { key: 'lot_no', label: 'Parti', mono: true }, { key: 'quantity', label: 'Miktar' }],
+      },
+      {
+        id: 'rapor-toplama-is',
+        noDetail: true,
+        title: 'Toplama İş Listesi',
+        endpoint: '/raporlar/toplama-is',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'lot_no', label: 'Parti', mono: true }, { key: 'quantity', label: 'Miktar' }, { key: 'remaining_quantity', label: 'Kalan' }, { key: 'status', label: 'Durum' }],
+      }
     ],
   },
   {
@@ -2735,6 +2967,11 @@ const MODULES = [
         title: 'Alış Faturaları',
         screenIds: ['alis-faturalari', 'alis-iade-faturalari'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-acik-sa-siparis', 'rapor-geciken-sa-teslim', 'rapor-acik-sa-talep', 'rapor-faturasiz-mal-kabul', 'rapor-sa-teklif-karsilastirma', 'rapor-sa-analiz', 'tedarikci-degerlendirme'],
+      }
     ],
     screens: [
       {
@@ -3275,6 +3512,90 @@ const MODULES = [
         detailKey: 'kalemler',
         defaults: { invoice_type: 'AlisIade', status: 'Taslak', currency_code: 'TRY' },
       },
+      {
+        id: 'rapor-acik-sa-siparis',
+        noDetail: true,
+        title: 'Açık Satınalma Siparişi',
+        endpoint: '/raporlar/acik-sa-siparis',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'order_no', label: 'Sipariş', mono: true }, { key: 'partner_code', label: 'Tedarikçi', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'quantity', label: 'Miktar' }, { key: 'received_quantity', label: 'Teslim' }, { key: 'kalan_miktar', label: 'Kalan' }, { key: 'satir_termin', label: 'Termin' }, { key: 'kalan_tutar', label: 'Kalan tutar' }],
+      },
+      {
+        id: 'rapor-geciken-sa-teslim',
+        noDetail: true,
+        title: 'Geciken Satınalma Teslimi',
+        endpoint: '/raporlar/geciken-sa-teslim',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'order_no', label: 'Sipariş', mono: true }, { key: 'partner_code', label: 'Tedarikçi', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'termin', label: 'Termin' }, { key: 'kalan_miktar', label: 'Kalan' }, { key: 'gecikme_gun', label: 'Gecikme gün' }],
+      },
+      {
+        id: 'rapor-acik-sa-talep',
+        noDetail: true,
+        title: 'Açık Satınalma Talebi',
+        endpoint: '/raporlar/acik-sa-talep',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'requisition_no', label: 'Talep', mono: true }, { key: 'requisition_date', label: 'Tarih' }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'item_name', label: 'Ad' }, { key: 'quantity', label: 'Miktar' }, { key: 'status', label: 'Durum' }],
+      },
+      {
+        id: 'rapor-faturasiz-mal-kabul',
+        noDetail: true,
+        title: 'Faturasız Mal Kabul',
+        endpoint: '/raporlar/faturasiz-mal-kabul',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'receipt_no', label: 'Mal kabul', mono: true }, { key: 'receipt_date', label: 'Tarih' }, { key: 'partner_code', label: 'Tedarikçi', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'quantity', label: 'Miktar' }, { key: 'invoiced_quantity', label: 'Faturalanan' }],
+      },
+      {
+        id: 'rapor-sa-teklif-karsilastirma',
+        noDetail: true,
+        title: 'Satınalma Teklif Karşılaştırması',
+        endpoint: '/raporlar/sa-teklif-karsilastirma',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'requisition_no', label: 'Talep', mono: true }, { key: 'rfq_no', label: 'Teklif isteği', mono: true }, { key: 'quotation_no', label: 'Teklif', mono: true }, { key: 'partner_code', label: 'Tedarikçi', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'quantity', label: 'Miktar' }, { key: 'unit_price', label: 'Fiyat' }],
+      },
+      {
+        id: 'rapor-sa-analiz',
+        noDetail: true,
+        title: 'Satınalma Analizi',
+        endpoint: '/raporlar/sa-analiz',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'invoice_date', label: 'Tarih' }, { key: 'invoice_no', label: 'Fatura', mono: true }, { key: 'partner_code', label: 'Tedarikçi', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'quantity', label: 'Miktar' }, { key: 'tutar', label: 'Tutar' }],
+      },
+      {
+        id: 'tedarikci-degerlendirme',
+        noDetail: true,
+        title: 'Tedarikçi Değerlendirme',
+        endpoint: '/raporlar/tedarikci-degerlendirme',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Puanın mal kabul ve kaliteden otomatik üretilip üretilmediği tanımlı değil; kayıtlar elle tutulur.',
+        filters: [],
+        columns: [{ key: 'period', label: 'Dönem' }, { key: 'partner_code', label: 'Tedarikçi', mono: true }, { key: 'partner_name', label: 'Unvan' }, { key: 'quality_score', label: 'Kalite' }, { key: 'delivery_score', label: 'Teslimat' }, { key: 'price_score', label: 'Fiyat' }, { key: 'total_score', label: 'Genel' }],
+      }
     ],
   },
   {
@@ -3306,6 +3627,11 @@ const MODULES = [
         title: 'Satış Faturaları',
         screenIds: ['satis-faturalari', 'satis-iade-faturalari'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-acik-satis-siparis', 'rapor-sevk-geciken', 'rapor-faturalanacak-irsaliye', 'rapor-satis-analiz', 'rapor-satis-iade', 'rapor-teklif-donusum', 'rapor-satis-karlilik'],
+      }
     ],
     screens: [
       {
@@ -4120,6 +4446,90 @@ const MODULES = [
         detailKey: 'kalemler',
         defaults: { invoice_type: 'SatisIade', invoice_category: 'IADE', status: 'Taslak', currency_code: 'TRY' },
       },
+      {
+        id: 'rapor-acik-satis-siparis',
+        noDetail: true,
+        title: 'Açık Satış Siparişi',
+        endpoint: '/raporlar/acik-satis-siparis',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'order_no', label: 'Sipariş', mono: true }, { key: 'partner_code', label: 'Müşteri', mono: true }, { key: 'partner_name', label: 'Unvan' }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'item_name', label: 'Ad' }, { key: 'quantity', label: 'Miktar' }, { key: 'shipped_quantity', label: 'Sevk' }, { key: 'invoiced_quantity', label: 'Fatura' }, { key: 'kalan_sevk', label: 'Kalan' }, { key: 'satir_termin', label: 'Termin' }, { key: 'kalan_tutar', label: 'Kalan tutar' }],
+      },
+      {
+        id: 'rapor-sevk-geciken',
+        noDetail: true,
+        title: 'Sevke Hazır ve Geciken',
+        endpoint: '/raporlar/sevk-geciken',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'order_no', label: 'Sipariş', mono: true }, { key: 'partner_code', label: 'Müşteri', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'termin', label: 'Termin' }, { key: 'kalan_miktar', label: 'Kalan' }, { key: 'gecikme_gun', label: 'Gecikme gün' }],
+      },
+      {
+        id: 'rapor-faturalanacak-irsaliye',
+        noDetail: true,
+        title: 'Faturalanacak İrsaliye',
+        endpoint: '/raporlar/faturalanacak-irsaliye',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'delivery_note_no', label: 'İrsaliye', mono: true }, { key: 'partner_code', label: 'Müşteri', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'quantity', label: 'Miktar' }, { key: 'invoiced_quantity', label: 'Faturalanan' }, { key: 'kalan_miktar', label: 'Kalan' }],
+      },
+      {
+        id: 'rapor-satis-analiz',
+        noDetail: true,
+        title: 'Satış Analizi',
+        endpoint: '/raporlar/satis-analiz',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'invoice_date', label: 'Tarih' }, { key: 'invoice_no', label: 'Fatura', mono: true }, { key: 'partner_code', label: 'Cari', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'sales_rep', label: 'Temsilci' }, { key: 'region', label: 'Bölge' }, { key: 'quantity', label: 'Miktar' }, { key: 'tutar', label: 'Tutar' }],
+      },
+      {
+        id: 'rapor-satis-iade',
+        noDetail: true,
+        title: 'Satış İade Analizi',
+        endpoint: '/raporlar/satis-iade',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'invoice_date', label: 'Tarih' }, { key: 'invoice_no', label: 'İade', mono: true }, { key: 'partner_code', label: 'Cari', mono: true }, { key: 'kaynak_fatura_no', label: 'Kaynak fatura', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'quantity', label: 'Miktar' }, { key: 'tutar', label: 'Tutar' }],
+      },
+      {
+        id: 'rapor-teklif-donusum',
+        noDetail: true,
+        title: 'Teklif Dönüşüm',
+        endpoint: '/raporlar/teklif-donusum',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'quotation_no', label: 'Teklif', mono: true }, { key: 'partner_code', label: 'Cari', mono: true }, { key: 'status', label: 'Durum' }, { key: 'total_amount', label: 'Tutar' }, { key: 'siparis_no', label: 'Sipariş', mono: true }, { key: 'siparise_dondu', label: 'Dönüştü' }],
+      },
+      {
+        id: 'rapor-satis-karlilik',
+        noDetail: true,
+        title: 'Satış Kârlılığı',
+        endpoint: '/raporlar/satis-karlilik',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Satırda unit_cost yoksa marj boş kalır; fatura satırına bağlı marj kuralı tanımlı değil.',
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'invoice_no', label: 'Fatura', mono: true }, { key: 'partner_code', label: 'Cari', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'quantity', label: 'Miktar' }, { key: 'satis_tutari', label: 'Satış' }, { key: 'maliyet_tutari', label: 'Maliyet' }, { key: 'marj', label: 'Marj' }],
+      }
     ],
   },
   {
@@ -4168,6 +4578,11 @@ const MODULES = [
         title: 'Tanımlamalar',
         screenIds: ['sinif-tanimi', 'is-merkezleri', 'is-istasyonlari', 'routings', 'uretim-emri-tipleri', 'uretim-parametreleri', 'uretim-parametre-dogrulama'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-isemri-ilerleme', 'rapor-eksik-malzeme', 'rapor-uretim-maliyet-sapma', 'rapor-fire-verim', 'rapor-durus', 'rapor-nerede-kullanilir', 'rapor-wip', 'rapor-stok-ihtiyac', 'rapor-acik-fason', 'rapor-fason-maliyet'],
+      }
     ],
     screens: [
       {
@@ -6410,7 +6825,127 @@ const MODULES = [
         detailFields: [],
         detailKey: null,
       },
-,
+,,
+      {
+        id: 'rapor-isemri-ilerleme',
+        noDetail: true,
+        title: 'İş Emri İlerleme',
+        endpoint: '/raporlar/isemri-ilerleme',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'order_no', label: 'Emir', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'plant_code', label: 'İş yeri', mono: true }, { key: 'status', label: 'Durum' }, { key: 'planned_quantity', label: 'Plan' }, { key: 'produced_quantity', label: 'Üretilen' }, { key: 'kalan', label: 'Kalan' }, { key: 'ilerleme_yuzde', label: '%' }, { key: 'plan_end', label: 'Termin' }],
+      },
+      {
+        id: 'rapor-eksik-malzeme',
+        noDetail: true,
+        title: 'Eksik Malzeme',
+        endpoint: '/raporlar/eksik-malzeme',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'order_no', label: 'Emir', mono: true }, { key: 'bilesen_kod', label: 'Bileşen', mono: true }, { key: 'bilesen_ad', label: 'Ad' }, { key: 'gereken_kalan', label: 'Gereken' }, { key: 'eldeki', label: 'Eldeki' }, { key: 'eksik', label: 'Eksik' }],
+      },
+      {
+        id: 'rapor-uretim-maliyet-sapma',
+        noDetail: true,
+        title: 'Üretim Maliyet Sapması',
+        endpoint: '/raporlar/uretim-maliyet-sapma',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'order_no', label: 'Emir', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'standard_cost', label: 'Standart' }, { key: 'actual_material_cost', label: 'Fiili malzeme' }, { key: 'actual_operation_cost', label: 'Fiili operasyon' }, { key: 'variance_amount', label: 'Sapma' }],
+      },
+      {
+        id: 'rapor-fire-verim',
+        noDetail: true,
+        title: 'Fire ve Verim',
+        endpoint: '/raporlar/fire-verim',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'receipt_no', label: 'Giriş', mono: true }, { key: 'order_no', label: 'Emir', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'quantity', label: 'Üretilen' }, { key: 'scrap_quantity', label: 'Fire' }, { key: 'fire_yuzde', label: 'Fire %' }],
+      },
+      {
+        id: 'rapor-durus',
+        noDetail: true,
+        title: 'Duruş',
+        endpoint: '/raporlar/durus',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'start_time', label: 'Başlangıç' }, { key: 'work_center_code', label: 'İş merkezi', mono: true }, { key: 'order_no', label: 'Emir', mono: true }, { key: 'downtime_reason_code', label: 'Neden', mono: true }, { key: 'duration_minutes', label: 'Süre dk' }],
+      },
+      {
+        id: 'rapor-nerede-kullanilir',
+        noDetail: true,
+        title: 'Nerede Kullanılır',
+        endpoint: '/raporlar/nerede-kullanilir',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'item_code', label: 'Bileşen kodu', queryParam: true }],
+        columns: [{ key: 'bilesen_kod', label: 'Bileşen', mono: true }, { key: 'mamul_kod', label: 'Mamul', mono: true }, { key: 'mamul_ad', label: 'Mamul adı' }, { key: 'bom_code', label: 'Ağaç', mono: true }, { key: 'quantity', label: 'Miktar' }],
+      },
+      {
+        id: 'rapor-wip',
+        noDetail: true,
+        title: 'WIP',
+        endpoint: '/raporlar/wip',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'WIP değerinin nasıl hesaplandığı tanımlı değil; açık emirde planlanan / tüketilen miktar gösterilir.',
+        filters: [],
+        columns: [{ key: 'order_no', label: 'Emir', mono: true }, { key: 'mamul_kod', label: 'Mamul', mono: true }, { key: 'bilesen_kod', label: 'Bileşen', mono: true }, { key: 'planlanan', label: 'Plan' }, { key: 'tuketilen', label: 'Tüketilen' }, { key: 'mamul_kalan', label: 'Mamul kalan' }],
+      },
+      {
+        id: 'rapor-stok-ihtiyac',
+        noDetail: true,
+        title: 'Stok / İhtiyaç',
+        endpoint: '/raporlar/stok-ihtiyac',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'item_id', label: 'Stok', type: 'lookup', lookup: 'partners', valueKey: 'id', labelKey: 'partner_name', codeKey: 'partner_code', queryParam: true }],
+        columns: [{ key: 'item_code', label: 'Stok', mono: true }, { key: 'item_name', label: 'Ad' }, { key: 'eldeki', label: 'Eldeki' }, { key: 'acik_satis', label: 'Açık satış' }, { key: 'acik_uretim_tuketim', label: 'Açık tüketim' }, { key: 'acik_satinalma', label: 'Açık SA' }, { key: 'acik_uretim_mamul', label: 'Açık üretim' }],
+      },
+      {
+        id: 'rapor-acik-fason',
+        noDetail: true,
+        title: 'Açık Fason Siparişi',
+        endpoint: '/raporlar/acik-fason',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'order_no', label: 'Sipariş', mono: true }, { key: 'partner_code', label: 'Fasoncu', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'sent_qty', label: 'Gönderilen' }, { key: 'consumed_qty', label: 'Tüketilen' }, { key: 'scrap_qty', label: 'Fire' }, { key: 'received_qty', label: 'Teslim' }, { key: 'kalan', label: 'Kalan' }],
+      },
+      {
+        id: 'rapor-fason-maliyet',
+        noDetail: true,
+        title: 'Fason Maliyet',
+        endpoint: '/raporlar/fason-maliyet',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'order_no', label: 'Sipariş', mono: true }, { key: 'partner_code', label: 'Fasoncu', mono: true }, { key: 'estimated_amount', label: 'Tahmini' }, { key: 'actual_amount', label: 'Gerçekleşen' }, { key: 'invoiced_amount', label: 'Faturalanan' }, { key: 'maliyet_kayit', label: 'Maliyet kayıt' }],
+      }
     ],
   },
   {
@@ -6442,6 +6977,11 @@ const MODULES = [
         title: 'Tanımlamalar',
         screenIds: ['kk-kontrol-planlari', 'kk-stok-planlari', 'kk-ret-nedenleri'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-kalite-ret', 'rapor-capa-yas', 'rapor-kalibrasyon-vade', 'rapor-tedarikci-kalite'],
+      }
     ],
     screens: [
       buildKkOrderScreen({
@@ -6720,6 +7260,54 @@ const MODULES = [
         detailKey: null,
         detailAsFields: true,
       },
+      {
+        id: 'rapor-kalite-ret',
+        noDetail: true,
+        title: 'Kalite Ret Oranı',
+        endpoint: '/raporlar/kalite-ret',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'order_no', label: 'Emir', mono: true }, { key: 'direction', label: 'Yön' }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'quantity', label: 'Kontrol' }, { key: 'rejected_quantity', label: 'Ret' }, { key: 'ret_yuzde', label: 'Ret %' }, { key: 'reason_name', label: 'Neden' }],
+      },
+      {
+        id: 'rapor-capa-yas',
+        noDetail: true,
+        title: 'Uygunsuzluk ve CAPA Yaşlandırma',
+        endpoint: '/raporlar/capa-yas',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'kayit_tipi', label: 'Tip' }, { key: 'kayit_no', label: 'Kayıt', mono: true }, { key: 'status', label: 'Durum' }, { key: 'acilis', label: 'Açılış' }, { key: 'hedef_tarih', label: 'Hedef' }, { key: 'yas_gun', label: 'Yaş' }, { key: 'gecikme_gun', label: 'Gecikme' }],
+      },
+      {
+        id: 'rapor-kalibrasyon-vade',
+        noDetail: true,
+        title: 'Kalibrasyon Vadesi',
+        endpoint: '/raporlar/kalibrasyon-vade',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'instrument_code', label: 'Cihaz', mono: true }, { key: 'instrument_name', label: 'Ad' }, { key: 'next_calibration_date', label: 'Sonraki' }, { key: 'kalan_gun', label: 'Kalan gün' }, { key: 'vade_durum', label: 'Durum' }],
+      },
+      {
+        id: 'rapor-tedarikci-kalite',
+        noDetail: true,
+        title: 'Tedarikçi Kalite',
+        endpoint: '/raporlar/tedarikci-kalite',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Kalite emrinin tedarikçiye bağı her kayıtta dolu olmayabilir.',
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'partner_code', label: 'Tedarikçi', mono: true }, { key: 'partner_name', label: 'Unvan' }, { key: 'emir_sayisi', label: 'Emir' }, { key: 'kontrol_miktar', label: 'Kontrol' }, { key: 'ret_miktar', label: 'Ret' }, { key: 'ret_yuzde', label: 'Ret %' }],
+      }
     ],
   },
   {
@@ -6749,8 +7337,13 @@ const MODULES = [
       {
         id: 'raporlar',
         title: 'Finansal Raporlar',
-        screenIds: ['mizan', 'finans-yevmiye', 'finans-bilanco', 'finans-gelir-tablosu', 'finans-yaslandirma', 'kokpit'],
+        screenIds: ['mizan', 'finans-yevmiye', 'finans-bilanco', 'finans-gelir-tablosu', 'finans-yaslandirma', 'finans-yaslandirma-detay', 'kokpit'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-buyuk-defter', 'rapor-nakit-akis', 'rapor-kasa-banka', 'rapor-kdv', 'rapor-butce-gerceklesen', 'rapor-kur-degerleme', 'rapor-maliyet-merkezi', 'rapor-gr-ir', 'rapor-donem-kapanis', 'rapor-kiymet-envanter', 'rapor-amortisman', 'rapor-kiymet-tarihce', 'rapor-yonetim-pano'],
+      }
     ],
     screens: [
       {
@@ -7297,6 +7890,7 @@ const MODULES = [
             ],
             queryParam: true,
           },
+          { key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true },
         ],
         columns: [
           { key: 'partner_code', label: 'Cari', mono: true },
@@ -7308,6 +7902,42 @@ const MODULES = [
           { key: 'd_31_60', label: '31–60' },
           { key: 'd_61_90', label: '61–90' },
           { key: 'd_90_plus', label: '90+' },
+        ],
+      },
+      {
+        id: 'finans-yaslandirma-detay',
+        noDetail: true,
+        title: 'Cari Yaşlandırma Fatura Detayı',
+        endpoint: '/finans-yaslandirma',
+        presetFilters: { yon: 'alacak', detay: '1' },
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        listResponseKey: 'satirlar',
+        filters: [
+          {
+            key: 'yon',
+            label: 'Yön',
+            type: 'select',
+            options: [
+              { value: 'alacak', label: 'Alacak (müşteri)' },
+              { value: 'borc', label: 'Borç (tedarikçi)' },
+            ],
+            queryParam: true,
+          },
+          { key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true },
+          { key: 'detay', label: 'Detay', queryParam: true },
+        ],
+        columns: [
+          { key: 'partner_code', label: 'Cari', mono: true },
+          { key: 'partner_name', label: 'Unvan' },
+          { key: 'invoice_no', label: 'Fatura', mono: true },
+          { key: 'invoice_date', label: 'Tarih' },
+          { key: 'due_date', label: 'Vade' },
+          { key: 'amount', label: 'Kalan' },
+          { key: 'days_overdue', label: 'Gecikme gün' },
+          { key: 'kova', label: 'Kova' },
+          { key: 'currency_code', label: 'PB' },
         ],
       },
       {
@@ -7407,15 +8037,16 @@ const MODULES = [
         filters: [
           { key: 'account_code', label: 'Hesap kodu' },
           { key: 'account_name', label: 'Hesap adı' },
-          { key: 'baslangic', label: 'Başlangıç', queryParam: true },
-          { key: 'bitis', label: 'Bitiş', queryParam: true },
+          { key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true },
+          { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true },
         ],
         columns: [
           { key: 'account_code', label: 'Hesap', mono: true },
           { key: 'account_name', label: 'Ad' },
-          { key: 'debit', label: 'Borç' },
-          { key: 'credit', label: 'Alacak' },
-          { key: 'bakiye', label: 'Bakiye' },
+          { key: 'acilis', label: 'Açılış' },
+          { key: 'debit', label: 'Dönem borç' },
+          { key: 'credit', label: 'Dönem alacak' },
+          { key: 'kapanis', label: 'Kapanış' },
         ],
       },
       {
@@ -7441,6 +8072,7 @@ const MODULES = [
           { key: 'account_name', label: 'Ad' },
           { key: 'debit', label: 'Borç' },
           { key: 'credit', label: 'Alacak' },
+          { key: 'source_document_type', label: 'Kaynak' },
         ],
       },
       {
@@ -7461,7 +8093,8 @@ const MODULES = [
         ],
         columns: [
           { key: 'sinif', label: 'Sınıf' },
-          { key: 'first_name', label: 'Kalem' },
+          { key: 'account_code', label: 'Hesap', mono: true },
+          { key: 'account_name', label: 'Ad' },
           { key: 'amount', label: 'Tutar' },
         ],
       },
@@ -7561,6 +8194,162 @@ const MODULES = [
         ],
         defaults: { country_code: 'TR', tax_type: 'KDV', is_active: true },
       },
+      {
+        id: 'rapor-buyuk-defter',
+        noDetail: true,
+        title: 'Büyük Defter',
+        endpoint: '/raporlar/buyuk-defter',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Hesap kodu girilip Uygula denince o hesabın onaylı hareketleri ve yürüyen bakiye gelir.',
+        filters: [{ key: 'account_code', label: 'Hesap kodu', queryParam: true }, { key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'document_date', label: 'Tarih' }, { key: 'document_no', label: 'Belge', mono: true }, { key: 'account_code', label: 'Hesap', mono: true }, { key: 'account_name', label: 'Ad' }, { key: 'debit', label: 'Borç' }, { key: 'credit', label: 'Alacak' }, { key: 'kumulatif_bakiye', label: 'Bakiye' }, { key: 'source_document_type', label: 'Kaynak' }],
+      },
+      {
+        id: 'rapor-nakit-akis',
+        noDetail: true,
+        title: 'Nakit Akış',
+        endpoint: '/raporlar/nakit-akis',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'İşletme / yatırım / finansman eşlemesi tanımlı değil; satırlar onaylı nakit hareketinden gelir.',
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'movement_date', label: 'Tarih' }, { key: 'movement_no', label: 'No', mono: true }, { key: 'hesap_kodu', label: 'Hesap', mono: true }, { key: 'hesap_adi', label: 'Ad' }, { key: 'partner_code', label: 'Cari', mono: true }, { key: 'partner_name', label: 'Unvan' }, { key: 'giris', label: 'Giriş' }, { key: 'cikis', label: 'Çıkış' }, { key: 'nakit_akisa_dahil', label: 'Nakit akışa dahil' }],
+      },
+      {
+        id: 'rapor-kasa-banka',
+        noDetail: true,
+        title: 'Kasa ve Banka Pozisyonu',
+        endpoint: '/raporlar/kasa-banka',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'hesap_tipi', label: 'Tip' }, { key: 'hesap_kodu', label: 'Hesap', mono: true }, { key: 'hesap_adi', label: 'Ad' }, { key: 'currency_code', label: 'PB', mono: true }, { key: 'bakiye', label: 'Bakiye' }, { key: 'son_hareket', label: 'Son hareket' }],
+      },
+      {
+        id: 'rapor-kdv',
+        noDetail: true,
+        title: 'KDV Dökümü',
+        endpoint: '/raporlar/kdv',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Beyanname satır eşlemesi tanımlı değil; döküm fatura satırı KDV tutarından gelir.',
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'kdv_yon', label: 'Yön' }, { key: 'vat_code', label: 'Vergi kodu', mono: true }, { key: 'vat_rate', label: 'Oran' }, { key: 'matrah', label: 'Matrah' }, { key: 'kdv_tutari', label: 'KDV' }, { key: 'fatura_sayisi', label: 'Fatura #' }],
+      },
+      {
+        id: 'rapor-butce-gerceklesen',
+        noDetail: true,
+        title: 'Bütçe / Gerçekleşen',
+        endpoint: '/raporlar/butce-gerceklesen',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'fiscal_year', label: 'Yıl', queryParam: true }],
+        columns: [{ key: 'budget_code', label: 'Bütçe', mono: true }, { key: 'fiscal_year', label: 'Yıl' }, { key: 'account_code', label: 'Hesap', mono: true }, { key: 'account_name', label: 'Ad' }, { key: 'budget_amount', label: 'Bütçe' }, { key: 'actual_net', label: 'Gerçekleşen' }, { key: 'variance', label: 'Sapma' }],
+      },
+      {
+        id: 'rapor-kur-degerleme',
+        noDetail: true,
+        title: 'Kur Değerleme',
+        endpoint: '/raporlar/kur-degerleme',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'tarih', label: 'Tarih', type: 'date', queryParam: true }],
+        columns: [{ key: 'rate_date', label: 'Tarih' }, { key: 'partner_code', label: 'Cari', mono: true }, { key: 'partner_name', label: 'Unvan' }, { key: 'currency_code', label: 'PB', mono: true }, { key: 'fc_amount', label: 'Döviz' }, { key: 'difference_try', label: 'Fark TRY' }],
+      },
+      {
+        id: 'rapor-maliyet-merkezi',
+        noDetail: true,
+        title: 'Maliyet Merkezi Dökümü',
+        endpoint: '/raporlar/maliyet-merkezi',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Maliyet merkezi kartı yok; fiş satırındaki serbest metin kullanılır.',
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'cost_center', label: 'Merkez' }, { key: 'debit', label: 'Borç' }, { key: 'credit', label: 'Alacak' }, { key: 'bakiye', label: 'Bakiye' }],
+      },
+      {
+        id: 'rapor-gr-ir',
+        noDetail: true,
+        title: 'GR/IR',
+        endpoint: '/raporlar/gr-ir',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'GR/IR muhasebe hesabı tanımlı değil; miktar farkı mal kabul ve sipariş satırından gelir.',
+        filters: [],
+        columns: [{ key: 'receipt_no', label: 'Mal kabul', mono: true }, { key: 'receipt_date', label: 'Tarih' }, { key: 'partner_code', label: 'Tedarikçi', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'kabul_miktar', label: 'Kabul' }, { key: 'faturalanan_miktar', label: 'Faturalanan' }, { key: 'fark_miktar', label: 'Fark' }],
+      },
+      {
+        id: 'rapor-donem-kapanis',
+        noDetail: true,
+        title: 'Dönem Kapanış Kontrolü',
+        endpoint: '/raporlar/donem-kapanis',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'fiscal_year', label: 'Yıl' }, { key: 'period_no', label: 'Dönem', mono: true }, { key: 'start_date', label: 'Başlangıç' }, { key: 'end_date', label: 'Bitiş' }, { key: 'status', label: 'Durum' }, { key: 'onaylanmamis_fis', label: 'Onaysız fiş' }, { key: 'muhasebesiz_fatura', label: 'Muhasebesiz fatura' }],
+      },
+      {
+        id: 'rapor-kiymet-envanter',
+        noDetail: true,
+        title: 'Kıymet Envanteri',
+        endpoint: '/raporlar/kiymet-envanter',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'asset_code', label: 'Kod', mono: true }, { key: 'asset_name', label: 'Ad' }, { key: 'class_code', label: 'Sınıf', mono: true }, { key: 'acquisition_date', label: 'Edinim' }, { key: 'acquisition_cost', label: 'Maliyet' }, { key: 'accumulated_depreciation', label: 'Birikmiş' }, { key: 'net_value', label: 'Net' }, { key: 'status', label: 'Durum' }],
+      },
+      {
+        id: 'rapor-amortisman',
+        noDetail: true,
+        title: 'Amortisman Tablosu',
+        endpoint: '/raporlar/amortisman',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'fiscal_year', label: 'Yıl', queryParam: true }],
+        columns: [{ key: 'asset_code', label: 'Kıymet', mono: true }, { key: 'asset_name', label: 'Ad' }, { key: 'period_year', label: 'Yıl' }, { key: 'period_month', label: 'Ay' }, { key: 'amount', label: 'Tutar' }, { key: 'book_value_after', label: 'Kalan' }],
+      },
+      {
+        id: 'rapor-kiymet-tarihce',
+        noDetail: true,
+        title: 'Kıymet Tarihçesi',
+        endpoint: '/raporlar/kiymet-tarihce',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'asset_code', label: 'Kıymet kodu', queryParam: true }],
+        columns: [{ key: 'asset_code', label: 'Kod', mono: true }, { key: 'asset_name', label: 'Ad' }, { key: 'olay', label: 'Olay' }, { key: 'olay_tarihi', label: 'Tarih' }, { key: 'tutar', label: 'Tutar' }, { key: 'status', label: 'Durum' }],
+      },
+      {
+        id: 'rapor-yonetim-pano',
+        noDetail: true,
+        title: 'Yönetim Panosu',
+        endpoint: '/raporlar/yonetim-pano',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'metrik', label: 'Metrik' }, { key: 'value', label: 'Değer' }, { key: 'baslangic', label: 'Başlangıç', type: 'date' }, { key: 'bitis', label: 'Bitiş', type: 'date' }],
+      }
     ],
   },
   {
@@ -7582,6 +8371,11 @@ const MODULES = [
         title: 'Tanımlamalar',
         screenIds: ['crm-firsat-asamalari', 'crm-faaliyet-tipleri'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-crm-huni', 'rapor-crm-kazanilan', 'rapor-crm-faaliyet-gecikme'],
+      }
     ],
     screens: [
       {
@@ -7997,6 +8791,42 @@ const MODULES = [
         detailKey: null,
         detailAsFields: true,
       },
+      {
+        id: 'rapor-crm-huni',
+        noDetail: true,
+        title: 'CRM Satış Hunisi',
+        endpoint: '/raporlar/crm-huni',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'asama', label: 'Aşama' }, { key: 'firsat_adedi', label: 'Fırsat' }, { key: 'beklenen_gelir', label: 'Beklenen gelir' }, { key: 'ortalama_puan', label: 'Ort. puan' }],
+      },
+      {
+        id: 'rapor-crm-kazanilan',
+        noDetail: true,
+        title: 'Kazanılan ve Kaybedilen Fırsat',
+        endpoint: '/raporlar/crm-kazanilan',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'opportunity_code', label: 'Fırsat', mono: true }, { key: 'opportunity_name', label: 'Ad' }, { key: 'status', label: 'Durum' }, { key: 'close_date', label: 'Kapanış' }, { key: 'close_reason', label: 'Neden' }, { key: 'expected_revenue', label: 'Tutar' }],
+      },
+      {
+        id: 'rapor-crm-faaliyet-gecikme',
+        noDetail: true,
+        title: 'CRM Faaliyet Gecikmesi',
+        endpoint: '/raporlar/crm-faaliyet-gecikme',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'tip', label: 'Tip' }, { key: 'kod', label: 'Kod', mono: true }, { key: 'konu', label: 'Konu' }, { key: 'due_date', label: 'Termin' }, { key: 'gecikme_gun', label: 'Gecikme' }, { key: 'status', label: 'Durum' }],
+      }
     ],
   },
   {
@@ -8028,6 +8858,11 @@ const MODULES = [
         title: 'Tanımlamalar',
         screenIds: ['prj-project-types', 'prj-project-categories', 'prj-project-statuses', 'prj-project-priorities', 'prj-work-item-types', 'prj-work-item-statuses', 'prj-work-item-priorities', 'prj-project-roles', 'prj-relation-types'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-proje-maliyet'],
+      }
     ],
     screens: [
       {
@@ -8880,6 +9715,18 @@ const MODULES = [
         detailKey: null,
         detailAsFields: true,
       },
+      {
+        id: 'rapor-proje-maliyet',
+        noDetail: true,
+        title: 'Proje Maliyet Detayı',
+        endpoint: '/raporlar/proje-maliyet',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'project_code', label: 'Proje', mono: true }, { key: 'project_name', label: 'Ad' }, { key: 'entry_date', label: 'Tarih' }, { key: 'category_code', label: 'Kategori', mono: true }, { key: 'amount', label: 'Tutar' }, { key: 'source_module', label: 'Kaynak' }],
+      }
     ],
   },
   {
@@ -8926,6 +9773,11 @@ const MODULES = [
         title: 'İşe Alım ve Çıkış',
         screenIds: ['hr-is-ilanlari', 'hr-adaylar', 'hr-onboarding', 'hr-zimmetler', 'hr-isten-cikis', 'hr-cikis-nedenleri'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-kadro', 'rapor-giris-cikis', 'rapor-devamsizlik', 'rapor-izin-kullanim', 'hr-rapor-icmal', 'rapor-kidem-yuku'],
+      }
     ],
     screens: [
       {
@@ -10508,6 +11360,78 @@ const MODULES = [
         ],
         defaults: { country_code: 'TR', is_active: true },
       },
+      {
+        id: 'rapor-kadro',
+        noDetail: true,
+        title: 'Kadro',
+        endpoint: '/raporlar/kadro',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'employee_no', label: 'Sicil', mono: true }, { key: 'first_name', label: 'Ad' }, { key: 'last_name', label: 'Soyad' }, { key: 'plant_code', label: 'İş yeri', mono: true }, { key: 'department_name', label: 'Departman' }, { key: 'position_name', label: 'Pozisyon' }, { key: 'hire_date', label: 'Giriş' }],
+      },
+      {
+        id: 'rapor-giris-cikis',
+        noDetail: true,
+        title: 'Giriş ve Çıkış',
+        endpoint: '/raporlar/giris-cikis',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'employee_no', label: 'Sicil', mono: true }, { key: 'first_name', label: 'Ad' }, { key: 'last_name', label: 'Soyad' }, { key: 'hareket', label: 'Hareket' }, { key: 'tarih', label: 'Tarih' }, { key: 'neden', label: 'Neden' }],
+      },
+      {
+        id: 'rapor-devamsizlik',
+        noDetail: true,
+        title: 'Devamsızlık ve Fazla Mesai',
+        endpoint: '/raporlar/devamsizlik',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'employee_no', label: 'Sicil', mono: true }, { key: 'first_name', label: 'Ad' }, { key: 'period_code', label: 'Dönem', mono: true }, { key: 'absence_days', label: 'Devamsız gün' }, { key: 'overtime_minutes', label: 'FM dk' }, { key: 'late_minutes', label: 'Geç dk' }],
+      },
+      {
+        id: 'rapor-izin-kullanim',
+        noDetail: true,
+        title: 'İzin Kullanım Dökümü',
+        endpoint: '/raporlar/izin-kullanim',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
+        columns: [{ key: 'request_no', label: 'Talep', mono: true }, { key: 'employee_no', label: 'Sicil', mono: true }, { key: 'leave_name', label: 'Tür' }, { key: 'start_date', label: 'Başlangıç' }, { key: 'end_date', label: 'Bitiş' }, { key: 'quantity', label: 'Süre' }, { key: 'status', label: 'Durum' }],
+      },
+      {
+        id: 'hr-rapor-icmal',
+        noDetail: true,
+        title: 'Bordro İcmali',
+        endpoint: '/raporlar/bordro-icmal',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Tutarlar hassas veri yetkisi olmadan gizlenir.',
+        filters: [],
+        columns: [{ key: 'run_no', label: 'Çalışma', mono: true }, { key: 'period_code', label: 'Dönem', mono: true }, { key: 'status', label: 'Durum' }, { key: 'employee_count', label: 'Kişi' }, { key: 'total_gross', label: 'Brüt' }, { key: 'total_net', label: 'Net' }, { key: 'total_employer_cost', label: 'İşveren' }],
+      },
+      {
+        id: 'rapor-kidem-yuku',
+        noDetail: true,
+        title: 'Kıdem Yükü',
+        endpoint: '/raporlar/kidem-yuku',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Toplu kıdem hesabı burada yeniden tanımlanmadı; gün sayısı ve varsa kayıtlı tazminat gösterilir.',
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'employee_no', label: 'Sicil', mono: true }, { key: 'first_name', label: 'Ad' }, { key: 'last_name', label: 'Soyad' }, { key: 'hire_date', label: 'Giriş' }, { key: 'kidem_gun', label: 'Kıdem gün' }, { key: 'severance_amount', label: 'Kıdem tutarı' }],
+      }
     ],
   },
   {
@@ -11151,6 +12075,11 @@ const MODULES = [
         title: 'Raporlar',
         screenIds: ['mnt-rapor', 'mnt-tarihce'],
       },
+      {
+        id: 'raporlar',
+        title: 'Raporlar',
+        screenIds: ['rapor-bakim-maliyet', 'rapor-geciken-periyodik'],
+      }
     ],
     screens: [
       { id: 'mnt-cati', title: 'Çatı Tanımı', endpoint: '/bakim/catilar', crud: true, codeField: 'roof_code', nameField: 'roof_name', filters: [{ key: 'roof_code', label: 'Çatı kodu' }, { key: 'roof_name', label: 'Çatı adı' }], columns: [{ key: 'roof_code', label: 'Kod', mono: true }, { key: 'roof_name', label: 'Ad' }, { key: 'plant_id', label: 'İş yeri' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code' }, { key: 'roof_code', label: 'Çatı kodu', required: true }, { key: 'roof_name', label: 'Çatı adı', required: true }, { key: 'description', label: 'Açıklama' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], defaults: { is_active: true }, detailFields: [], detailKey: null },
@@ -11175,6 +12104,30 @@ const MODULES = [
       { id: 'mnt-kestirimci', title: 'Kestirimci Bakım', endpoint: '/bakim/kestirimci', crud: true, codeField: 'predictive_code', nameField: 'predictive_name', filters: [{ key: 'predictive_code', label: 'Kod' }], columns: [{ key: 'predictive_code', label: 'Kod', mono: true }, { key: 'predictive_name', label: 'Ad' }, { key: 'equipment_id', label: 'Ekipman' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], masterFields: [{ key: 'company_id', label: 'Firma', type: 'lookup', lookup: 'companies', valueKey: 'id', labelKey: 'company_name', codeKey: 'company_code', required: true }, { key: 'plant_id', label: 'İş yeri', type: 'lookup', lookup: 'is-yerleri', valueKey: 'id', labelKey: 'plant_name', codeKey: 'plant_code', dependsOn: 'company_id', filterKey: 'company_id' }, { key: 'roof_id', label: 'Çatı', type: 'lookup', lookup: 'mnt-cati', valueKey: 'id', labelKey: 'roof_name', codeKey: 'roof_code' }, { key: 'predictive_code', label: 'Kestirimci bakım kodu', code: true }, { key: 'predictive_name', label: 'Kestirimci bakım adı', required: true }, { key: 'location_id', label: 'Lokasyon', type: 'lookup', lookup: 'mnt-lokasyon', valueKey: 'id', labelKey: 'location_name', codeKey: 'location_code', dependsOn: 'roof_id', filterKey: 'roof_id' }, { key: 'equipment_id', label: 'Ekipman', type: 'lookup', lookup: 'mnt-ekipman', valueKey: 'id', labelKey: 'equipment_name', codeKey: 'equipment_code', dependsOn: 'location_id', filterKey: 'location_id' }, { key: 'order_type_id', label: 'İş emri tipi', type: 'lookup', lookup: 'mnt-is-emri-tip', valueKey: 'id', labelKey: 'type_name', codeKey: 'type_code' }, { key: 'team_id', label: 'Sorumlu grup', type: 'lookup', lookup: 'mnt-ekip', valueKey: 'id', labelKey: 'team_name', codeKey: 'team_code' }, { key: 'is_active', label: 'Aktif', type: 'checkbox' }], defaults: { is_active: true }, detailFields: [], detailKey: null, formTabs: [{ id: 'genel', label: 'Genel', kind: 'fields', fields: null }, { id: 'limitler', label: 'Ölçüm Limitleri', kind: 'grid', key: 'limitler', slots: 6, fields: [{ key: 'measure_id', label: 'Ölçüm', type: 'lookup', lookup: 'mnt-olcum', valueKey: 'id', labelKey: 'measure_name', codeKey: 'measure_code', required: true }, { key: 'measure_type', label: 'Ölçüm tipi', readOnly: true }, { key: 'periodic_plan_id', label: 'Periyodik bakım', type: 'number' }, { key: 'lower_limit', label: 'Alt uyarı limiti', type: 'number' }, { key: 'upper_limit', label: 'Üst uyarı limiti', type: 'number' }, { key: 'last_value', label: 'Son ölçüm değeri', type: 'number', readOnly: true }, { key: 'last_reading_at', label: 'Son ölçüm tarihi', readOnly: true }, { key: 'status', label: 'Durum', readOnly: true }, { key: 'action_kind', label: 'Aksiyon', type: 'select', options: ['UYARI', 'IS_EMRI'] }] }, { id: 'notlar', label: 'İşlem Notları', kind: 'grid', key: 'notlar', slots: 4, fields: [{ key: 'note_text', label: 'Not' }, { key: 'created_by', label: 'Kullanıcı', readOnly: true }, { key: 'created_at', label: 'Tarih', readOnly: true }] }] },
       { id: 'mnt-rapor', title: 'Bakım Rapor Özeti', endpoint: '/bakim/rapor/ozet', crud: false, readOnly: true, noDetail: true, codeField: 'status', nameField: 'order_type', filters: [], columns: [{ key: 'status', label: 'Durum' }, { key: 'order_type', label: 'Tip' }, { key: 'adet', label: 'Adet' }], masterFields: [], detailFields: [], detailKey: null },
       { id: 'mnt-tarihce', title: 'Bakım Tarihçesi', endpoint: '/bakim/tarihce', crud: false, readOnly: true, codeField: 'event_kind', nameField: 'detail', filters: [{ key: 'event_kind', label: 'Olay' }], columns: [{ key: 'event_kind', label: 'Olay' }, { key: 'entity_kind', label: 'Kayıt' }, { key: 'entity_id', label: 'No' }, { key: 'detail', label: 'Detay' }, { key: 'created_at', label: 'Tarih' }], masterFields: [], detailFields: [], detailKey: null },
+      {
+        id: 'rapor-bakim-maliyet',
+        noDetail: true,
+        title: 'Bakım Maliyeti',
+        endpoint: '/raporlar/bakim-maliyet',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [],
+        columns: [{ key: 'order_no', label: 'İş emri', mono: true }, { key: 'equipment_code', label: 'Ekipman', mono: true }, { key: 'equipment_name', label: 'Ad' }, { key: 'iscilik_saat', label: 'İşçilik saat' }, { key: 'iscilik_tutar', label: 'İşçilik' }, { key: 'hizmet_tutar', label: 'Hizmet' }],
+      },
+      {
+        id: 'rapor-geciken-periyodik',
+        noDetail: true,
+        title: 'Geciken Periyodik Bakım',
+        endpoint: '/raporlar/geciken-periyodik',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+
+        filters: [{ key: 'as_of', label: 'Kesit tarihi', type: 'date', queryParam: true }],
+        columns: [{ key: 'plan_no', label: 'Plan', mono: true }, { key: 'equipment_code', label: 'Ekipman', mono: true }, { key: 'equipment_name', label: 'Ad' }, { key: 'next_order_date', label: 'Sonraki' }, { key: 'gecikme_gun', label: 'Gecikme' }],
+      }
     ],
   },
   {
@@ -18686,7 +19639,7 @@ function cellHtml(col, row, index = 0) {
   } else if (typeof val === 'string' && ISO_DATETIME_RE.test(val)) {
     val = formatListDateTime(val, col?.type === 'datetime');
   } else if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)
-    && (col?.type === 'date' || /(_date$|tarih|_at$)/i.test(String(col?.key || '')))) {
+    && (col?.type === 'date' || /(_date$|tarih|termin|son_hareket|plan_end|_at$)/i.test(String(col?.key || '')))) {
     val = formatListDateOnly(val) || val;
   } else if (col?.type === 'number' || /^(quantity|amount|unit_price|payable_amount)$/.test(String(col?.key || ''))) {
     val = formatGridNumber(val);
@@ -18742,7 +19695,7 @@ function listCellSearchText(col, row, index = 0) {
   else if (Array.isArray(val)) val = val.length ? val.join('; ') : '';
   else if (typeof val === 'string' && ISO_DATETIME_RE.test(val)) val = formatListDateTime(val, col?.type === 'datetime');
   else if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val)
-    && (col?.type === 'date' || /(_date$|tarih|_at$)/i.test(String(col?.key || '')))) {
+    && (col?.type === 'date' || /(_date$|tarih|termin|son_hareket|plan_end|_at$)/i.test(String(col?.key || '')))) {
     val = formatListDateOnly(val) || val;
   }
   if (val === null || val === undefined || val === '') return '';

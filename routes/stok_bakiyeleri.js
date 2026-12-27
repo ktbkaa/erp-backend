@@ -56,7 +56,9 @@ router.get('/', async (req, res) => {
                     b.quantity AS bakiye, b.quantity AS fiziksel_miktar,
                     b.reserved_quantity AS rezerve,
                     (b.quantity - b.reserved_quantity) AS kullanilabilir,
-                    st.safety_stock
+                    st.safety_stock,
+                    b.avg_unit_cost, b.total_cost,
+                    p.expiry_date
              FROM stock_balances b
              JOIN items st ON st.id = b.item_id
              JOIN warehouses d ON d.id = b.warehouse_id
