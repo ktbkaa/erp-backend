@@ -15,6 +15,47 @@ const ROOT = path.join(__dirname, '..');
 const APP = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
 const HTML = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
 
+function sliceNamedFunction(src, name) {
+  const start = src.indexOf(`function ${name}(`);
+  if (start < 0) throw new Error(`${name} yok`);
+  const paramsOpen = src.indexOf('(', start);
+  let paren = 0;
+  let bodyStart = -1;
+  for (let i = paramsOpen; i < src.length; i += 1) {
+    const c = src[i];
+    if (c === '(') paren += 1;
+    else if (c === ')') {
+      paren -= 1;
+      if (paren === 0) {
+        bodyStart = src.indexOf('{', i);
+        break;
+      }
+    }
+  }
+  if (bodyStart < 0) throw new Error(`${name} gövdesi yok`);
+  const open = bodyStart;
+  let depth = 0;
+  let inStr = null;
+  let esc = false;
+  for (let i = open; i < src.length; i += 1) {
+    const c = src[i];
+    if (esc) { esc = false; continue; }
+    if (inStr) {
+      if (c === '\\') esc = true;
+      else if (c === inStr) inStr = null;
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); continue; }
+    if (c === '"' || c === "'" || c === '`') { inStr = c; continue; }
+    if (c === '{') depth += 1;
+    else if (c === '}') {
+      depth -= 1;
+      if (depth === 0) return src.slice(start, i + 1);
+    }
+  }
+  throw new Error(`${name} sonu yok`);
+}
+
 function sliceModulesLiteral(src) {
   const start = src.indexOf('const MODULES = [');
   if (start < 0) throw new Error('MODULES yok');
@@ -148,6 +189,7 @@ describe('Sol menü Raporlar kipi', () => {
     assert.match(APP, /function setSidebarReportsOnly/);
     assert.match(APP, /state\.sidebarReportsOnly/);
     assert.match(APP, /btnSidebarRaporlar/);
+    assert.match(APP, /function collapseSidebarModules/);
   });
 
   it('varsayılan menüde raporlar Raporlar başlığı altında, operasyon ekranlarıyla karışmaz', () => {
@@ -208,5 +250,70 @@ describe('Sol menü Raporlar kipi', () => {
       }
       assert.ok(only.length >= 1);
     }
+  });
+
+  it('Raporlar açılınca modül başlıkları kapalı kalır, kapanınca başlık ve alt başlıklar kapanır', () => {
+    assert.match(APP, /function collapseSidebarModules/);
+    assert.match(APP, /function collapseSidebarHeadingsAndSections/);
+    assert.doesNotMatch(APP, /sidebarExpandBeforeReports/);
+
+    const src = [
+      sliceNamedFunction(APP, 'collapseSidebarModules'),
+      sliceNamedFunction(APP, 'collapseSidebarHeadingsAndSections'),
+      sliceNamedFunction(APP, 'setSidebarReportsOnly'),
+    ].join('\n');
+
+    const sandbox = {
+      state: {
+        sidebarReportsOnly: false,
+        sidebarHoldCollapsed: false,
+        sidebarOpen: { stok: true, cari: true },
+        sidebarSectionOpen: { 'stok:kartlar': true, 'cari:kartlar': true, 'cari:raporlar': true },
+      },
+      MODULES: [
+        { id: 'stok' },
+        { id: 'cari' },
+        { id: 'finans' },
+      ],
+      moduleMenuSections: (mod) => {
+        if (mod.id === 'stok') return [{ id: 'kartlar', title: 'Stok Kartları' }, { id: 'raporlar', title: 'Raporlar' }];
+        if (mod.id === 'cari') return [{ id: 'kartlar', title: 'Cari Kartlar' }, { id: 'raporlar', title: 'Raporlar' }];
+        return [{ id: 'raporlar', title: 'Raporlar' }];
+      },
+      renderSidebar: () => {},
+      localStorage: { setItem() {}, getItem() { return null; } },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(src, sandbox);
+
+    sandbox.setSidebarReportsOnly(true, { persist: false });
+    assert.equal(sandbox.state.sidebarReportsOnly, true);
+    assert.equal(Boolean(sandbox.state.sidebarOpen.stok), false);
+    assert.equal(Boolean(sandbox.state.sidebarOpen.cari), false);
+    assert.equal(Boolean(sandbox.state.sidebarOpen.finans), false);
+    assert.equal(sandbox.state.sidebarHoldCollapsed, true);
+
+    sandbox.state.sidebarOpen.stok = true;
+    sandbox.setSidebarReportsOnly(false, { persist: false });
+    assert.equal(sandbox.state.sidebarReportsOnly, false);
+    assert.equal(Boolean(sandbox.state.sidebarOpen.stok), false);
+    assert.equal(Boolean(sandbox.state.sidebarOpen.cari), false);
+    assert.equal(sandbox.state.sidebarSectionOpen['stok:kartlar'], false);
+    assert.equal(sandbox.state.sidebarSectionOpen['cari:kartlar'], false);
+    assert.equal(sandbox.state.sidebarSectionOpen['cari:raporlar'], false);
+    assert.equal(sandbox.state.sidebarHoldCollapsed, true);
+  });
+
+  it('rapor ekranı önce Görüntüle kapısı gösterir, içerik yeni sekmede açılır', () => {
+    assert.match(HTML, /id="btnReportView"/);
+    assert.match(HTML, /id="reportLaunch"/);
+    assert.match(HTML, />Görüntüle</);
+    assert.match(APP, /function isReportScreen/);
+    assert.match(APP, /function showReportLaunch/);
+    assert.match(APP, /function openReportViewTab/);
+    assert.match(APP, /opts\.reportView/);
+    assert.match(APP, /params\.set\('rapor', '1'\)/);
+    assert.match(APP, /reportView: q\.get\('rapor'\) === '1'/);
+    assert.match(APP, /isReportScreen\(screen\) && !opts\.reportView/);
   });
 });
