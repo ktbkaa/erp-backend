@@ -304,16 +304,18 @@ describe('Sol menü Raporlar kipi', () => {
     assert.equal(sandbox.state.sidebarHoldCollapsed, true);
   });
 
-  it('rapor ekranı önce Görüntüle kapısı gösterir, içerik yeni sekmede açılır', () => {
-    assert.match(HTML, /id="btnReportView"/);
-    assert.match(HTML, /id="reportLaunch"/);
-    assert.match(HTML, />Görüntüle</);
-    assert.match(APP, /function isReportScreen/);
-    assert.match(APP, /function showReportLaunch/);
-    assert.match(APP, /function openReportViewTab/);
-    assert.match(APP, /opts\.reportView/);
-    assert.match(APP, /params\.set\('rapor', '1'\)/);
-    assert.match(APP, /reportView: q\.get\('rapor'\) === '1'/);
-    assert.match(APP, /isReportScreen\(screen\) && !opts\.reportView/);
+  it('rapor menüden açılınca liste ve filtre doğrudan gelir; Görüntüle kapısı yoktur', () => {
+    assert.doesNotMatch(HTML, /id="btnReportView"/);
+    assert.doesNotMatch(HTML, /id="reportLaunch"/);
+    assert.doesNotMatch(HTML, /class="report-launch"/);
+    assert.doesNotMatch(APP, /function isReportScreen/);
+    assert.doesNotMatch(APP, /function showReportLaunch/);
+    assert.doesNotMatch(APP, /function openReportViewTab/);
+    assert.doesNotMatch(APP, /opts\.reportView/);
+    assert.doesNotMatch(APP, /params\.set\('rapor', '1'\)/);
+    assert.doesNotMatch(APP, /reportView: q\.get\('rapor'\) === '1'/);
+    assert.match(APP, /async function openScreen/);
+    assert.match(HTML, /id="filterPaneHome"/);
+    assert.match(HTML, /id="listWork"/);
   });
 });
