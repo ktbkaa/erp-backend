@@ -223,7 +223,7 @@ router.post('/', async (req, res) => {
         const check = await assertValidDocumentType(document_type);
         if (!check.ok) return res.status(400).json({ hata: check.hata });
         const type = direction || 'Bilgi';
-        if (!['Giris', 'Cikis', 'Transfer', 'Bilgi'].includes(type)) {
+        if (!['Giris', 'Cikis', 'CiftYonlu', 'Transfer', 'Bilgi'].includes(type)) {
             return res.status(400).json({ hata: 'Geçersiz direction.' });
         }
         const result = await pool.query(
@@ -268,7 +268,7 @@ router.put('/:id', async (req, res) => {
             if (!check.ok) return res.status(400).json({ hata: check.hata });
             tip = check.tip;
         }
-        if (direction && !['Giris', 'Cikis', 'Transfer', 'Bilgi'].includes(direction)) {
+        if (direction && !['Giris', 'Cikis', 'CiftYonlu', 'Transfer', 'Bilgi'].includes(direction)) {
             return res.status(400).json({ hata: 'Geçersiz direction.' });
         }
         const result = await pool.query(

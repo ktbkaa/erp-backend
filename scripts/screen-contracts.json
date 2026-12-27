@@ -53,7 +53,8 @@
       "requiredTabs": [],
       "requiredKinds": [],
       "requiredFlags": { "crud": true },
-      "requiredFieldKeys": ["create_incoming_qc_order", "create_outgoing_qc_order", "movement_code", "document_type"]
+      "requiredFieldKeys": ["create_incoming_qc_order", "create_outgoing_qc_order", "movement_code", "document_type"],
+      "requiredText": ["CiftYonlu"]
     },
     "mrp-parametre": {
       "title": "MRP Parametreleri",
