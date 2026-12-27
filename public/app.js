@@ -12897,17 +12897,42 @@ function syncSidebarReportsButton() {
   btn.title = on ? L('Tüm ekranları göster') : L('Yalnız raporları göster');
 }
 
+/** Raporlar kipine girmeden önceki modül / alt başlık aç-kapa durumu */
+let sidebarExpandBeforeReports = null;
+
+function snapshotSidebarExpandState() {
+  return {
+    sidebarOpen: { ...(state.sidebarOpen || {}) },
+    sidebarSectionOpen: { ...(state.sidebarSectionOpen || {}) },
+  };
+}
+
+function restoreSidebarExpandState(snap) {
+  if (!snap) return false;
+  state.sidebarOpen = { ...(snap.sidebarOpen || {}) };
+  state.sidebarSectionOpen = { ...(snap.sidebarSectionOpen || {}) };
+  return true;
+}
+
 function setSidebarReportsOnly(on, { persist = true } = {}) {
-  state.sidebarReportsOnly = Boolean(on);
+  const next = Boolean(on);
+  const entering = next && !state.sidebarReportsOnly;
+  const leaving = !next && Boolean(state.sidebarReportsOnly);
+  if (entering) sidebarExpandBeforeReports = snapshotSidebarExpandState();
+  state.sidebarReportsOnly = next;
   if (persist) {
     try { localStorage.setItem('ktb_sidebar_raporlar', state.sidebarReportsOnly ? '1' : '0'); } catch (_) { /* ignore */ }
   }
-  if (state.sidebarReportsOnly) {
+  if (entering) {
+    // Rapor-only görünümde raporlu modüller açık kalsın; asıl menü durumu ayrı saklanır
     state.sidebarOpen = state.sidebarOpen || {};
     MODULES.filter((m) => modulYetkiliMi(m.id)).forEach((mod) => {
       const reports = moduleMenuSectionsForNav(mod)[0]?.screens || [];
       if (reports.some((s) => isScreenVisibleInMenu(s.id))) state.sidebarOpen[mod.id] = true;
     });
+  } else if (leaving) {
+    restoreSidebarExpandState(sidebarExpandBeforeReports);
+    sidebarExpandBeforeReports = null;
   }
   renderSidebar();
 }

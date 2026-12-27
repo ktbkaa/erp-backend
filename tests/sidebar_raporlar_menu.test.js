@@ -15,6 +15,47 @@ const ROOT = path.join(__dirname, '..');
 const APP = fs.readFileSync(path.join(ROOT, 'public', 'app.js'), 'utf8');
 const HTML = fs.readFileSync(path.join(ROOT, 'public', 'index.html'), 'utf8');
 
+function sliceNamedFunction(src, name) {
+  const start = src.indexOf(`function ${name}(`);
+  if (start < 0) throw new Error(`${name} yok`);
+  const paramsOpen = src.indexOf('(', start);
+  let paren = 0;
+  let bodyStart = -1;
+  for (let i = paramsOpen; i < src.length; i += 1) {
+    const c = src[i];
+    if (c === '(') paren += 1;
+    else if (c === ')') {
+      paren -= 1;
+      if (paren === 0) {
+        bodyStart = src.indexOf('{', i);
+        break;
+      }
+    }
+  }
+  if (bodyStart < 0) throw new Error(`${name} gövdesi yok`);
+  const open = bodyStart;
+  let depth = 0;
+  let inStr = null;
+  let esc = false;
+  for (let i = open; i < src.length; i += 1) {
+    const c = src[i];
+    if (esc) { esc = false; continue; }
+    if (inStr) {
+      if (c === '\\') esc = true;
+      else if (c === inStr) inStr = null;
+      continue;
+    }
+    if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); continue; }
+    if (c === '"' || c === "'" || c === '`') { inStr = c; continue; }
+    if (c === '{') depth += 1;
+    else if (c === '}') {
+      depth -= 1;
+      if (depth === 0) return src.slice(start, i + 1);
+    }
+  }
+  throw new Error(`${name} sonu yok`);
+}
+
 function sliceModulesLiteral(src) {
   const start = src.indexOf('const MODULES = [');
   if (start < 0) throw new Error('MODULES yok');
@@ -208,5 +249,96 @@ describe('Sol menü Raporlar kipi', () => {
       }
       assert.ok(only.length >= 1);
     }
+  });
+
+  it('Raporlar aç-kapa önceki menü aç-kapa durumunu geri yükler', () => {
+    assert.match(APP, /sidebarExpandBeforeReports/);
+    assert.match(APP, /function snapshotSidebarExpandState/);
+    assert.match(APP, /function restoreSidebarExpandState/);
+
+    const src = [
+      'let sidebarExpandBeforeReports = null;',
+      sliceNamedFunction(APP, 'snapshotSidebarExpandState'),
+      sliceNamedFunction(APP, 'restoreSidebarExpandState'),
+      sliceNamedFunction(APP, 'setSidebarReportsOnly'),
+    ].join('\n');
+
+    const sandbox = {
+      state: {
+        sidebarReportsOnly: false,
+        sidebarOpen: { stok: true },
+        sidebarSectionOpen: { 'stok:kartlar': false, 'cari:kartlar': true },
+      },
+      MODULES: [
+        { id: 'stok' },
+        { id: 'cari' },
+        { id: 'finans' },
+        { id: 'sistem' },
+      ],
+      modulYetkiliMi: () => true,
+      moduleMenuSectionsForNav: (mod) => {
+        if (mod.id === 'sistem') return [];
+        return [{ screens: [{ id: `rapor-${mod.id}` }] }];
+      },
+      isScreenVisibleInMenu: () => true,
+      renderSidebar: () => {},
+      localStorage: {
+        setItem() {},
+        getItem() { return null; },
+      },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(src, sandbox);
+
+    sandbox.setSidebarReportsOnly(true, { persist: false });
+    assert.equal(sandbox.state.sidebarReportsOnly, true);
+    assert.equal(sandbox.state.sidebarOpen.stok, true);
+    assert.equal(sandbox.state.sidebarOpen.cari, true);
+    assert.equal(sandbox.state.sidebarOpen.finans, true);
+    assert.equal(sandbox.state.sidebarOpen.sistem, undefined);
+
+    sandbox.setSidebarReportsOnly(false, { persist: false });
+    assert.equal(sandbox.state.sidebarReportsOnly, false);
+    assert.deepEqual({ ...sandbox.state.sidebarOpen }, { stok: true });
+    assert.deepEqual({ ...sandbox.state.sidebarSectionOpen }, {
+      'stok:kartlar': false,
+      'cari:kartlar': true,
+    });
+    assert.equal(sandbox.state.sidebarOpen.cari, undefined);
+    assert.equal(sandbox.state.sidebarOpen.finans, undefined);
+  });
+
+  it('Raporlar kipi kapalıyken varsayılan kapalı modüller kapalı kalır', () => {
+    const src = [
+      'let sidebarExpandBeforeReports = null;',
+      sliceNamedFunction(APP, 'snapshotSidebarExpandState'),
+      sliceNamedFunction(APP, 'restoreSidebarExpandState'),
+      sliceNamedFunction(APP, 'setSidebarReportsOnly'),
+    ].join('\n');
+
+    const sandbox = {
+      state: {
+        sidebarReportsOnly: false,
+        sidebarOpen: {},
+        sidebarSectionOpen: {},
+      },
+      MODULES: [{ id: 'stok' }, { id: 'cari' }],
+      modulYetkiliMi: () => true,
+      moduleMenuSectionsForNav: () => [{ screens: [{ id: 'rapor-x' }] }],
+      isScreenVisibleInMenu: () => true,
+      renderSidebar: () => {},
+      localStorage: { setItem() {}, getItem() { return null; } },
+    };
+    vm.createContext(sandbox);
+    vm.runInContext(src, sandbox);
+
+    sandbox.setSidebarReportsOnly(true, { persist: false });
+    assert.equal(sandbox.state.sidebarOpen.stok, true);
+    assert.equal(sandbox.state.sidebarOpen.cari, true);
+
+    sandbox.setSidebarReportsOnly(false, { persist: false });
+    assert.deepEqual({ ...sandbox.state.sidebarOpen }, {});
+    assert.equal(Boolean(sandbox.state.sidebarOpen.stok), false);
+    assert.equal(Boolean(sandbox.state.sidebarOpen.cari), false);
   });
 });
