@@ -316,4 +316,17 @@ describe('Sol menü Raporlar kipi', () => {
     assert.match(APP, /reportView: q\.get\('rapor'\) === '1'/);
     assert.match(APP, /isReportScreen\(screen\) && !opts\.reportView/);
   });
+
+  it('rapor Görüntüle kartı koyu temada başlığı okunur tutar', () => {
+    const css = fs.readFileSync(path.join(ROOT, 'public', 'styles.css'), 'utf8');
+    const launch = css.match(/\.report-launch\s*\{[^}]+\}/);
+    const title = css.match(/\.report-launch-title\s*\{[^}]+\}/);
+    assert.ok(launch, '.report-launch kuralı yok');
+    assert.ok(title, '.report-launch-title kuralı yok');
+    assert.match(launch[0], /background:\s*var\(--surface/);
+    assert.doesNotMatch(launch[0], /background:\s*#fff\b/);
+    assert.match(launch[0], /color:\s*var\(--ink\)/);
+    assert.match(title[0], /color:\s*var\(--ink\)/);
+    assert.match(css, /html\[data-appearance="dark"\] \.report-launch,/);
+  });
 });
