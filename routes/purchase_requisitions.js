@@ -141,8 +141,8 @@ router.get('/:id', async (req, res) => {
     const talep = await getRequisition(req.params.id);
     if (!talep) return res.status(404).json({ hata: 'Talep bulunamadı.' });
     const firmaId = companyIdFromReq(req);
-    if (firmaId && talep.company_id != null && Number(talep.company_id) !== Number(firmaId)) {
-      return res.status(404).json({ hata: 'Talep bulunamadı.' });
+    if (!require('../src/utils/firmaScope').kayitFirmaEslesir(firmaId, talep.company_id)) {
+      return res.status(404).json({ hata: 'Talep bulunamadı.', kod: 'FIRMA_KAPSAM' });
     }
     res.json(talep);
   } catch (err) {

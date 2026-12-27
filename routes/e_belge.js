@@ -175,7 +175,7 @@ router.get('/arsiv/:arsivId/indir', async (req, res) => {
     const r = await pool.query(`SELECT * FROM e_document_archive WHERE id=$1`, [Number(req.params.arsivId)]);
     const a = r.rows[0];
     const firmaId = companyIdFromReq(req);
-    if (!a || (firmaId && a.company_id && Number(a.company_id) !== firmaId)) return res.status(404).json({ hata: 'Arşiv kaydı bulunamadı.' });
+    if (!a || !require('../src/utils/firmaScope').kayitFirmaEslesir(firmaId, a.company_id)) return res.status(404).json({ hata: 'Arşiv kaydı bulunamadı.' });
     res.set('Content-Type', a.mime_type);
     res.set('Content-Disposition', `attachment; filename="${encodeURIComponent(a.file_name || `arsiv-${a.id}`)}"`);
     res.set('X-Content-SHA256', a.sha256);

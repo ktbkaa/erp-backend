@@ -105,7 +105,7 @@ async function assertEquipmentLinks(client, companyId, plantId, itemId, stationI
   if (itemId) {
     const item = await client.query('SELECT company_id, is_active FROM items WHERE id=$1', [itemId]);
     if (!item.rows[0]) throw fail('Stok kartı bulunamadı.');
-    if (item.rows[0].company_id && Number(item.rows[0].company_id) !== Number(companyId)) {
+    if (companyId && !(await require('../utils/firmaScope').assertItemCompanyRecord(client, itemId, companyId))) {
       throw fail('Stok kartı firma ile uyumlu değil.', 400, 'FIRMA_UYUMSUZ');
     }
   }
@@ -292,7 +292,7 @@ async function saveLine(client, kind, orderId, body, lineId) {
     if (!item.rows[0]) throw fail('Stok kartı bulunamadı.');
     const wh = await client.query('SELECT company_id, plant_id FROM warehouses WHERE id=$1', [body.warehouse_id]);
     if (!wh.rows[0]) throw fail('Depo bulunamadı.');
-    if (wh.rows[0].company_id && Number(wh.rows[0].company_id) !== Number(companyId)) throw fail('Depo firma ile uyumlu değil.');
+    if (!require('../utils/firmaScope').kayitFirmaEslesir(companyId, wh.rows[0].company_id)) throw fail('Depo firma ile uyumlu değil.');
     const vals = [companyId, orderId, body.task_name || null, body.description || null, body.warehouse_id, body.item_id,
       body.quantity, body.uom_code || item.rows[0].stock_tracking_uom || item.rows[0].uom_code,
       body.lot_no || null, body.revision_no || null, body.brand_name || item.rows[0].brand_name || null, body.attributes || null];

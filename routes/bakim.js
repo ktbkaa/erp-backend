@@ -1037,7 +1037,7 @@ for (const [name, def] of Object.entries(RESOURCES)) {
       const r = await pool.query(`SELECT * FROM ${def.table} WHERE id=$1`, [req.params.id]);
       if (!r.rows[0]) return res.status(404).json({ hata: 'Kayıt bulunamadı.' });
       const companyId = companyOf(req);
-      if (companyId && r.rows[0].company_id && Number(r.rows[0].company_id) !== Number(companyId)) {
+      if (!require('../src/utils/firmaScope').kayitFirmaEslesir(companyId, r.rows[0].company_id)) {
         return res.status(404).json({ hata: 'Kayıt bulunamadı.', kod: 'FIRMA_KAPSAM' });
       }
       if (r.rows[0].api_key_hash) delete r.rows[0].api_key_hash;

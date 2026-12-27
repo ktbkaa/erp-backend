@@ -684,7 +684,7 @@ router.get('/sevkiyatlar/:id', async (req, res) => {
       [req.params.id],
     );
     const cid = companyId(req);
-    if (cid && r.rows[0].company_id && Number(r.rows[0].company_id) !== Number(cid)) {
+    if (!require('../src/utils/firmaScope').kayitFirmaEslesir(cid, r.rows[0].company_id)) {
       return res.status(404).json({ hata: 'Sevkiyat bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
     }
     res.json({ ...r.rows[0], satirlar: lines.rows });
@@ -797,7 +797,7 @@ router.get('/teslimatlar/:id', async (req, res) => {
       [req.params.id],
     );
     const cid = companyId(req);
-    if (cid && r.rows[0].company_id && Number(r.rows[0].company_id) !== Number(cid)) {
+    if (!require('../src/utils/firmaScope').kayitFirmaEslesir(cid, r.rows[0].company_id)) {
       return res.status(404).json({ hata: 'Teslimat bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
     }
     res.json({ ...r.rows[0], satirlar: lines.rows });

@@ -916,7 +916,7 @@ async function approveProductionOrder(emirId, { companyId = null, userCode = nul
         err.status = 404;
         throw err;
     }
-    if (companyId && emir.company_id && Number(emir.company_id) !== Number(companyId)) {
+    if (!require('../src/utils/firmaScope').kayitFirmaEslesir(companyId, emir.company_id)) {
         const err = new Error('Emir aktif firma kapsamında değil.');
         err.status = 403;
         throw err;

@@ -43,7 +43,7 @@ async function getLead(id) {
                    t.type_name AS faaliyet_tipi_adi
             FROM crm_activities fy
             LEFT JOIN crm_activity_types t ON t.id = fy.activity_type_id
-            WHERE fy.lead_id=$1 ORDER BY fy.start_date DESC LIMIT 50
+            WHERE fy.lead_id=$1 ORDER BY fy.start_date DESC LIMIT 1500
             `,
             [id]
         ),

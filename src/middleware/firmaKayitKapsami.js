@@ -6,7 +6,8 @@
  *   yoksa kullanıcının yetkili firmaları
  * - narrow:false (org tanımları — SPA bunları tüm firmalar listesinden açar):
  *   kullanıcının yetkili firmaları
- * Firma kümesi boş kayıt (company_id NULL, ortak tanım) serbesttir.
+ * Firma kümesi boş kayıt: org/ortak tanım (narrow:false) serbesttir.
+ * Operasyon kaydında firma çözülemezse ve istekte firma seçiliyse kapsam dışıdır.
  * Kayıt yoksa dokunulmaz — route kendi 404’ünü döner.
  */
 const { companyIdFromReq } = require('../utils/firmaScope');
@@ -116,6 +117,9 @@ const SPECS = {
   '/wms': doc('warehouse_bins'),
   '/stok-islemleri': doc('stock_transactions'),
   '/ambalaj': doc('containers'),
+  '/ambalaj/konteynerler': doc('containers'),
+  '/ambalaj/tipler': doc('container_types'),
+  '/hr-puantaj/gunluk': doc('hr_attendance_days'),
   '/maliyet': doc('cost_calculation_runs'),
   '/uretim-girisleri': doc('production_receipts', { plant: P }),
   '/uretim-parametreleri': doc('production_parameters', { plant: P }),
@@ -171,7 +175,7 @@ const SPECS = {
   '/prj-automations': doc('prj_automations'),
 };
 
-const PATH_RE = /^(\/kk-kalite\/(?:cihazlar|kalibrasyonlar)|\/fason\/(?:sevkiyatlar|teslimatlar|siparisler)|\/finans-nakit\/hareketler|\/[^/]+)\/(\d+)(?:\/|$)/;
+const PATH_RE = /^(\/kk-kalite\/(?:cihazlar|kalibrasyonlar)|\/fason\/(?:sevkiyatlar|teslimatlar|siparisler)|\/finans-nakit\/hareketler|\/ambalaj\/(?:konteynerler|tipler)|\/hr-puantaj\/gunluk|\/[^/]+)\/(\d+)(?:\/|$)/;
 
 function notInScope(res) {
   return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
@@ -189,7 +193,11 @@ async function recordInScope(req, spec, id, clientOrPool) {
   const r = await pool.query(spec.sql, [id]);
   if (!r.rows[0]) return true;
   const cids = (r.rows[0].cids || []).map(Number);
-  if (!cids.length) return true;
+  if (!cids.length) {
+    if (spec.narrow === false) return true;
+    if (selected) return false;
+    return true;
+  }
   return cids.some((c) => scope.includes(c));
 }
 

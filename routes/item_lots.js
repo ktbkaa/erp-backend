@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
-const { companyIdFromReq } = require('../src/utils/firmaScope');
+const { companyIdFromReq, kayitFirmaEslesir } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { nextSequenceCode } = require('../src/utils/kodUretici');
 const { registerIdCrud } = require('../src/utils/registerIdCrud');
@@ -54,8 +54,8 @@ router.get('/:id', async (req, res) => {
         if (!r.rows[0]) return res.status(404).json({ hata: 'Parti bulunamadı.' });
         const firmaId = companyIdFromReq(req);
         const rowFirma = r.rows[0].company_id ?? r.rows[0].stok_firma_id;
-        if (firmaId && rowFirma != null && Number(rowFirma) !== Number(firmaId)) {
-            return res.status(404).json({ hata: 'Parti bulunamadı.' });
+        if (!kayitFirmaEslesir(firmaId, rowFirma)) {
+            return res.status(404).json({ hata: 'Parti bulunamadı.', kod: 'FIRMA_KAPSAM' });
         }
         const hareketler = await pool.query(
             `
@@ -66,7 +66,7 @@ router.get('/:id', async (req, res) => {
             JOIN warehouses d ON d.id = h.warehouse_id
             WHERE s.lot_id=$1
             ORDER BY h.id DESC
-            LIMIT 200
+            ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 1500')}
             `,
             [req.params.id]
         );

@@ -72,7 +72,7 @@ async function workItemDetail(id) {
       [id]
     ),
     pool.query(
-      `SELECT * FROM work_logs WHERE work_item_id=$1 ORDER BY work_date DESC, id DESC LIMIT 100`,
+      `SELECT * FROM work_logs WHERE work_item_id=$1 ORDER BY work_date DESC, id DESC LIMIT 1500`,
       [id]
     ),
     pool.query(
@@ -80,7 +80,7 @@ async function workItemDetail(id) {
               TRIM(CONCAT(COALESCE(u.first_name,''),' ',COALESCE(u.last_name,''))) AS user_name
        FROM work_item_comments c
        LEFT JOIN users u ON u.id = c.user_id
-       WHERE c.work_item_id=$1 ORDER BY c.id DESC LIMIT 100`,
+       WHERE c.work_item_id=$1 ORDER BY c.id DESC LIMIT 1500`,
       [id]
     ),
   ]);

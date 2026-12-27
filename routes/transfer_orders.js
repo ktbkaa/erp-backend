@@ -33,10 +33,7 @@ async function getQcOrder(id) {
 
 function assertCompany(row, req) {
   const firmaId = companyIdFromReq(req);
-  if (firmaId && row.company_id != null && Number(row.company_id) !== Number(firmaId)) {
-    return false;
-  }
-  return true;
+  return require('../src/utils/firmaScope').kayitFirmaEslesir(firmaId, row.company_id);
 }
 
 router.get('/', async (req, res, next) => {

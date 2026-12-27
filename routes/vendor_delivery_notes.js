@@ -115,7 +115,7 @@ router.get('/:id', async (req, res) => {
     const row = await fetchById(req.params.id);
     if (!row) return res.status(404).json({ hata: 'Tedarikçi irsaliyesi bulunamadı.' });
     const firmaId = companyIdFromReq(req);
-    if (firmaId && row.company_id && Number(row.company_id) !== Number(firmaId)) {
+    if (!require('../src/utils/firmaScope').kayitFirmaEslesir(firmaId, row.company_id)) {
       return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
     }
     res.json(row);
@@ -280,7 +280,7 @@ router.post('/:id/mal-kabul', async (req, res) => {
     const row = await fetchById(req.params.id);
     if (!row) return res.status(404).json({ hata: 'Tedarikçi irsaliyesi bulunamadı.' });
     const firmaId = companyIdFromReq(req);
-    if (firmaId && row.company_id && Number(row.company_id) !== Number(firmaId)) {
+    if (!require('../src/utils/firmaScope').kayitFirmaEslesir(firmaId, row.company_id)) {
       return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
     }
     if (!['Acik', 'Kismi'].includes(String(row.status || ''))) {

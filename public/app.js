@@ -2525,8 +2525,8 @@ const MODULES = [
         codeField: 'type_code',
         nameField: 'type_name',
         filters: [
-          { key: 'type_code', label: 'Kod' },
-          { key: 'category', label: 'Kategori' },
+          { key: 'type_code', label: 'Kod', queryParam: true },
+          { key: 'category', label: 'Kategori', queryParam: true },
         ],
         columns: [
           { key: 'type_code', label: 'Kod', mono: true },
@@ -2537,7 +2537,7 @@ const MODULES = [
           { key: 'barcode_prefix', label: 'Önek' },
         ],
         masterFields: [
-          { key: 'type_code', label: 'Tip kodu', required: true },
+          { key: 'type_code', label: 'Tip kodu', code: true, editableOnNew: true, required: true },
           { key: 'type_name', label: 'Tip adı', required: true },
           { key: 'category', label: 'Kategori', type: 'select', options: ['BOX', 'PALLET', 'CRATE'], required: true },
           { key: 'tare_weight', label: 'Dara ağırlık', type: 'number' },
@@ -2565,16 +2565,18 @@ const MODULES = [
         numeratorSeri: 'CONTAINER',
         toolbarExtras: [{ id: 'etiket-yazdir', label: 'SSCC Etiket Yazdır', action: 'etiketYazdir' }],
         filters: [
-          { key: 'barcode', label: 'Barkod' },
-          { key: 'status', label: 'Durum' },
+          { key: 'barcode', label: 'Barkod', queryParam: true },
+          { key: 'status', label: 'Durum', queryParam: true },
         ],
         columns: [
           { key: 'container_code', label: 'Kod', mono: true },
           { key: 'barcode', label: 'SSCC', mono: true },
-          { key: 'type_code', label: 'Tip' },
+          { key: 'type_code', label: 'Tip kodu', mono: true },
+          { key: 'type_name', label: 'Tip adı' },
           { key: 'category', label: 'Kategori' },
           { key: 'status', label: 'Durum' },
-          { key: 'warehouse_id', label: 'Depo' },
+          { key: 'warehouse_code', label: 'Depo', mono: true },
+          { key: 'warehouse_name', label: 'Depo adı' },
         ],
         masterFields: [
           { key: 'container_code', label: 'Konteyner kodu', code: true },
@@ -15108,6 +15110,7 @@ function resolveNumeratorSeries(screen, record = {}) {
 
 const NUMARATOR_KAYITTA = new Set([
   'finans-nakit-hareketleri', 'stok-transfer', 'stok-donusturme', 'tedarikci-irsaliyeleri', 'mal-kabuller',
+  'palet-yonetimi', 'stok-partileri', 'stok-serileri',
 ]);
 
 function numeratorOnSave(screen) {
@@ -25779,6 +25782,9 @@ function renderFormUnsafe(screen) {
     if (screen.id === 'tahsilat-odemeler') {
       show = Boolean(screen.approveAction && rec.id && rec.status === 'Taslak' && state.formMode !== 'yeni');
     }
+    if (screen.id === 'palet-yonetimi') {
+      show = Boolean(screen.approveAction && rec.id && rec.status === 'OPEN' && state.formMode !== 'yeni');
+    }
     if (screen.id === 'satis-faturalari') {
       show = Boolean(rec.id && state.formMode !== 'yeni' && screen.approveAction);
     }
@@ -30100,6 +30106,7 @@ function belgeSurecKilitli(screen, rec) {
   if (id === 'mal-kabuller' && d && d !== 'Taslak') return true;
   if (id === 'fason-sevkiyatlar' && d && d !== 'Taslak') return true;
   if (id === 'fason-teslimatlar' && d && d !== 'Taslak') return true;
+  if (id === 'palet-yonetimi' && d && d !== 'OPEN') return true;
   return false;
 }
 

@@ -10,7 +10,7 @@ router.get('/:tablo/:id', async (req, res) => {
   try {
     const bilgi = await kilitBilgisi(pool, req.params.tablo, Number(req.params.id));
     const firmaId = companyIdFromReq(req);
-    if (!bilgi || (firmaId && bilgi.company_id != null && Number(bilgi.company_id) !== Number(firmaId))) {
+    if (!bilgi || !require('../src/utils/firmaScope').kayitFirmaEslesir(firmaId, bilgi.company_id)) {
       return res.status(404).json({ hata: 'Belge bulunamadı.' });
     }
     const { company_id: _c, ...out } = bilgi;

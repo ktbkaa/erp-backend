@@ -12,6 +12,17 @@ function companyIdFromReq(req) {
   return Number.isFinite(id) && id > 0 ? id : null;
 }
 
+/**
+ * Seçili firma varken satır firması yoksa veya uyuşmuyorsa false.
+ * Ortak tanım (company_id NULL, firma seçilmemiş) serbest kalır.
+ */
+function kayitFirmaEslesir(firmaId, ...adaylar) {
+  if (!firmaId) return true;
+  const cid = adaylar.find((x) => x != null && x !== '');
+  if (cid == null) return false;
+  return Number(cid) === Number(firmaId);
+}
+
 /** Belge kaydı: body.company_id (geçerliyse) yoksa X-Firma-Id */
 function resolveDocumentCompanyId(req, body = {}) {
   const raw = body?.company_id;
@@ -194,6 +205,7 @@ async function assertDocOrItemCompany(clientOrPool, {
 
 module.exports = {
   companyIdFromReq,
+  kayitFirmaEslesir,
   resolveDocumentCompanyId,
   andCompany,
   andCompanyViaPlant,

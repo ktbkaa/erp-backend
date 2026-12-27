@@ -55,7 +55,7 @@ async function getOpportunity(id) {
                    type.type_name AS faaliyet_tipi_adi
             FROM crm_activities fy
             LEFT JOIN crm_activity_types type ON type.id = fy.activity_type_id
-            WHERE fy.opportunity_id=$1 ORDER BY fy.start_date DESC LIMIT 50
+            WHERE fy.opportunity_id=$1 ORDER BY fy.start_date DESC LIMIT 1500
             `,
             [id]
         ),
@@ -65,13 +65,13 @@ async function getOpportunity(id) {
                    type.type_name AS faaliyet_tipi_adi
             FROM crm_activity_plans p
             LEFT JOIN crm_activity_types type ON type.id = p.activity_type_id
-            WHERE p.opportunity_id=$1 ORDER BY p.start_date DESC LIMIT 50
+            WHERE p.opportunity_id=$1 ORDER BY p.start_date DESC LIMIT 1500
             `,
             [id]
         ),
         pool.query(
             `SELECT id, task_code, title, status, priority, due_date
-             FROM crm_tasks WHERE opportunity_id=$1 ORDER BY id DESC LIMIT 50`,
+             FROM crm_tasks WHERE opportunity_id=$1 ORDER BY id DESC LIMIT 1500`,
             [id]
         ),
     ]);

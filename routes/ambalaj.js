@@ -4,6 +4,7 @@ const pool = require('../db');
 const { companyIdFromReq } = require('../src/utils/firmaScope');
 const { sendRouteError } = require('../src/middleware/errorHandler');
 const { withTransaction } = require('../src/utils/withTransaction');
+const { assertTanimKodSabit } = require('../src/utils/tanimKod');
 const ambalaj = require('../src/services/ambalajService');
 
 function firmaZorunlu(req, res) {
@@ -29,6 +30,21 @@ router.get('/tipler', async (req, res) => {
       [companyId],
     );
     res.json(r.rows);
+  } catch (err) {
+    sendRouteError(res, err);
+  }
+});
+
+router.get('/tipler/:id', async (req, res) => {
+  try {
+    const companyId = firmaZorunlu(req, res);
+    if (!companyId) return;
+    const r = await pool.query(
+      `SELECT * FROM container_types WHERE id=$1 AND company_id=$2`,
+      [req.params.id, companyId],
+    );
+    if (!r.rows[0]) return res.status(404).json({ hata: 'Tip bulunamadı.', kod: 'FIRMA_KAPSAM' });
+    res.json(r.rows[0]);
   } catch (err) {
     sendRouteError(res, err);
   }
@@ -65,6 +81,12 @@ router.put('/tipler/:id', async (req, res) => {
     const companyId = firmaZorunlu(req, res);
     if (!companyId) return;
     const b = req.body || {};
+    const mevcut = await pool.query(
+      `SELECT type_code FROM container_types WHERE id=$1 AND company_id=$2`,
+      [req.params.id, companyId],
+    );
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Tip bulunamadı.', kod: 'FIRMA_KAPSAM' });
+    assertTanimKodSabit(mevcut.rows[0].type_code, b.type_code, 'Ambalaj tipi kodu');
     const r = await pool.query(
       `UPDATE container_types SET
          type_name=COALESCE($3,type_name), category=COALESCE($4,category),
@@ -112,9 +134,12 @@ router.get('/konteynerler', async (req, res) => {
       where.push(`c.status=$${params.length}`);
     }
     const r = await pool.query(
-      `SELECT c.*, t.type_code, t.category
+      `SELECT c.*, t.type_code, t.type_name, t.category,
+              w.warehouse_code, w.warehouse_name, b.bin_code
        FROM containers c
        JOIN container_types t ON t.id=c.container_type_id
+       LEFT JOIN warehouses w ON w.id=c.warehouse_id
+       LEFT JOIN warehouse_bins b ON b.id=c.bin_id
        WHERE ${where.join(' AND ')}
        ORDER BY c.id DESC ${require('../src/utils/listeSiniri').listeKuyruk(req, 'LIMIT 1500')}`,
       params,
@@ -148,8 +173,12 @@ router.get('/konteynerler/:id', async (req, res) => {
     const companyId = firmaZorunlu(req, res);
     if (!companyId) return;
     const r = await pool.query(
-      `SELECT c.*, t.type_code, t.category FROM containers c
+      `SELECT c.*, t.type_code, t.type_name, t.category,
+              w.warehouse_code, w.warehouse_name, b.bin_code
+       FROM containers c
        JOIN container_types t ON t.id=c.container_type_id
+       LEFT JOIN warehouses w ON w.id=c.warehouse_id
+       LEFT JOIN warehouse_bins b ON b.id=c.bin_id
        WHERE c.id=$1 AND c.company_id=$2`,
       [req.params.id, companyId],
     );
@@ -166,16 +195,23 @@ router.post('/konteynerler', async (req, res) => {
     const companyId = firmaZorunlu(req, res);
     if (!companyId) return;
     const b = req.body || {};
-    const row = await withTransaction(pool, (client) => ambalaj.createContainer(client, {
-      companyId,
-      containerTypeId: Number(b.container_type_id),
-      parentContainerId: b.parent_container_id || null,
-      warehouseId: b.warehouse_id || null,
-      binId: b.bin_id || null,
-      description: b.description || null,
-      barcode: b.barcode || null,
-      containerCode: b.container_code || null,
-    }));
+    const row = await withTransaction(pool, async (client) => {
+      const created = await ambalaj.createContainer(client, {
+        companyId,
+        containerTypeId: Number(b.container_type_id),
+        parentContainerId: b.parent_container_id || null,
+        warehouseId: b.warehouse_id || null,
+        binId: b.bin_id || null,
+        description: b.description || null,
+        barcode: b.barcode || null,
+        containerCode: b.container_code || null,
+      });
+      if (Array.isArray(b.items) && b.items.length) {
+        await ambalaj.replaceItems(client, { companyId, containerId: created.id, items: b.items });
+      }
+      const items = await ambalaj.collectTreeItems(client, created.id);
+      return { ...created, items };
+    });
     res.status(201).json(row);
   } catch (err) {
     sendRouteError(res, err);
@@ -187,19 +223,42 @@ router.put('/konteynerler/:id', async (req, res) => {
     const companyId = firmaZorunlu(req, res);
     if (!companyId) return;
     const b = req.body || {};
-    if (b.parent_container_id !== undefined) {
-      const row = await withTransaction(pool, (client) => ambalaj.setParent(
-        client, companyId, Number(req.params.id), b.parent_container_id || null,
-      ));
-      return res.json(row);
-    }
-    const r = await pool.query(
-      `UPDATE containers SET description=COALESCE($3,description), updated_at=now()
-       WHERE id=$1 AND company_id=$2 RETURNING *`,
-      [req.params.id, companyId, b.description],
-    );
-    if (!r.rows[0]) return res.status(404).json({ hata: 'Konteyner bulunamadı.', kod: 'FIRMA_KAPSAM' });
-    res.json(r.rows[0]);
+    const row = await withTransaction(pool, async (client) => {
+      const cur = await client.query(
+        `SELECT * FROM containers WHERE id=$1 AND company_id=$2 FOR UPDATE`,
+        [req.params.id, companyId],
+      );
+      if (!cur.rows[0]) {
+        const err = new Error('Konteyner bulunamadı.');
+        err.status = 404;
+        err.kod = 'FIRMA_KAPSAM';
+        throw err;
+      }
+      if (cur.rows[0].status !== 'OPEN') {
+        const err = new Error('Yalnız OPEN konteyner düzeltilebilir.');
+        err.status = 409;
+        err.kod = 'KONTEYNER_DURUM';
+        throw err;
+      }
+      if (b.parent_container_id !== undefined) {
+        await ambalaj.setParent(client, companyId, Number(req.params.id), b.parent_container_id || null);
+      }
+      const upd = await client.query(
+        `UPDATE containers SET
+           description=COALESCE($3,description),
+           warehouse_id=COALESCE($4,warehouse_id),
+           bin_id=COALESCE($5,bin_id),
+           updated_at=now()
+         WHERE id=$1 AND company_id=$2 RETURNING *`,
+        [req.params.id, companyId, b.description, b.warehouse_id || null, b.bin_id || null],
+      );
+      if (Array.isArray(b.items)) {
+        await ambalaj.replaceItems(client, { companyId, containerId: Number(req.params.id), items: b.items });
+      }
+      const items = await ambalaj.collectTreeItems(client, Number(req.params.id));
+      return { ...upd.rows[0], items };
+    });
+    res.json(row);
   } catch (err) {
     sendRouteError(res, err);
   }
