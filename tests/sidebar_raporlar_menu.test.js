@@ -189,6 +189,7 @@ describe('Sol menü Raporlar kipi', () => {
     assert.match(APP, /function setSidebarReportsOnly/);
     assert.match(APP, /state\.sidebarReportsOnly/);
     assert.match(APP, /btnSidebarRaporlar/);
+    assert.match(APP, /function collapseSidebarModules/);
   });
 
   it('varsayılan menüde raporlar Raporlar başlığı altında, operasyon ekranlarıyla karışmaz', () => {
@@ -251,81 +252,34 @@ describe('Sol menü Raporlar kipi', () => {
     }
   });
 
-  it('Raporlar aç-kapa önceki menü aç-kapa durumunu geri yükler', () => {
-    assert.match(APP, /sidebarExpandBeforeReports/);
-    assert.match(APP, /function snapshotSidebarExpandState/);
-    assert.match(APP, /function restoreSidebarExpandState/);
+  it('Raporlar açılınca modül başlıkları kapalı kalır, kapanınca başlık ve alt başlıklar kapanır', () => {
+    assert.match(APP, /function collapseSidebarModules/);
+    assert.match(APP, /function collapseSidebarHeadingsAndSections/);
+    assert.doesNotMatch(APP, /sidebarExpandBeforeReports/);
 
     const src = [
-      'let sidebarExpandBeforeReports = null;',
-      sliceNamedFunction(APP, 'snapshotSidebarExpandState'),
-      sliceNamedFunction(APP, 'restoreSidebarExpandState'),
+      sliceNamedFunction(APP, 'collapseSidebarModules'),
+      sliceNamedFunction(APP, 'collapseSidebarHeadingsAndSections'),
       sliceNamedFunction(APP, 'setSidebarReportsOnly'),
     ].join('\n');
 
     const sandbox = {
       state: {
         sidebarReportsOnly: false,
-        sidebarOpen: { stok: true },
-        sidebarSectionOpen: { 'stok:kartlar': false, 'cari:kartlar': true },
+        sidebarHoldCollapsed: false,
+        sidebarOpen: { stok: true, cari: true },
+        sidebarSectionOpen: { 'stok:kartlar': true, 'cari:kartlar': true, 'cari:raporlar': true },
       },
       MODULES: [
         { id: 'stok' },
         { id: 'cari' },
         { id: 'finans' },
-        { id: 'sistem' },
       ],
-      modulYetkiliMi: () => true,
-      moduleMenuSectionsForNav: (mod) => {
-        if (mod.id === 'sistem') return [];
-        return [{ screens: [{ id: `rapor-${mod.id}` }] }];
+      moduleMenuSections: (mod) => {
+        if (mod.id === 'stok') return [{ id: 'kartlar', title: 'Stok Kartları' }, { id: 'raporlar', title: 'Raporlar' }];
+        if (mod.id === 'cari') return [{ id: 'kartlar', title: 'Cari Kartlar' }, { id: 'raporlar', title: 'Raporlar' }];
+        return [{ id: 'raporlar', title: 'Raporlar' }];
       },
-      isScreenVisibleInMenu: () => true,
-      renderSidebar: () => {},
-      localStorage: {
-        setItem() {},
-        getItem() { return null; },
-      },
-    };
-    vm.createContext(sandbox);
-    vm.runInContext(src, sandbox);
-
-    sandbox.setSidebarReportsOnly(true, { persist: false });
-    assert.equal(sandbox.state.sidebarReportsOnly, true);
-    assert.equal(sandbox.state.sidebarOpen.stok, true);
-    assert.equal(sandbox.state.sidebarOpen.cari, true);
-    assert.equal(sandbox.state.sidebarOpen.finans, true);
-    assert.equal(sandbox.state.sidebarOpen.sistem, undefined);
-
-    sandbox.setSidebarReportsOnly(false, { persist: false });
-    assert.equal(sandbox.state.sidebarReportsOnly, false);
-    assert.deepEqual({ ...sandbox.state.sidebarOpen }, { stok: true });
-    assert.deepEqual({ ...sandbox.state.sidebarSectionOpen }, {
-      'stok:kartlar': false,
-      'cari:kartlar': true,
-    });
-    assert.equal(sandbox.state.sidebarOpen.cari, undefined);
-    assert.equal(sandbox.state.sidebarOpen.finans, undefined);
-  });
-
-  it('Raporlar kipi kapalıyken varsayılan kapalı modüller kapalı kalır', () => {
-    const src = [
-      'let sidebarExpandBeforeReports = null;',
-      sliceNamedFunction(APP, 'snapshotSidebarExpandState'),
-      sliceNamedFunction(APP, 'restoreSidebarExpandState'),
-      sliceNamedFunction(APP, 'setSidebarReportsOnly'),
-    ].join('\n');
-
-    const sandbox = {
-      state: {
-        sidebarReportsOnly: false,
-        sidebarOpen: {},
-        sidebarSectionOpen: {},
-      },
-      MODULES: [{ id: 'stok' }, { id: 'cari' }],
-      modulYetkiliMi: () => true,
-      moduleMenuSectionsForNav: () => [{ screens: [{ id: 'rapor-x' }] }],
-      isScreenVisibleInMenu: () => true,
       renderSidebar: () => {},
       localStorage: { setItem() {}, getItem() { return null; } },
     };
@@ -333,12 +287,33 @@ describe('Sol menü Raporlar kipi', () => {
     vm.runInContext(src, sandbox);
 
     sandbox.setSidebarReportsOnly(true, { persist: false });
-    assert.equal(sandbox.state.sidebarOpen.stok, true);
-    assert.equal(sandbox.state.sidebarOpen.cari, true);
-
-    sandbox.setSidebarReportsOnly(false, { persist: false });
-    assert.deepEqual({ ...sandbox.state.sidebarOpen }, {});
+    assert.equal(sandbox.state.sidebarReportsOnly, true);
     assert.equal(Boolean(sandbox.state.sidebarOpen.stok), false);
     assert.equal(Boolean(sandbox.state.sidebarOpen.cari), false);
+    assert.equal(Boolean(sandbox.state.sidebarOpen.finans), false);
+    assert.equal(sandbox.state.sidebarHoldCollapsed, true);
+
+    sandbox.state.sidebarOpen.stok = true;
+    sandbox.setSidebarReportsOnly(false, { persist: false });
+    assert.equal(sandbox.state.sidebarReportsOnly, false);
+    assert.equal(Boolean(sandbox.state.sidebarOpen.stok), false);
+    assert.equal(Boolean(sandbox.state.sidebarOpen.cari), false);
+    assert.equal(sandbox.state.sidebarSectionOpen['stok:kartlar'], false);
+    assert.equal(sandbox.state.sidebarSectionOpen['cari:kartlar'], false);
+    assert.equal(sandbox.state.sidebarSectionOpen['cari:raporlar'], false);
+    assert.equal(sandbox.state.sidebarHoldCollapsed, true);
+  });
+
+  it('rapor ekranı önce Görüntüle kapısı gösterir, içerik yeni sekmede açılır', () => {
+    assert.match(HTML, /id="btnReportView"/);
+    assert.match(HTML, /id="reportLaunch"/);
+    assert.match(HTML, />Görüntüle</);
+    assert.match(APP, /function isReportScreen/);
+    assert.match(APP, /function showReportLaunch/);
+    assert.match(APP, /function openReportViewTab/);
+    assert.match(APP, /opts\.reportView/);
+    assert.match(APP, /params\.set\('rapor', '1'\)/);
+    assert.match(APP, /reportView: q\.get\('rapor'\) === '1'/);
+    assert.match(APP, /isReportScreen\(screen\) && !opts\.reportView/);
   });
 });
