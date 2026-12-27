@@ -67,7 +67,7 @@ router.get('/:id', async (req, res) => {
     const logs = await pool.query(
       `SELECT id, action, user_code, note, created_at
        FROM system_update_apply_log WHERE package_id = $1
-       ORDER BY id DESC LIMIT 20`,
+       ORDER BY id DESC LIMIT 1500`,
       [req.params.id],
     );
     res.json({ ...mapRow(r.rows[0]), logs: logs.rows });

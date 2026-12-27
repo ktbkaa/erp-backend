@@ -54,7 +54,7 @@ for (const [yol, tablo, firmali] of TEK_KAYIT) {
       const company = await companyRow(req);
       const r = await pool.query(`SELECT * FROM ${tablo} WHERE id=$1`, [req.params.id]);
       const row = r.rows[0];
-      if (!row || (firmali && company && row.company_id && Number(row.company_id) !== Number(company.id))) {
+      if (!row || (firmali && company && !require('../src/utils/firmaScope').kayitFirmaEslesir(company.id, row.company_id))) {
         return res.status(404).json({ hata: 'Kayıt bulunamadı.', kod: 'DOKUMAN_YOK' });
       }
       return res.json(row);

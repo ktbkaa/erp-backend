@@ -148,7 +148,7 @@ async function validateTags(client, typeId, companyId, values) {
         : `SELECT id, company_id FROM ${ref.table} WHERE ${field}=$1`;
       const found = await client.query(sql, [field === 'id' ? Number(val) : val]);
       if (!found.rows[0]) throw fail(`${def.etiket_kodu} referansı bulunamadı.`);
-      if (found.rows[0].company_id && Number(found.rows[0].company_id) !== Number(companyId) && ref.table !== 'companies') {
+      if (ref.table !== 'companies' && !require('../utils/firmaScope').kayitFirmaEslesir(companyId, found.rows[0].company_id)) {
         throw fail('Firma dışındaki kayıt referans gösterilemez.', 403, 'FIRMA_KAPSAM');
       }
     }
@@ -593,7 +593,7 @@ async function resolveSource(client, companyId, modul, kaynakId, kaynakKodu) {
     row = r.rows[0];
   }
   if (!row) throw fail('Kaynak kayıt bulunamadı.', 404);
-  if (spec.company && row.company_id && Number(row.company_id) !== Number(companyId)) {
+  if (spec.company && !require('../utils/firmaScope').kayitFirmaEslesir(companyId, row.company_id)) {
     throw fail('Kaynak kayıt başka firmaya ait.', 403, 'FIRMA_KAPSAM');
   }
   if (modul === 'FIRMA' && Number(row.id) !== Number(companyId)) throw fail('Kaynak kayıt başka firmaya ait.', 403, 'FIRMA_KAPSAM');

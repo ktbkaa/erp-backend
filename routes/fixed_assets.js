@@ -42,7 +42,7 @@ router.get('/:id', requireCompanyRecord('fixed_assets'), async (req, res) => {
     const r = await pool.query(`SELECT * FROM fixed_assets WHERE id=$1`, [req.params.id]);
     if (!r.rows[0]) return res.status(404).json({ hata: 'Sabit kıymet bulunamadı.' });
     const runs = await pool.query(
-      `SELECT * FROM fixed_asset_depreciation_runs WHERE asset_id=$1 ORDER BY id DESC LIMIT 24`,
+      `SELECT * FROM fixed_asset_depreciation_runs WHERE asset_id=$1 ORDER BY id DESC LIMIT 1500`,
       [req.params.id],
     );
     res.json({ ...r.rows[0], amortisman_log: runs.rows });

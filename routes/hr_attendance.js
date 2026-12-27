@@ -1,7 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const pool = require('../db');
-const { companyIdFromReq } = require('../src/utils/firmaScope');
+const { companyIdFromReq, kayitFirmaEslesir } = require('../src/utils/firmaScope');
 const { withTransaction } = require('../src/utils/withTransaction');
 const { getUser, reqUserCode } = require('../src/utils/yetki');
 const { sendRouteError } = require('../src/middleware/errorHandler');
@@ -281,6 +281,12 @@ router.post('/isle', async (req, res) => {
 router.post('/gunluk/:id/duzelt', async (req, res) => {
   try {
     const b = req.body || {};
+    const firmaId = companyIdFromReq(req);
+    const mevcut = await pool.query(`SELECT id, company_id FROM hr_attendance_days WHERE id=$1`, [req.params.id]);
+    if (!mevcut.rows[0]) return res.status(404).json({ hata: 'Puantaj günü bulunamadı.' });
+    if (!kayitFirmaEslesir(firmaId, mevcut.rows[0].company_id)) {
+      return res.status(404).json({ hata: 'Kayıt bulunamadı (firma kapsamı).', kod: 'FIRMA_KAPSAM' });
+    }
     const user = await getUser(pool, reqUserCode(req));
     const reason = b.correction_reason || b.reason || 'Manuel düzeltme';
     const who = user?.user_code || user?.username || 'sistem';

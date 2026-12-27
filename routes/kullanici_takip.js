@@ -88,7 +88,7 @@ router.get('/:id', requireTrackerAdmin, async (req, res) => {
 router.get('/:id/gecmis', requireTrackerAdmin, async (req, res) => {
   try {
     const r = await pool.query(
-      `SELECT * FROM user_session_events WHERE session_id=$1 ORDER BY id DESC LIMIT 200`,
+      `SELECT * FROM user_session_events WHERE session_id=$1 ORDER BY id DESC LIMIT 1500`,
       [req.params.id],
     );
     res.json(r.rows);
@@ -100,7 +100,7 @@ router.get('/:id/gecmis', requireTrackerAdmin, async (req, res) => {
 router.get('/:id/islem-gecmisi', requireTrackerAdmin, async (req, res) => {
   try {
     const r = await pool.query(
-      `SELECT * FROM user_active_operations WHERE session_id=$1 ORDER BY id DESC LIMIT 200`,
+      `SELECT * FROM user_active_operations WHERE session_id=$1 ORDER BY id DESC LIMIT 1500`,
       [req.params.id],
     );
     res.json(r.rows);

@@ -180,6 +180,37 @@ async function addChildContainer(client, companyId, parentId, childId) {
   return setParent(client, companyId, childId, parentId);
 }
 
+async function replaceItems(client, { companyId, containerId, items }) {
+  const c = await client.query(
+    `SELECT * FROM containers WHERE id=$1 AND company_id=$2 FOR UPDATE`,
+    [containerId, companyId],
+  );
+  if (!c.rows[0]) throw httpErr(404, 'KONTEYNER_YOK', 'Konteyner bulunamadı.');
+  if (c.rows[0].status !== 'OPEN') {
+    throw httpErr(409, 'KONTEYNER_DURUM', 'Yalnız OPEN konteynerin satırları değiştirilebilir.');
+  }
+  await client.query(`DELETE FROM container_items WHERE container_id=$1 AND company_id=$2`, [containerId, companyId]);
+  const saved = [];
+  for (const it of items || []) {
+    const itemId = Number(it.item_id);
+    const quantity = Number(it.quantity);
+    if (!itemId && !(quantity > 0)) continue;
+    if (!itemId) throw httpErr(400, 'STOK_YOK', 'Palet satırında stok zorunlu.');
+    if (!Number.isFinite(quantity) || quantity <= 0) {
+      throw httpErr(400, 'MIKTAR_GECERSIZ', 'Palet satırında miktar sıfırdan büyük olmalı.');
+    }
+    saved.push(await addItem(client, {
+      companyId,
+      containerId,
+      itemId,
+      lotId: it.lot_id || null,
+      quantity,
+      uomCode: it.uom_code || null,
+    }));
+  }
+  return saved;
+}
+
 async function collectTreeItems(client, rootId) {
   const r = await client.query(
     `WITH RECURSIVE tree AS (
@@ -312,6 +343,7 @@ module.exports = {
   generateSscc,
   assertCapacity,
   addItem,
+  replaceItems,
   addChildContainer,
   collectTreeItems,
   moveContainerAtomic,
