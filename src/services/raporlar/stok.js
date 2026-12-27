@@ -14,8 +14,15 @@ async function tarihliEnvanter(pool, c) {
   let firma = '';
   if (c.firmaId) {
     p.push(c.firmaId);
-    // Eski hareketlerde company_id boş kalabiliyor; depo firması yedek süzgeçtir.
-    firma = ` AND (h.company_id = $${p.length} OR (h.company_id IS NULL AND d.company_id = $${p.length}))`;
+    // Eski hareketlerde company_id boş kalabiliyor; depo veya iş yeri firması yedek süzgeçtir.
+    // Tohum depolarda warehouses.company_id boş kalabilir; firma plants.company_id üzerindedir.
+    firma = ` AND (
+      h.company_id = $${p.length}
+      OR (
+        h.company_id IS NULL
+        AND COALESCE(d.company_id, isyeri.company_id) = $${p.length}
+      )
+    )`;
   }
   const r = await pool.query(
     `SELECT d.warehouse_code, d.warehouse_name, st.item_code, st.item_name,
@@ -25,6 +32,7 @@ async function tarihliEnvanter(pool, c) {
        JOIN stock_movements h ON h.id = s.movement_id
        JOIN items st ON st.id = s.item_id
        JOIN warehouses d ON d.id = h.warehouse_id
+       LEFT JOIN plants isyeri ON isyeri.id = d.plant_id
        LEFT JOIN item_lots p ON p.id = s.lot_id
       WHERE h.movement_date <= $1::date
         ${firma}
