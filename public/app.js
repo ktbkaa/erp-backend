@@ -12820,15 +12820,6 @@ function isMenuReportScreen(screen, sec) {
   return false;
 }
 
-function isReportScreen(screen) {
-  if (!screen?.id) return false;
-  if (isMenuReportScreen(screen, null)) return true;
-  const mod = MODULES.find((m) => m.id === screen.moduleId)
-    || MODULES.find((m) => (m.screens || []).some((s) => s.id === screen.id));
-  if (!mod) return false;
-  return moduleMenuSections(mod).some((sec) => (sec.screens || []).some((s) => s.id === screen.id) && isMenuReportScreen(screen, sec));
-}
-
 /** Rapor ekranlarını tek "Raporlar" alt başlığında toplar; operasyon ekranları kendi bölümünde kalır. */
 function groupMenuReportSections(sections) {
   const reportScreens = [];
@@ -14467,7 +14458,6 @@ const state = {
   sidebarSectionOpen: {},
   sidebarReportsOnly: false,
   sidebarHoldCollapsed: false,
-  reportLaunch: false,
   tabCtxKey: null,
   nestedLink: null, // { fromScreenId, fromId, convertPath, bodyKey, extra }
   mrpCalismaId: null,
@@ -17783,7 +17773,6 @@ function showHome() {
   state.screenId = null;
   state.rows = [];
   state.filtered = [];
-  setReportLaunchChrome(false);
   state.selectedId = null;
   state.formMode = null;
   state.formRecord = null;
@@ -20673,48 +20662,6 @@ function approvalResultMessage(result, fallback) {
   return `Onaya gönderildi${no ? ` (${no})` : ''} — Onay Bekleyenler ekranında onaylanınca devam eder.`;
 }
 
-function setReportLaunchChrome(on) {
-  const launch = $('#reportLaunch');
-  const actionBar = $('#actionBar');
-  const filterHome = $('#filterPaneHome');
-  const listWork = $('#listWork');
-  if (launch) launch.hidden = !on;
-  if (actionBar) actionBar.hidden = Boolean(on);
-  if (filterHome) filterHome.hidden = Boolean(on);
-  if (listWork) listWork.hidden = Boolean(on);
-  state.reportLaunch = Boolean(on);
-}
-
-function showReportLaunch(screen) {
-  state.screenId = screen.id;
-  state.selectedId = null;
-  state.formMode = null;
-  state.rows = [];
-  state.filtered = [];
-  showView('screen');
-  ensureSearchBarVisible();
-  const title = $('#screenTitle');
-  if (title) {
-    title.hidden = false;
-    title.textContent = screen.title;
-  }
-  const banner = $('#screenBanner');
-  if (banner) banner.textContent = screen.title;
-  const launchTitle = $('#reportLaunchTitle');
-  if (launchTitle) launchTitle.textContent = screen.title;
-  setReportLaunchChrome(true);
-  $('#searchResults').hidden = true;
-  requestAnimationFrame(() => renderSidebar());
-}
-
-function openReportViewTab(screen) {
-  if (!screen || !screenPermission(screen.id)) {
-    toast('Bu ekrana erişim yetkiniz yok.');
-    return false;
-  }
-  return openScreenInNewBrowserTab(screen.id, { reportView: true });
-}
-
 async function openScreen(id, opts = {}) {
   // Başka ekrana geçerken açık kalan trace inceleme penceresi yeni ekranın üstünde kalmasın
   document.getElementById('traceDetailDlg')?.remove();
@@ -20730,22 +20677,6 @@ async function openScreen(id, opts = {}) {
       toast('Bu ekrana erişim yetkiniz yok.');
       return;
     }
-
-    if (isReportScreen(screen) && !opts.reportView) {
-      if (location.hash !== `#${encodeURIComponent(screen.id)}` && location.hash !== `#${screen.id}`) {
-        history.pushState({ screenId: screen.id }, '', `#${encodeURIComponent(screen.id)}`);
-      }
-      if (!opts.skipTab) addListTab(screen);
-      else {
-        state.activeTabKey = `list:${screen.id}`;
-        renderTabBar();
-      }
-      ensureSidebarPath(screen);
-      showReportLaunch(screen);
-      return;
-    }
-
-    setReportLaunchChrome(false);
 
     if (screen.metaExplorer) {
       state.screenId = id;
@@ -30744,7 +30675,6 @@ function openScreenInNewBrowserTab(screenId, opts = {}) {
     view: 'screen',
     screen: screenId,
   });
-  if (opts.reportView) params.set('rapor', '1');
   if (opts.focusScreenId) params.set('focus', String(opts.focusScreenId));
   if (opts.banner) params.set('banner', String(opts.banner));
   if (opts.filterState && typeof opts.filterState === 'object') {
@@ -30775,7 +30705,6 @@ function parseScreenOpenQuery() {
       focusScreenId: q.get('focus') || null,
       filtersKey: q.get('filters') || null,
       banner: q.get('banner') || null,
-      reportView: q.get('rapor') === '1',
     };
   } catch (_) {
     return null;
@@ -32674,10 +32603,6 @@ function bindEvents() {
     e.preventDefault();
     setSidebarReportsOnly(!state.sidebarReportsOnly);
   });
-  $('#btnReportView')?.addEventListener('click', (e) => {
-    e.preventDefault();
-    openReportViewTab(findScreen(state.screenId));
-  });
   $('#btnSidebarLocate')?.addEventListener('click', (e) => {
     e.preventDefault();
     sidebarLocateActive();
@@ -32703,7 +32628,6 @@ function bindEvents() {
   $('#btnApplyFilter').addEventListener('click', async () => {
     const screen = findScreen(state.screenId);
     if (!screen) return;
-    if (state.reportLaunch) return;
     readFilterState(screen);
     const missingReq = (screen.filters || []).find((f) => {
       if (!f.required) return false;
@@ -34701,7 +34625,6 @@ async function bootIntoApp() {
     await openScreen(screenOpen.screenId, {
       focusScreenId: screenOpen.focusScreenId || undefined,
       filterState: filterState || undefined,
-      reportView: Boolean(screenOpen.reportView),
     });
     if (screenOpen.banner) {
       const banner = $('#screenBanner') || $('#metaBanner');
@@ -34709,13 +34632,10 @@ async function bootIntoApp() {
     }
     // URL’yi sadeleştir (yenilemede tekrar localStorage aramasın)
     try {
-      const keepReport = screenOpen.reportView
-        ? `?view=screen&screen=${encodeURIComponent(screenOpen.screenId)}&rapor=1`
-        : '';
       history.replaceState(
         { screenId: screenOpen.screenId },
         '',
-        `${location.pathname}${keepReport}#${encodeURIComponent(screenOpen.screenId)}`,
+        `${location.pathname}#${encodeURIComponent(screenOpen.screenId)}`,
       );
     } catch (_) { /* ignore */ }
     return;
