@@ -970,7 +970,7 @@ const MODULES = [
           },
           { key: 'movement_code', label: 'Hareket kodu' },
           { key: 'movement_name', label: 'Hareket adı' },
-          { key: 'direction', label: 'Yön', type: 'select', options: ['Giris', 'Cikis', 'Transfer', 'Bilgi'] },
+          { key: 'direction', label: 'Yön', type: 'select', options: ['Giris', 'Cikis', 'CiftYonlu', 'Transfer', 'Bilgi'] },
           { key: 'affects_stock', label: 'Stok etkisi', type: 'bool' },
         ],
         columns: [
@@ -996,7 +996,7 @@ const MODULES = [
             codeKey: 'document_type',
             required: true,
           },
-          { key: 'direction', label: 'Yön', type: 'select', options: ['Giris', 'Cikis', 'Transfer', 'Bilgi'], required: true },
+          { key: 'direction', label: 'Yön', type: 'select', options: ['Giris', 'Cikis', 'CiftYonlu', 'Transfer', 'Bilgi'], required: true },
         ],
         detailFields: [
           { key: 'affects_stock', label: 'Stok etkisi', type: 'checkbox' },
@@ -1339,6 +1339,7 @@ const MODULES = [
         codeField: 'document_no',
         nameField: 'partner_name',
         numeratorSeri: 'TAHSILAT',
+        numeratorFromField: { field: 'type', map: { Tahsilat: 'TAHSILAT', Odeme: 'ODEME' } },
         filters: [
           { key: 'document_no', label: 'Belge no' },
           { key: 'type', label: 'Tip' },
@@ -11771,10 +11772,6 @@ const KTB_MENU_SCREEN_VARIANTS = [
         approveAction: { label: 'Muhasebeleştir', path: '/invoices/{id}/muhasebelestir' },
         convertAction: { label: 'İade Oluştur', path: '/invoices/{id}/iade', method: 'POST' },
         secondaryAction: { label: 'İptal Et', path: '/invoices/{id}/iptal', method: 'POST' },
-        extraActions: [
-          { label: 'İade Oluştur', path: '/invoices/{id}/iade', when: ['Taslak', 'Onayli'] },
-          { label: 'İptal Et', path: '/invoices/{id}/iptal', when: ['Taslak', 'Onayli'] },
-        ],
       },
   },
   {

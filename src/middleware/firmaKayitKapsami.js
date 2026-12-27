@@ -157,7 +157,7 @@ const SPECS = {
   '/bakim/arizalar': doc('mnt_faults', { plant: P }),
   '/bakim/periyodik': doc('mnt_periodic_plans', { plant: P }),
   '/bakim/kestirimci': doc('mnt_predictive', { plant: P }),
-  '/tahsilat-odemeler': { sql: directSql({ table: 'receipts_payments', plant: P }) },
+  '/tahsilat-odemeler': doc('receipts_payments', { plant: P }),
   '/e-belge': doc('e_document_queue'),
   '/fiyat-listeleri': doc('price_lists'),
   '/onay-rolleri': doc('approval_roles', { plant: P }),
