@@ -100,6 +100,7 @@ function createApp() {
   app.use('/ambalaj', require('../../routes/ambalaj'));
   app.use('/maliyet', require('../../routes/maliyet'));
   app.use('/raporlar', require('../../routes/raporlar'));
+  app.use('/bi', require('../../routes/bi'));
   app.use('/mizan', require('../../routes/mizan'));
   app.use('/finans-raporlar', require('../../routes/finans_raporlar'));
   app.use('/etiket', require('../../routes/etiket'));

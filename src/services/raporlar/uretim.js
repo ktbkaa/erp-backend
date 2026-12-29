@@ -1,7 +1,12 @@
 'use strict';
 
 function firmaAnd(c, expr, p) {
-  if (!c.firmaId) return '';
+  if (!c.firmaId) {
+    const err = new Error('Rapor için firma seçilmelidir.');
+    err.status = 400;
+    err.kod = 'FIRMA_SECILMEDI';
+    throw err;
+  }
   p.push(c.firmaId);
   return ` AND ${expr} = $${p.length}`;
 }

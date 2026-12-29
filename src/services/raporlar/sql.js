@@ -34,7 +34,12 @@ function ctx(req) {
       return `$${params.length}`;
     },
     firma(expr) {
-      if (!firmaId) return '';
+      if (!firmaId) {
+        const err = new Error('Rapor için firma seçilmelidir.');
+        err.status = 400;
+        err.kod = 'FIRMA_SECILMEDI';
+        throw err;
+      }
       params.push(firmaId);
       return ` AND ${expr} = $${params.length}`;
     },

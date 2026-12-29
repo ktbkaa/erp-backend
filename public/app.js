@@ -7337,7 +7337,7 @@ const MODULES = [
       {
         id: 'raporlar',
         title: 'Finansal Raporlar',
-        screenIds: ['mizan', 'finans-yevmiye', 'finans-bilanco', 'finans-gelir-tablosu', 'finans-yaslandirma', 'finans-yaslandirma-detay', 'kokpit'],
+        screenIds: ['mizan', 'finans-yevmiye', 'finans-bilanco', 'finans-gelir-tablosu', 'finans-yaslandirma', 'finans-yaslandirma-detay', 'kokpit', 'bi-pano'],
       },
       {
         id: 'raporlar',
@@ -8140,6 +8140,20 @@ const MODULES = [
           { key: 'metrik', label: 'Metrik' },
           { key: 'value', label: 'Değer', mono: true },
         ],
+      },
+      {
+        id: 'bi-pano',
+        noDetail: true,
+        techId: 'RPT-BI-SCR-001',
+        businessNameEn: 'BiDashboardScreen',
+        title: 'BI Pano',
+        endpoint: '/bi/katalog',
+        crud: false,
+        readOnly: true,
+        biPano: true,
+        listActions: [],
+        filters: [],
+        columns: [],
       },
       {
         id: 'vergi-kodlari',
@@ -13167,6 +13181,7 @@ function normalizeScreen(raw, moduleId, moduleTitle) {
       && !s.metaExplorer
       && !s.pageQueryExplorer
       && !s.sqlConsole
+      && !s.biPano
       && !s.systemUpdateConsole
       && s.id !== 'sql-sorgu'
       && s.id !== 'tablo-bilgileri'
@@ -15058,6 +15073,7 @@ async function refreshOpenListSilently(msg = {}) {
   const screen = findScreen(state.screenId);
   if (!screen || !isListScreenOpen()) return false;
   if (screen.sqlConsole || screen.systemUpdateConsole || screen.pageQueryExplorer
+    || screen.biPano
     || screen.mrpSonucMode || screen.visualGantt || screen.openFormOnEnter) return false;
   try {
     const data = await api(
@@ -16348,6 +16364,7 @@ function showView(name) {
   const sql = $('#viewSql');
   const pq = $('#viewPageQuery');
   const sup = $('#viewSysUpdate');
+  const bi = $('#viewBi');
   if (!home || !screen || !form) {
     console.error('KTB ERP: view element missing', { home: !!home, screen: !!screen, form: !!form });
     return;
@@ -16366,6 +16383,7 @@ function showView(name) {
   if (sql) sql.hidden = name !== 'sql';
   if (pq) pq.hidden = name !== 'pageQuery';
   if (sup) sup.hidden = name !== 'sysUpdate';
+  if (bi) bi.hidden = name !== 'bi';
 
   home.style.display = name === 'home' ? 'grid' : 'none';
   screen.style.display = name === 'screen' ? 'grid' : 'none';
@@ -16374,6 +16392,7 @@ function showView(name) {
   if (sql) sql.style.display = name === 'sql' ? 'grid' : 'none';
   if (pq) pq.style.display = name === 'pageQuery' ? 'grid' : 'none';
   if (sup) sup.style.display = name === 'sysUpdate' ? 'flex' : 'none';
+  if (bi) bi.style.display = name === 'bi' ? 'grid' : 'none';
   if (typeof syncMenuButtonLabel === 'function') syncMenuButtonLabel();
 }
 
@@ -20699,6 +20718,26 @@ async function openScreen(id, opts = {}) {
           : screen.title;
       }
       await openMetaExplorer(opts.focusScreenId || state.metaFocusScreenId || null);
+      return;
+    }
+
+    if (screen.biPano) {
+      state.screenId = id;
+      state.formMode = null;
+      state.selectedId = null;
+      if (location.hash !== `#${id}`) {
+        history.pushState({ screenId: id }, '', `#${id}`);
+      }
+      if (!opts.skipTab) addListTab(screen);
+      else {
+        state.activeTabKey = `list:${screen.id}`;
+        renderTabBar();
+      }
+      ensureSidebarPath(screen);
+      showView('bi');
+      const banner = $('#biBanner');
+      if (banner) banner.textContent = screen.title || 'BI Pano';
+      if (typeof openBiPano === 'function') await openBiPano();
       return;
     }
 

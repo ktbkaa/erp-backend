@@ -255,6 +255,7 @@ app.use('/prj-sablonlar', require('./routes/prj_templates'));
 app.use('/prj-automations', require('./routes/prj_automations'));
 app.use('/prj-riskler', require('./routes/prj_risks'));
 app.use('/raporlar', require('./routes/raporlar'));
+app.use('/bi', require('./routes/bi'));
 
 const { errorHandler, notFoundHandler } = require('./src/middleware/errorHandler');
 app.use(notFoundHandler);
@@ -301,6 +302,11 @@ server.listen(listenOpts, () => {
       setInterval(() => {
         expireReservations(pool).catch((err) => console.error('[rezervasyon]', err.message));
       }, 15 * 60 * 1000).unref();
+      require('./src/services/bi/kuyruk').kuyrukBaslat()
+        .then((d) => { if (!d.hazir) console.warn('[bi]', d.mesaj); })
+        .catch((err) => console.error('[bi] kuyruk:', err.message));
+      require('./src/services/bi/katalog').registrySenkron(pool)
+        .catch((err) => console.warn('[bi] katalog senkron:', err.message));
     }
     // Demo firma + örnek veri (veri silmez) — yalnız SEED_DEMO_DATA=1; canlıda kapalı.
     if (process.env.NODE_ENV !== 'test' && isDemoSeedEnabled()) {

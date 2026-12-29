@@ -7996,3 +7996,19 @@ html #viewScreen.screen-view:not(.filter-docked) {
 /* Onay kutusu süzgeci: etiket ("Açık") dar sütunda harf harf kırılmaz */
 .filter-field--check .filter-check { white-space: nowrap; flex-wrap: nowrap; min-width: 0; }
 .filter-field--check .filter-check span { white-space: nowrap; }
+
+/* BI pano */
+#viewBi.bi-view:not([hidden]) {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  height: 100%;
+}
+.bi-pano-root { min-height: 0; overflow: auto; padding: 0.6rem 0.8rem 1rem; }
+.bi-status { font-size: 0.82rem; color: var(--muted, #5b6b7a); margin-bottom: 0.5rem; }
+.bi-portlet { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--line, #dfe6ef); border-radius: 8px; overflow: hidden; }
+.bi-portlet-head { padding: 0.4rem 0.65rem; border-bottom: 1px solid var(--line, #dfe6ef); font-size: 0.86rem; }
+.bi-portlet-body { flex: 1; min-height: 0; padding: 0.35rem; }
+.bi-chart { width: 100%; height: 100%; min-height: 180px; }
+.bi-empty { padding: 0.75rem; color: #8a4b08; font-size: 0.85rem; }
+.grid-stack-item-content { inset: 4px; }
