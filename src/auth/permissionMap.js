@@ -77,7 +77,7 @@ const MODULE_SCREENS = {
     'mali-yillar', 'muhasebe-donemleri', 'fiyat-listeleri', 'muhasebe-belgeleri',
     'fatura-kontrolleri', 'finans-banka-hesaplari', 'finans-kasa-hesaplari',
     'finans-nakit-hareketleri', 'banka-mutabakat', 'finans-yaslandirma', 'finans-yaslandirma-detay', 'sabit-kiymetler',
-    'gl-butceler', 'mizan', 'finans-yevmiye', 'finans-bilanco', 'finans-gelir-tablosu', 'kokpit',
+    'gl-butceler', 'mizan', 'finans-yevmiye', 'finans-bilanco', 'finans-gelir-tablosu', 'kokpit', 'bi-pano',
     'vergi-kodlari',
     'rapor-buyuk-defter', 'rapor-nakit-akis', 'rapor-kasa-banka', 'rapor-kdv', 'rapor-butce-gerceklesen',
     'rapor-kur-degerleme', 'rapor-maliyet-merkezi', 'rapor-gr-ir', 'rapor-donem-kapanis',
@@ -364,6 +364,7 @@ const ROUTE_POLICIES = [
   { prefix: '/mizan', screens: ['mizan'] },
   { prefix: '/finans-raporlar', screens: ['finans-yevmiye', 'finans-bilanco', 'finans-gelir-tablosu', 'mizan'] },
   { prefix: '/kokpit', screens: ['kokpit'] },
+  { prefix: '/bi', screens: ['bi-pano'] },
 
   // CRM
   { prefix: '/crm-adaylar', screens: ['crm-adaylar'], read: 'auth' },

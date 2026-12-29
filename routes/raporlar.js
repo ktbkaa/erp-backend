@@ -15,7 +15,11 @@ router.get('/:kod', async (req, res) => {
   try {
     const tanim = KATALOG[req.params.kod];
     if (!tanim) return res.status(404).json({ hata: 'Rapor bulunamadı.', kod: 'RAPOR_YOK' });
-    const rows = await tanim.calistir(pool, ctx(req));
+    const c = ctx(req);
+    if (!c.firmaId) {
+      return res.status(400).json({ hata: 'Rapor için firma seçilmelidir.', kod: 'FIRMA_SECILMEDI' });
+    }
+    const rows = await tanim.calistir(pool, c);
     res.json(rows);
   } catch (err) {
     sendRouteError(res, err);

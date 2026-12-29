@@ -40,6 +40,8 @@
   <link rel="stylesheet" href="/styles-modern.css?v=20261227raporlar-menu" />
   <link rel="stylesheet" href="/styles-steel.css?v=20261125menu-okunakli" />
   <link rel="stylesheet" href="/styles-cards.css?v=20261125menu-okunakli" />
+  <link rel="stylesheet" href="/vendor/gridstack.min.css" />
+  <link rel="stylesheet" href="/vendor/tabulator.min.css" />
   <script>
     (function () {
       try {
@@ -430,6 +432,11 @@
           </div>
         </section>
 
+        <section id="viewBi" class="view bi-view" hidden>
+          <div class="screen-banner" id="biBanner">BI Pano</div>
+          <div class="bi-pano-root" id="biPanoRoot"></div>
+        </section>
+
         <section id="viewSysUpdate" class="view sys-update-view" hidden>
           <div class="sup-head">
             <div class="sup-head-text">
@@ -645,7 +652,11 @@
   </div>
 
   <script src="/vendor/xlsx.full.min.js"></script>
-  <script src="/app.js?v=20261227rapor-direkt-ac"></script>
+  <script src="/vendor/echarts.min.js"></script>
+  <script src="/vendor/gridstack-all.js"></script>
+  <script src="/vendor/tabulator.min.js"></script>
+  <script src="/bi-pano.js?v=20261229bi3"></script>
+  <script src="/app.js?v=20261229bi3"></script>
   <script>
     // Bağlantı durumu — KTB ERP başlığı üzerine gelince title olarak görünür
     (async function () {
