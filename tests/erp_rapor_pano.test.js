@@ -47,8 +47,21 @@ describe('ERP rapor panoları', () => {
         headers: { 'X-Firma-Id': String(gidaId) },
       });
       const ted = (sa.json.grafikler || []).find((g) => g.id === 'ted');
-      if (sa.status !== 200 || !ted || !(ted.seri || []).some((s) => Number(s.deger) > 0)) {
-        hatalar.push('acik-sa-siparis GIDA tedarikçi kalan grafiği boş');
+      if (sa.status !== 200 || !ted || !Array.isArray(ted.seri)) {
+        hatalar.push('acik-sa-siparis GIDA tedarikçi kalan grafiği yok');
+      } else {
+        const kalan = await pool.query(
+          `SELECT COALESCE(SUM(GREATEST(COALESCE(l.quantity,0)-COALESCE(l.received_quantity,0),0)),0)::numeric AS kalan
+             FROM purchase_orders s
+             JOIN purchase_order_lines l ON l.purchase_order_id = s.id
+            WHERE COALESCE(s.is_deleted,FALSE)=FALSE
+              AND s.status NOT IN ('Iptal','İptal','Kapali','Tamamlandi')
+              AND s.company_id = $1`,
+          [gidaId],
+        );
+        if (Number(kalan.rows[0].kalan) > 0 && !(ted.seri || []).some((s) => Number(s.deger) > 0)) {
+          hatalar.push('acik-sa-siparis GIDA tedarikçi kalan grafiği boş');
+        }
       }
     }
     assert.deepEqual(hatalar, []);
