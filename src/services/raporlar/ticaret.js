@@ -96,6 +96,43 @@ async function faturalanacakIrsaliye(pool, c) {
   return r.rows;
 }
 
+async function satisKalemleri(pool, c) {
+  const { baslangic, bitis } = period(c);
+  const p = [baslangic, bitis];
+  let sql = `SELECT f.invoice_date, f.invoice_no, f.sales_rep, f.region,
+            c.partner_code, c.partner_name, st.item_code, st.item_name,
+            l.line_no, l.quantity, l.unit_price, l.vat_rate,
+            COALESCE(l.amount_ex_tax, l.total_amount, 0) AS tutar,
+            l.unit_cost
+       FROM invoices f
+       JOIN invoice_lines l ON l.invoice_id = f.id
+       LEFT JOIN partners c ON c.id = f.partner_id
+       LEFT JOIN items st ON st.id = l.item_id
+      WHERE COALESCE(f.status,'') NOT IN ('Iptal','İptal','Taslak')
+        AND f.invoice_type = 'Satis'
+        AND f.invoice_date BETWEEN $1::date AND $2::date`;
+  sql += firmaAnd(c, 'f.company_id', p);
+  if (c.q.partner_code) {
+    p.push(String(c.q.partner_code));
+    sql += ` AND c.partner_code = $${p.length}`;
+  }
+  if (c.q.item_code) {
+    p.push(String(c.q.item_code));
+    sql += ` AND st.item_code = $${p.length}`;
+  }
+  if (c.q.sales_rep) {
+    p.push(`%${c.q.sales_rep}%`);
+    sql += ` AND f.sales_rep ILIKE $${p.length}`;
+  }
+  if (c.q.region) {
+    p.push(`%${c.q.region}%`);
+    sql += ` AND f.region ILIKE $${p.length}`;
+  }
+  sql += ` ORDER BY f.invoice_date, f.invoice_no, l.line_no ${c.limitSql()}`;
+  const r = await pool.query(sql, p);
+  return r.rows;
+}
+
 async function satisAnaliz(pool, c) {
   const { baslangic, bitis } = period(c);
   const p = [baslangic, bitis];
@@ -374,7 +411,7 @@ async function tedarikciDegerlendirme(pool, c) {
 }
 
 module.exports = {
-  acikSatisSiparis, sevkGeciken, faturalanacakIrsaliye, satisAnaliz, satisIade, teklifDonusum,
+  acikSatisSiparis, sevkGeciken, faturalanacakIrsaliye, satisAnaliz, satisKalemleri, satisIade, teklifDonusum,
   satisKarlilik, acikSaSiparis, gecikenSaTeslim, acikSaTalep, faturasizMalKabul,
   saTeklifKarsilastirma, saAnaliz, tedarikciDegerlendirme,
 };

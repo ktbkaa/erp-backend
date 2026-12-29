@@ -1396,9 +1396,16 @@ body:not(.doc-tabs-open) .doc-tabs-dock {
 .screen-view > .screen-banner,
 .screen-view > .action-bar,
 .screen-view > #filterPaneHome,
-.screen-view > .filter-pane-home {
-  /* Filtre/aksiyon satırı liste tarafından ezilmesin */
+.screen-view > .filter-pane-home,
+.screen-view > #raporPano {
+  /* Filtre/aksiyon/pano satırı liste tarafından ezilmesin */
   min-height: min-content;
+}
+#viewScreen.screen-view:has(#raporPano:not([hidden])) {
+  grid-template-rows: auto auto minmax(min-content, auto) auto minmax(16rem, 1fr);
+}
+#viewScreen.screen-view.filter-docked:has(#raporPano:not([hidden])) {
+  grid-template-rows: auto auto auto minmax(16rem, 1fr);
 }
 .filter-pane-home {
   overflow: visible;
@@ -3078,6 +3085,12 @@ tr.selected td { background: var(--accent-soft); }
     height: 100%;
     min-height: 0;
     overflow-y: auto;
+  }
+  #viewScreen.screen-view:has(#raporPano:not([hidden])) {
+    grid-template-rows: auto auto minmax(min-content, auto) auto minmax(14rem, 1fr);
+  }
+  #viewScreen.screen-view.filter-docked:has(#raporPano:not([hidden])) {
+    grid-template-rows: auto auto auto minmax(14rem, 1fr);
   }
   .form-split { grid-template-rows: minmax(160px, 28%) 1fr; }
   .form-tabs-layout {
@@ -6925,6 +6938,12 @@ body.sidebar-resizing iframe {
   #viewScreen.screen-view.filter-docked {
     grid-template-rows: auto auto minmax(8rem, 1fr);
   }
+  #viewScreen.screen-view:has(#raporPano:not([hidden])) {
+    grid-template-rows: auto auto minmax(min-content, auto) auto minmax(8rem, 1fr);
+  }
+  #viewScreen.screen-view.filter-docked:has(#raporPano:not([hidden])) {
+    grid-template-rows: auto auto auto minmax(8rem, 1fr);
+  }
   .screen-banner {
     margin: 0.4rem 0.65rem 0;
     padding: 0.4rem 0.75rem !important;
@@ -6982,6 +7001,12 @@ body.sidebar-resizing iframe {
   }
   #viewScreen.screen-view.filter-docked {
     grid-template-rows: auto minmax(5rem, 1fr);
+  }
+  #viewScreen.screen-view:has(#raporPano:not([hidden])) {
+    grid-template-rows: auto minmax(min-content, auto) auto minmax(5rem, 1fr);
+  }
+  #viewScreen.screen-view.filter-docked:has(#raporPano:not([hidden])) {
+    grid-template-rows: auto auto minmax(5rem, 1fr);
   }
   .filter-pane {
     max-height: min(30vh, 10rem);
@@ -8012,3 +8037,128 @@ html #viewScreen.screen-view:not(.filter-docked) {
 .bi-chart { width: 100%; height: 100%; min-height: 180px; }
 .bi-empty { padding: 0.75rem; color: #8a4b08; font-size: 0.85rem; }
 .grid-stack-item-content { inset: 4px; }
+
+/* Ana rapor panosu: KPI, grafikler, özet listeler */
+.rapor-pano {
+  margin: 0.65rem 0.85rem 0;
+  padding: 12px 14px 14px;
+  min-height: min-content;
+  overflow: visible;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+}
+.rapor-pano[hidden] { display: none !important; }
+.rapor-pano-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+.rapor-pano-head h2 { margin: 0; font-size: 15px; color: var(--ink); }
+.rapor-pano-not { margin: 0; font-size: 12px; color: var(--muted); }
+.rapor-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.rapor-kpi {
+  background: var(--surface-1, var(--panel));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.rapor-kpi span { display: block; font-size: 11px; color: var(--muted); }
+.rapor-kpi strong { display: block; margin-top: 2px; font-size: 16px; color: var(--ink); }
+.rapor-grafik-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.rapor-grafik {
+  background: var(--surface-1, var(--panel));
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px 10px;
+  min-height: 160px;
+}
+.rapor-grafik h3 { margin: 0 0 8px; font-size: 12px; color: var(--ink); }
+.rapor-cubuk-satir {
+  display: grid;
+  grid-template-columns: minmax(64px, 28%) 1fr auto;
+  gap: 6px;
+  align-items: center;
+  margin: 0 0 5px;
+  font-size: 11px;
+}
+.rapor-cubuk-ad { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rapor-cubuk-iz {
+  display: block;
+  height: 8px;
+  background: var(--surface-2, #e8edf3);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.rapor-cubuk-iz > i {
+  display: block;
+  height: 100%;
+  background: #3b82c4;
+  border-radius: 99px;
+}
+.rapor-cubuk-deger { color: var(--ink); font-variant-numeric: tabular-nums; }
+.rapor-pasta-wrap { display: flex; gap: 10px; align-items: center; }
+.rapor-pasta {
+  width: 92px;
+  height: 92px;
+  border-radius: 50%;
+  flex: 0 0 92px;
+  border: 1px solid var(--line);
+}
+.rapor-pasta-lejant { list-style: none; margin: 0; padding: 0; font-size: 11px; color: var(--ink); }
+.rapor-pasta-lejant li { display: flex; gap: 6px; align-items: center; margin: 0 0 3px; }
+.rapor-pasta-lejant i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.rapor-cizgi { width: 100%; height: 120px; display: block; }
+.rapor-cizgi polyline { fill: none; stroke: #3b82c4; stroke-width: 2; }
+.rapor-cizgi circle { fill: #3b82c4; }
+.rapor-cizgi text { fill: var(--muted); font-size: 9px; }
+.rapor-ozet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 10px;
+}
+.rapor-ozet {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  overflow: auto;
+  max-height: 220px;
+  background: var(--surface-1, var(--panel));
+}
+.rapor-ozet h3 { margin: 0; padding: 8px 10px; font-size: 12px; color: var(--ink); border-bottom: 1px solid var(--line); }
+.rapor-ozet table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.rapor-ozet th, .rapor-ozet td { padding: 4px 8px; text-align: left; color: var(--ink); border-bottom: 1px solid var(--line); }
+.rapor-ozet th { color: var(--muted); font-weight: 600; }
+.rapor-bos { margin: 0; font-size: 12px; color: var(--muted); }
+html[data-appearance="dark"] .rapor-cubuk-iz { background: #2c3144; }
+html[data-appearance="dark"] .rapor-cubuk-iz > i { background: #7eb0e0; }
+html[data-appearance="dark"] .rapor-cizgi polyline { stroke: #7eb0e0; }
+html[data-appearance="dark"] .rapor-cizgi circle { fill: #7eb0e0; }
+html[data-appearance="dark"] .rapor-kpi,
+html[data-appearance="dark"] .rapor-grafik,
+html[data-appearance="dark"] .rapor-ozet { background: #252836; }
+
+/* Pano görünürken liste satırının üstüne binmesin: banner | aksiyon | süzgeç | pano | liste */
+html #viewScreen.screen-view:not(.filter-docked):has(#raporPano:not([hidden])) {
+  grid-template-rows: auto max-content max-content minmax(min-content, auto) minmax(12rem, 1fr) !important;
+}
+html #viewScreen.screen-view.filter-docked:has(#raporPano:not([hidden])) {
+  grid-template-rows: auto auto minmax(min-content, auto) minmax(8rem, 1fr) !important;
+}
+@media (max-height: 560px) {
+  html #viewScreen.screen-view:not(.filter-docked):has(#raporPano:not([hidden])) {
+    grid-template-rows: auto max-content max-content minmax(min-content, auto) minmax(8rem, 1fr) !important;
+  }
+}
