@@ -53,6 +53,16 @@ async function tarihliEnvanter(pool, c) {
 async function stokDegerleme(pool, c) {
   const p = [];
   const firma = firmaAnd(c, 'b.company_id', p);
+  let depo = '';
+  if (c.q.warehouse_code) {
+    p.push(String(c.q.warehouse_code));
+    depo = ` AND d.warehouse_code = $${p.length}`;
+  }
+  let stok = '';
+  if (c.q.item_code) {
+    p.push(String(c.q.item_code));
+    stok = ` AND st.item_code = $${p.length}`;
+  }
   const r = await pool.query(
     `SELECT d.warehouse_code, st.item_code, st.item_name, p.lot_no, b.stock_status,
             b.quantity, b.avg_unit_cost, b.total_cost, st.last_cost,
@@ -63,7 +73,7 @@ async function stokDegerleme(pool, c) {
        JOIN items st ON st.id = b.item_id
        JOIN warehouses d ON d.id = b.warehouse_id
        LEFT JOIN item_lots p ON p.id = b.lot_id
-      WHERE b.quantity <> 0 ${firma}
+      WHERE b.quantity <> 0 ${firma} ${depo} ${stok}
       ORDER BY d.warehouse_code, st.item_code
       ${c.limitSql()}`,
     p,

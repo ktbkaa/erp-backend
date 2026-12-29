@@ -1545,6 +1545,7 @@ const MODULES = [
       },
       {
         id: 'rapor-cari-bakiye',
+        pano: true,
         noDetail: true,
         title: 'Cari Bakiye Listesi',
         endpoint: '/raporlar/cari-bakiye',
@@ -2053,6 +2054,8 @@ const MODULES = [
       },
       {
         id: 'depo-bakiye',
+        pano: true,
+        panoKod: 'depo-bakiye',
         noDetail: true,
         techId: 'INV-BAL-SCR-001',
         businessNameEn: 'WarehouseBalanceScreen',
@@ -2740,6 +2743,8 @@ const MODULES = [
       },
       {
         id: 'stok-maliyetlendirme',
+        pano: true,
+        panoKod: 'stok-maliyetlendirme',
         techId: 'INV-COST-RUN-SCR-001',
         businessNameEn: 'PeriodicCostingScreen',
         title: 'Dönemsel Maliyet & Muhasebeleştirme',
@@ -2778,6 +2783,8 @@ const MODULES = [
       },
       {
         id: 'stok-maliyet-izleme',
+        pano: true,
+        panoKod: 'stok-maliyet-izleme',
         techId: 'INV-COST-TRK-SCR-001',
         businessNameEn: 'StockCostTrackingScreen',
         title: 'Stok Maliyet İzleme',
@@ -2806,6 +2813,7 @@ const MODULES = [
       },
       {
         id: 'rapor-tarihli-envanter',
+        pano: true,
         noDetail: true,
         title: 'Tarihli Envanter',
         endpoint: '/raporlar/tarihli-envanter',
@@ -2818,6 +2826,7 @@ const MODULES = [
       },
       {
         id: 'rapor-stok-degerleme',
+        pano: true,
         noDetail: true,
         title: 'Stok Değerleme',
         endpoint: '/raporlar/stok-degerleme',
@@ -2825,11 +2834,15 @@ const MODULES = [
         readOnly: true,
         listActions: [],
 
-        filters: [],
+        filters: [
+          { key: 'warehouse_code', label: 'Depo kodu', queryParam: true },
+          { key: 'item_code', label: 'Stok kodu', queryParam: true },
+        ],
         columns: [{ key: 'warehouse_code', label: 'Depo', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'item_name', label: 'Ad' }, { key: 'quantity', label: 'Miktar' }, { key: 'avg_unit_cost', label: 'Ort. birim' }, { key: 'last_cost', label: 'Son maliyet' }, { key: 'tutar', label: 'Tutar' }, { key: 'maliyet_kaynak', label: 'Kaynak' }],
       },
       {
         id: 'rapor-stok-yaslandirma',
+        pano: true,
         noDetail: true,
         title: 'Stok Yaşlandırma',
         endpoint: '/raporlar/stok-yaslandirma',
@@ -2878,6 +2891,7 @@ const MODULES = [
       },
       {
         id: 'rapor-abc',
+        pano: true,
         noDetail: true,
         title: 'ABC',
         endpoint: '/raporlar/abc',
@@ -3514,6 +3528,7 @@ const MODULES = [
       },
       {
         id: 'rapor-acik-sa-siparis',
+        pano: true,
         noDetail: true,
         title: 'Açık Satınalma Siparişi',
         endpoint: '/raporlar/acik-sa-siparis',
@@ -3574,6 +3589,7 @@ const MODULES = [
       },
       {
         id: 'rapor-sa-analiz',
+        pano: true,
         noDetail: true,
         title: 'Satınalma Analizi',
         endpoint: '/raporlar/sa-analiz',
@@ -3630,7 +3646,7 @@ const MODULES = [
       {
         id: 'raporlar',
         title: 'Raporlar',
-        screenIds: ['rapor-acik-satis-siparis', 'rapor-sevk-geciken', 'rapor-faturalanacak-irsaliye', 'rapor-satis-analiz', 'rapor-satis-iade', 'rapor-teklif-donusum', 'rapor-satis-karlilik'],
+        screenIds: ['rapor-acik-satis-siparis', 'rapor-sevk-geciken', 'rapor-faturalanacak-irsaliye', 'rapor-satis-analiz', 'rapor-satis-kalemleri', 'rapor-satis-iade', 'rapor-teklif-donusum', 'rapor-satis-karlilik'],
       }
     ],
     screens: [
@@ -4484,6 +4500,7 @@ const MODULES = [
       },
       {
         id: 'rapor-satis-analiz',
+        pano: true,
         noDetail: true,
         title: 'Satış Analizi',
         endpoint: '/raporlar/satis-analiz',
@@ -4493,6 +4510,25 @@ const MODULES = [
 
         filters: [{ key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true }, { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true }],
         columns: [{ key: 'invoice_date', label: 'Tarih' }, { key: 'invoice_no', label: 'Fatura', mono: true }, { key: 'partner_code', label: 'Cari', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'sales_rep', label: 'Temsilci' }, { key: 'region', label: 'Bölge' }, { key: 'quantity', label: 'Miktar' }, { key: 'tutar', label: 'Tutar' }],
+      },
+      {
+        id: 'rapor-satis-kalemleri',
+        noDetail: true,
+        pano: true,
+        title: 'Satış Kalemleri',
+        endpoint: '/raporlar/satis-kalemleri',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        filters: [
+          { key: 'baslangic', label: 'Başlangıç', type: 'date', queryParam: true },
+          { key: 'bitis', label: 'Bitiş', type: 'date', queryParam: true },
+          { key: 'partner_code', label: 'Cari kod', queryParam: true },
+          { key: 'item_code', label: 'Stok kod', queryParam: true },
+          { key: 'sales_rep', label: 'Temsilci', queryParam: true },
+          { key: 'region', label: 'Bölge', queryParam: true },
+        ],
+        columns: [{ key: 'invoice_date', label: 'Tarih' }, { key: 'invoice_no', label: 'Fatura', mono: true }, { key: 'line_no', label: 'Satır' }, { key: 'partner_code', label: 'Cari', mono: true }, { key: 'item_code', label: 'Stok', mono: true }, { key: 'sales_rep', label: 'Temsilci' }, { key: 'region', label: 'Bölge' }, { key: 'quantity', label: 'Miktar' }, { key: 'unit_price', label: 'Birim fiyat' }, { key: 'tutar', label: 'Tutar' }],
       },
       {
         id: 'rapor-satis-iade',
@@ -4520,6 +4556,7 @@ const MODULES = [
       },
       {
         id: 'rapor-satis-karlilik',
+        pano: true,
         noDetail: true,
         title: 'Satış Kârlılığı',
         endpoint: '/raporlar/satis-karlilik',
@@ -6828,6 +6865,7 @@ const MODULES = [
 ,,
       {
         id: 'rapor-isemri-ilerleme',
+        pano: true,
         noDetail: true,
         title: 'İş Emri İlerleme',
         endpoint: '/raporlar/isemri-ilerleme',
@@ -6852,6 +6890,7 @@ const MODULES = [
       },
       {
         id: 'rapor-uretim-maliyet-sapma',
+        pano: true,
         noDetail: true,
         title: 'Üretim Maliyet Sapması',
         endpoint: '/raporlar/uretim-maliyet-sapma',
@@ -6864,6 +6903,7 @@ const MODULES = [
       },
       {
         id: 'rapor-fire-verim',
+        pano: true,
         noDetail: true,
         title: 'Fire ve Verim',
         endpoint: '/raporlar/fire-verim',
@@ -6900,6 +6940,7 @@ const MODULES = [
       },
       {
         id: 'rapor-wip',
+        pano: true,
         noDetail: true,
         title: 'WIP',
         endpoint: '/raporlar/wip',
@@ -7342,7 +7383,7 @@ const MODULES = [
       {
         id: 'raporlar',
         title: 'Raporlar',
-        screenIds: ['rapor-buyuk-defter', 'rapor-nakit-akis', 'rapor-kasa-banka', 'rapor-kdv', 'rapor-butce-gerceklesen', 'rapor-kur-degerleme', 'rapor-maliyet-merkezi', 'rapor-gr-ir', 'rapor-donem-kapanis', 'rapor-kiymet-envanter', 'rapor-amortisman', 'rapor-kiymet-tarihce', 'rapor-yonetim-pano'],
+        screenIds: ['rapor-buyuk-defter', 'rapor-nakit-akis', 'rapor-kasa-banka', 'rapor-kdv', 'rapor-butce-gerceklesen', 'rapor-butce-bolumleri', 'rapor-kur-degerleme', 'rapor-maliyet-merkezi', 'rapor-gr-ir', 'rapor-donem-kapanis', 'rapor-kiymet-envanter', 'rapor-amortisman', 'rapor-kiymet-tarihce', 'rapor-yonetim-pano'],
       }
     ],
     screens: [
@@ -7869,6 +7910,8 @@ const MODULES = [
       },
       {
         id: 'finans-yaslandirma',
+        pano: true,
+        panoKod: 'finans-yaslandirma',
         noDetail: true,
         techId: 'FIN-AGING-RPT-001',
         businessNameEn: 'ReceivablesPayablesAgingReport',
@@ -8025,6 +8068,8 @@ const MODULES = [
       },
       {
         id: 'mizan',
+        pano: true,
+        panoKod: 'mizan',
         noDetail: true,
         techId: 'FIN-TB-RPT-001',
         businessNameEn: 'TrialBalanceReport',
@@ -8234,6 +8279,7 @@ const MODULES = [
       },
       {
         id: 'rapor-kasa-banka',
+        pano: true,
         noDetail: true,
         title: 'Kasa ve Banka Pozisyonu',
         endpoint: '/raporlar/kasa-banka',
@@ -8246,6 +8292,7 @@ const MODULES = [
       },
       {
         id: 'rapor-kdv',
+        pano: true,
         noDetail: true,
         title: 'KDV Dökümü',
         endpoint: '/raporlar/kdv',
@@ -8258,6 +8305,7 @@ const MODULES = [
       },
       {
         id: 'rapor-butce-gerceklesen',
+        pano: true,
         noDetail: true,
         title: 'Bütçe / Gerçekleşen',
         endpoint: '/raporlar/butce-gerceklesen',
@@ -8267,6 +8315,19 @@ const MODULES = [
 
         filters: [{ key: 'fiscal_year', label: 'Yıl', queryParam: true }],
         columns: [{ key: 'budget_code', label: 'Bütçe', mono: true }, { key: 'fiscal_year', label: 'Yıl' }, { key: 'account_code', label: 'Hesap', mono: true }, { key: 'account_name', label: 'Ad' }, { key: 'budget_amount', label: 'Bütçe' }, { key: 'actual_net', label: 'Gerçekleşen' }, { key: 'variance', label: 'Sapma' }],
+      },
+      {
+        id: 'rapor-butce-bolumleri',
+        noDetail: true,
+        pano: true,
+        title: 'Bütçe Bölümleri',
+        endpoint: '/raporlar/butce-bolumleri',
+        crud: false,
+        readOnly: true,
+        listActions: [],
+        banner: 'Bölüm, hesap sınıfı veya hesap kodunun ilk hanesidir.',
+        filters: [{ key: 'fiscal_year', label: 'Yıl', queryParam: true }],
+        columns: [{ key: 'bolum', label: 'Sınıf', mono: true }, { key: 'bolum_adi', label: 'Bölüm' }, { key: 'period_no', label: 'Dönem' }, { key: 'budget_amount', label: 'Bütçe' }, { key: 'actual_net', label: 'Gerçekleşen' }, { key: 'variance', label: 'Sapma' }],
       },
       {
         id: 'rapor-kur-degerleme',
@@ -8282,6 +8343,7 @@ const MODULES = [
       },
       {
         id: 'rapor-maliyet-merkezi',
+        pano: true,
         noDetail: true,
         title: 'Maliyet Merkezi Dökümü',
         endpoint: '/raporlar/maliyet-merkezi',
@@ -8354,6 +8416,7 @@ const MODULES = [
       },
       {
         id: 'rapor-yonetim-pano',
+        pano: true,
         noDetail: true,
         title: 'Yönetim Panosu',
         endpoint: '/raporlar/yonetim-pano',
@@ -8807,6 +8870,7 @@ const MODULES = [
       },
       {
         id: 'rapor-crm-huni',
+        pano: true,
         noDetail: true,
         title: 'CRM Satış Hunisi',
         endpoint: '/raporlar/crm-huni',
@@ -8819,6 +8883,7 @@ const MODULES = [
       },
       {
         id: 'rapor-crm-kazanilan',
+        pano: true,
         noDetail: true,
         title: 'Kazanılan ve Kaybedilen Fırsat',
         endpoint: '/raporlar/crm-kazanilan',
@@ -8831,6 +8896,7 @@ const MODULES = [
       },
       {
         id: 'rapor-crm-faaliyet-gecikme',
+        pano: true,
         noDetail: true,
         title: 'CRM Faaliyet Gecikmesi',
         endpoint: '/raporlar/crm-faaliyet-gecikme',
@@ -15090,6 +15156,7 @@ async function refreshOpenListSilently(msg = {}) {
     if (msg.id != null && msg.screenId === screen.id) state.selectedId = msg.id;
     _erpListStale = false;
     refreshListBodyFromColFilters(screen);
+    await loadRaporPano(screen);
     if (state.selectedId != null) {
       const tr = document.querySelector(`#dataBody tr[data-id="${CSS.escape(String(state.selectedId))}"]`);
       if (tr && typeof tr.scrollIntoView === 'function') tr.scrollIntoView({ block: 'nearest' });
@@ -16371,6 +16438,7 @@ function showView(name) {
   }
 
   // Liste dışına çıkınca yan filtreyi menüye geri ver
+  if (name !== 'screen' && typeof gizleRaporPano === 'function') gizleRaporPano();
   if (name !== 'screen' && typeof undockFiltersFromSidebar === 'function') {
     undockFiltersFromSidebar();
   }
@@ -20077,6 +20145,167 @@ async function openLicenseStatusDialog() {
   });
 }
 
+const RAPOR_PANO_RENK = ['#3b82c4', '#2f9e6b', '#d0892b', '#c4506a', '#6b5cad', '#2a9aa8', '#8a6a3b', '#4d6d8a'];
+
+function raporPanoKodu(screen) {
+  if (!screen?.pano) return null;
+  if (screen.panoKod) return screen.panoKod;
+  const ep = String(screen.endpoint || '');
+  if (ep.startsWith('/raporlar/')) return ep.slice('/raporlar/'.length).split('?')[0];
+  return screen.id;
+}
+
+function raporPanoSayi(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return '—';
+  return n.toLocaleString('tr-TR', { maximumFractionDigits: 2 });
+}
+
+function raporPanoHucre(key, val) {
+  if (val == null || val === '') return '';
+  if (typeof val === 'string' && /^\d{4}-\d{2}-\d{2}/.test(val) && typeof formatListDateTime === 'function') {
+    return escapeHtml(formatListDateTime(val));
+  }
+  if (typeof val === 'number' || (typeof val === 'string' && val !== '' && Number.isFinite(Number(val)) && /tutar|miktar|bakiye|deger|adet|yuzde|sapma|borc|alacak|fire|kalan/i.test(key))) {
+    return escapeHtml(raporPanoSayi(val));
+  }
+  return escapeHtml(String(val));
+}
+
+function raporPanoCubuk(seri) {
+  const rows = (seri || []).filter((s) => s && s.ad != null);
+  if (!rows.length) return '<p class="rapor-bos">Grafik için kayıt yok.</p>';
+  const max = Math.max(...rows.map((s) => Math.abs(Number(s.deger) || 0)), 1);
+  return rows.map((s) => {
+    const w = Math.round((Math.abs(Number(s.deger) || 0) / max) * 100);
+    return `<div class="rapor-cubuk-satir"><span class="rapor-cubuk-ad" title="${escapeAttr(s.ad)}">${escapeHtml(s.ad)}</span><span class="rapor-cubuk-iz"><i style="width:${w}%"></i></span><span class="rapor-cubuk-deger">${escapeHtml(raporPanoSayi(s.deger))}</span></div>`;
+  }).join('');
+}
+
+function raporPanoPasta(seri) {
+  const rows = (seri || []).filter((s) => Math.abs(Number(s.deger) || 0) > 0);
+  if (!rows.length) return '<p class="rapor-bos">Grafik için kayıt yok.</p>';
+  const toplam = rows.reduce((a, s) => a + Math.abs(Number(s.deger) || 0), 0) || 1;
+  let acc = 0;
+  const dilim = rows.map((s, i) => {
+    const pay = (Math.abs(Number(s.deger) || 0) / toplam) * 100;
+    const bas = acc;
+    acc += pay;
+    return `${RAPOR_PANO_RENK[i % RAPOR_PANO_RENK.length]} ${bas}% ${acc}%`;
+  }).join(', ');
+  const lejant = rows.map((s, i) => `<li><i style="background:${RAPOR_PANO_RENK[i % RAPOR_PANO_RENK.length]}"></i>${escapeHtml(s.ad)} · ${escapeHtml(raporPanoSayi(s.deger))}</li>`).join('');
+  return `<div class="rapor-pasta-wrap"><div class="rapor-pasta" style="background:conic-gradient(${dilim})"></div><ul class="rapor-pasta-lejant">${lejant}</ul></div>`;
+}
+
+function raporPanoCizgi(seri) {
+  const rows = seri || [];
+  if (!rows.length) return '<p class="rapor-bos">Grafik için kayıt yok.</p>';
+  const w = 280;
+  const h = 120;
+  const pad = 16;
+  const vals = rows.map((s) => Number(s.deger) || 0);
+  const min = Math.min(0, ...vals);
+  const max = Math.max(...vals, 1);
+  const span = max - min || 1;
+  const pts = rows.map((s, i) => {
+    const x = pad + (rows.length === 1 ? (w - pad * 2) / 2 : (i * (w - pad * 2)) / (rows.length - 1));
+    const y = h - pad - ((Number(s.deger) || 0) - min) / span * (h - pad * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const dots = pts.map((p) => {
+    const [x, y] = p.split(',');
+    return `<circle cx="${x}" cy="${y}" r="2.5"></circle>`;
+  }).join('');
+  const labels = rows.map((s, i) => {
+    const x = pad + (rows.length === 1 ? (w - pad * 2) / 2 : (i * (w - pad * 2)) / (rows.length - 1));
+    return `<text x="${x.toFixed(1)}" y="${h - 2}" text-anchor="middle">${escapeHtml(String(s.ad).slice(-5))}</text>`;
+  }).join('');
+  return `<svg class="rapor-cizgi" viewBox="0 0 ${w} ${h}" role="img">${dots}<polyline points="${pts.join(' ')}"></polyline>${labels}</svg>`;
+}
+
+function raporPanoGrafikHtml(g) {
+  let govde = '';
+  if (g.tip === 'pasta') govde = raporPanoPasta(g.seri);
+  else if (g.tip === 'cizgi') govde = raporPanoCizgi(g.seri);
+  else govde = raporPanoCubuk(g.seri);
+  return `<article class="rapor-grafik" data-grafik="${escapeAttr(g.id || '')}"><h3>${escapeHtml(g.baslik || 'Grafik')}</h3>${govde}</article>`;
+}
+
+function raporPanoListeHtml(lst) {
+  const cols = lst.kolonlar || [];
+  const rows = lst.satirlar || [];
+  const head = cols.map((c) => `<th>${escapeHtml(c.label || c.key)}</th>`).join('');
+  const body = rows.length
+    ? rows.map((r) => `<tr>${cols.map((c) => `<td>${raporPanoHucre(c.key, r[c.key])}</td>`).join('')}</tr>`).join('')
+    : `<tr><td colspan="${cols.length || 1}">Kayıt yok.</td></tr>`;
+  return `<section class="rapor-ozet" data-liste="${escapeAttr(lst.id || '')}"><h3>${escapeHtml(lst.baslik || 'Liste')}</h3><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></section>`;
+}
+
+function gizleRaporPano() {
+  const el = $('#raporPano');
+  if (!el) return;
+  el.hidden = true;
+  el.innerHTML = '';
+}
+
+function renderRaporPano(pano) {
+  const el = $('#raporPano');
+  if (!el) return;
+  if (!pano) {
+    gizleRaporPano();
+    return;
+  }
+  const kpis = (pano.kpis || []).map((k) => {
+    let goster = k.deger;
+    if (typeof k.deger === 'string' && /^\d{4}-\d{2}-\d{2}/.test(k.deger) && typeof formatListDateTime === 'function') {
+      goster = formatListDateTime(k.deger);
+    } else {
+      goster = raporPanoSayi(k.deger);
+    }
+    const birim = k.birim ? ` ${k.birim}` : '';
+    return `<div class="rapor-kpi"><span>${escapeHtml(k.etiket || '')}</span><strong>${escapeHtml(String(goster))}${escapeHtml(birim)}</strong></div>`;
+  }).join('');
+  const grafikler = (pano.grafikler || []).map(raporPanoGrafikHtml).join('');
+  const listeler = (pano.listeler || []).map(raporPanoListeHtml).join('');
+  el.hidden = false;
+  el.innerHTML = `<div class="rapor-pano-head"><h2>${escapeHtml(pano.baslik || 'Rapor panosu')}</h2>${pano.not ? `<p class="rapor-pano-not">${escapeHtml(pano.not)}</p>` : ''}</div>
+    <div class="rapor-kpi-grid">${kpis || '<p class="rapor-bos">Gösterge yok.</p>'}</div>
+    <div class="rapor-grafik-grid">${grafikler}</div>
+    <div class="rapor-ozet-grid">${listeler}</div>`;
+}
+
+function buildPanoEndpoint(screen) {
+  const kod = raporPanoKodu(screen);
+  if (!kod) return null;
+  const listUrl = buildListEndpoint(screen);
+  const qs = listUrl.includes('?') ? listUrl.slice(listUrl.indexOf('?')) : '';
+  return `/raporlar/${encodeURIComponent(kod)}/pano${qs}`;
+}
+
+async function loadRaporPano(screen) {
+  if (!screen?.pano) {
+    gizleRaporPano();
+    return;
+  }
+  const url = buildPanoEndpoint(screen);
+  const el = $('#raporPano');
+  if (el) {
+    el.hidden = false;
+    el.innerHTML = '<p class="rapor-bos">Pano yükleniyor…</p>';
+  }
+  try {
+    const data = await api(url);
+    if (state.screenId !== screen.id) return;
+    renderRaporPano(data);
+  } catch (err) {
+    if (state.screenId !== screen.id) return;
+    if (el) {
+      el.hidden = false;
+      el.innerHTML = `<p class="rapor-bos">${escapeHtml(err.message || 'Pano yüklenemedi')}</p>`;
+    }
+  }
+}
+
 function renderList(screen) {
   const head = $('#dataHead');
   const body = $('#dataBody');
@@ -20919,6 +21148,7 @@ async function openScreen(id, opts = {}) {
       state.ganttMeta = data;
     }
     renderList(screen);
+    await loadRaporPano(screen);
     if (screen.visualGantt) renderVisualGantt(screen, state.rows, state.ganttMeta || data);
     else clearVisualGantt();
     renderTabBar();
@@ -20946,6 +21176,7 @@ async function openScreen(id, opts = {}) {
     $('#dataBody').innerHTML = `<tr class="empty-row"><td colspan="${cols.length || 1}">${msg}</td></tr>`;
     $('#listMeta').textContent = 'Hata';
     updateActionButtons(screen);
+    gizleRaporPano();
     clearVisualGantt();
   }
 }
@@ -32686,6 +32917,7 @@ function bindEvents() {
         state.filtered = applyFilters(state.rows, screen);
         state.selectedId = null;
         renderList(screen);
+        await loadRaporPano(screen);
         if (screen.visualGantt) {
           state.ganttMeta = data && typeof data === 'object' && !Array.isArray(data) ? data : null;
           renderVisualGantt(screen, state.rows, state.ganttMeta || data);
@@ -32729,6 +32961,7 @@ function bindEvents() {
     state.filtered = applyFilters(state.rows, screen);
     state.selectedId = null;
     renderList(screen);
+    await loadRaporPano(screen);
   });
 
   $('#btnClearFilter').addEventListener('click', async () => {
@@ -32748,6 +32981,7 @@ function bindEvents() {
     state.listPage = 1;
     state.selectedId = null;
     renderList(screen);
+    await loadRaporPano(screen);
   });
 
   $('#btnFormCancel').addEventListener('click', (e) => {

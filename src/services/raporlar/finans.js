@@ -336,6 +336,58 @@ async function butceGerceklesen(pool, c) {
   return r.rows;
 }
 
+async function butceBolumleri(pool, c) {
+  const p = [];
+  let firma = '';
+  if (c.firmaId) {
+    p.push(c.firmaId);
+    firma = ` AND b.company_id = $1`;
+  }
+  let yil = '';
+  if (c.q.fiscal_year) {
+    p.push(Number(c.q.fiscal_year));
+    yil = ` AND b.fiscal_year = $${p.length}`;
+  }
+  const r = await pool.query(
+    `SELECT COALESCE(NULLIF(h.account_class,''), LEFT(COALESCE(l.account_code,''),1), '?') AS bolum,
+            CASE COALESCE(NULLIF(h.account_class,''), LEFT(COALESCE(l.account_code,''),1), '?')
+              WHEN '1' THEN 'Dönen varlıklar'
+              WHEN '2' THEN 'Duran varlıklar'
+              WHEN '3' THEN 'Kısa vadeli yabancı kaynaklar'
+              WHEN '4' THEN 'Uzun vadeli yabancı kaynaklar'
+              WHEN '5' THEN 'Öz kaynaklar'
+              WHEN '6' THEN 'Gelir tablosu hesapları'
+              WHEN '7' THEN 'Maliyet hesapları'
+              WHEN '8' THEN 'Serbest hesaplar'
+              WHEN '9' THEN 'Nazım hesaplar'
+              ELSE 'Tanımsız bölüm'
+            END AS bolum_adi,
+            COALESCE(l.period_no, 0) AS period_no,
+            SUM(l.budget_amount)::numeric AS budget_amount,
+            COALESCE(SUM(act.actual_net),0)::numeric AS actual_net,
+            COALESCE(SUM(act.actual_net),0)::numeric - SUM(l.budget_amount)::numeric AS variance
+       FROM gl_budgets b
+       JOIN gl_budget_lines l ON l.budget_id = b.id
+       LEFT JOIN gl_accounts h ON h.account_code = l.account_code
+       LEFT JOIN LATERAL (
+         SELECT SUM(jl.debit - jl.credit)::numeric AS actual_net
+           FROM journal_entry_lines jl
+           JOIN journal_entries j ON j.id = jl.document_id
+           JOIN gl_accounts a ON a.id = jl.account_id
+          WHERE j.status IN ('Onayli','Kesin')
+            AND a.account_code = l.account_code
+            AND EXTRACT(YEAR FROM j.document_date) = b.fiscal_year
+            AND (b.company_id IS NULL OR j.company_id = b.company_id OR j.company_id IS NULL)
+       ) act ON TRUE
+      WHERE 1=1 ${firma} ${yil}
+      GROUP BY 1, 2, 3
+      ORDER BY 1, 3
+      ${c.limitSql()}`,
+    p,
+  );
+  return r.rows;
+}
+
 async function kurDegerleme(pool, c) {
   const p = [];
   let firma = '';
@@ -527,6 +579,6 @@ async function kiymetTarihce(pool, c) {
 
 module.exports = {
   buyukDefter, nakitAkis, kasaBanka, cariBakiye, acikKalem, mutabakatMektup, krediRisk,
-  kdvDokum, butceGerceklesen, kurDegerleme, maliyetMerkezi, grIr, donemKapanis,
+  kdvDokum, butceGerceklesen, butceBolumleri, kurDegerleme, maliyetMerkezi, grIr, donemKapanis,
   kiymetEnvanter, amortisman, kiymetTarihce,
 };

@@ -53,7 +53,7 @@ const MODULE_SCREENS = {
     'satis-teklifleri', 'satis-siparisleri', 'sevk-emirleri', 'irsaliye-yonetimi',
     'fatura-yonetimi', 'satis-iade-faturalari',
     'rapor-acik-satis-siparis', 'rapor-sevk-geciken', 'rapor-faturalanacak-irsaliye', 'rapor-satis-analiz',
-    'rapor-satis-iade', 'rapor-teklif-donusum', 'rapor-satis-karlilik',
+    'rapor-satis-kalemleri', 'rapor-satis-iade', 'rapor-teklif-donusum', 'rapor-satis-karlilik',
   ],
   uretim: [
     'urun-agaci', 'bom-patlatma', 'bom-malzeme-degisikligi', 'uretim-planlari', 'mrp-parametre',
@@ -80,6 +80,7 @@ const MODULE_SCREENS = {
     'gl-butceler', 'mizan', 'finans-yevmiye', 'finans-bilanco', 'finans-gelir-tablosu', 'kokpit', 'bi-pano',
     'vergi-kodlari',
     'rapor-buyuk-defter', 'rapor-nakit-akis', 'rapor-kasa-banka', 'rapor-kdv', 'rapor-butce-gerceklesen',
+    'rapor-butce-bolumleri',
     'rapor-kur-degerleme', 'rapor-maliyet-merkezi', 'rapor-gr-ir', 'rapor-donem-kapanis',
     'rapor-kiymet-envanter', 'rapor-amortisman', 'rapor-kiymet-tarihce', 'rapor-yonetim-pano',
   ],
@@ -507,7 +508,7 @@ const ROUTE_POLICIES = [
   { prefix: '/audit-log', screens: ['audit-log'], read: 'admin', write: 'admin' },
   { prefix: '/meta', screens: ['tablo-bilgileri', 'sayfa-sorgulari'], read: 'auth' },
   { prefix: '/sql-console', screens: ['sql-sorgu'], read: 'screen' },
-  { prefix: '/raporlar', screens: ['rapor-buyuk-defter', 'rapor-nakit-akis', 'rapor-kasa-banka', 'rapor-cari-bakiye', 'rapor-acik-kalem', 'rapor-mutabakat-mektup', 'rapor-kredi-risk', 'rapor-kdv', 'rapor-butce-gerceklesen', 'rapor-kur-degerleme', 'rapor-maliyet-merkezi', 'rapor-gr-ir', 'rapor-donem-kapanis', 'rapor-kiymet-envanter', 'rapor-amortisman', 'rapor-kiymet-tarihce', 'rapor-acik-satis-siparis', 'rapor-sevk-geciken', 'rapor-faturalanacak-irsaliye', 'rapor-satis-analiz', 'rapor-satis-iade', 'rapor-teklif-donusum', 'rapor-satis-karlilik', 'rapor-acik-sa-siparis', 'rapor-geciken-sa-teslim', 'rapor-acik-sa-talep', 'rapor-faturasiz-mal-kabul', 'rapor-sa-teklif-karsilastirma', 'rapor-sa-analiz', 'tedarikci-degerlendirme', 'rapor-tarihli-envanter', 'rapor-stok-degerleme', 'rapor-stok-yaslandirma', 'rapor-skt', 'rapor-emniyet-stok', 'rapor-hareketsiz-stok', 'rapor-abc', 'rapor-sayim-fark', 'rapor-yoldaki-stok', 'rapor-raf-icerik', 'rapor-toplama-is', 'rapor-isemri-ilerleme', 'rapor-eksik-malzeme', 'rapor-uretim-maliyet-sapma', 'rapor-fire-verim', 'rapor-durus', 'rapor-nerede-kullanilir', 'rapor-wip', 'rapor-stok-ihtiyac', 'rapor-acik-fason', 'rapor-fason-maliyet', 'rapor-kalite-ret', 'rapor-capa-yas', 'rapor-kalibrasyon-vade', 'rapor-tedarikci-kalite', 'rapor-kadro', 'rapor-giris-cikis', 'rapor-devamsizlik', 'rapor-izin-kullanim', 'hr-rapor-icmal', 'rapor-kidem-yuku', 'rapor-crm-huni', 'rapor-crm-kazanilan', 'rapor-crm-faaliyet-gecikme', 'rapor-ebelge-ozet', 'rapor-ebelge-hata', 'rapor-gelen-ebelge', 'rapor-yonetim-pano', 'rapor-proje-maliyet', 'rapor-bakim-maliyet', 'rapor-geciken-periyodik'] },
+  { prefix: '/raporlar', screens: ['rapor-buyuk-defter', 'rapor-nakit-akis', 'rapor-kasa-banka', 'rapor-cari-bakiye', 'rapor-acik-kalem', 'rapor-mutabakat-mektup', 'rapor-kredi-risk', 'rapor-kdv', 'rapor-butce-gerceklesen', 'rapor-butce-bolumleri', 'rapor-kur-degerleme', 'rapor-maliyet-merkezi', 'rapor-gr-ir', 'rapor-donem-kapanis', 'rapor-kiymet-envanter', 'rapor-amortisman', 'rapor-kiymet-tarihce', 'rapor-acik-satis-siparis', 'rapor-sevk-geciken', 'rapor-faturalanacak-irsaliye', 'rapor-satis-analiz', 'rapor-satis-kalemleri', 'rapor-satis-iade', 'rapor-teklif-donusum', 'rapor-satis-karlilik', 'rapor-acik-sa-siparis', 'rapor-geciken-sa-teslim', 'rapor-acik-sa-talep', 'rapor-faturasiz-mal-kabul', 'rapor-sa-teklif-karsilastirma', 'rapor-sa-analiz', 'tedarikci-degerlendirme', 'rapor-tarihli-envanter', 'rapor-stok-degerleme', 'rapor-stok-yaslandirma', 'rapor-skt', 'rapor-emniyet-stok', 'rapor-hareketsiz-stok', 'rapor-abc', 'rapor-sayim-fark', 'rapor-yoldaki-stok', 'rapor-raf-icerik', 'rapor-toplama-is', 'rapor-isemri-ilerleme', 'rapor-eksik-malzeme', 'rapor-uretim-maliyet-sapma', 'rapor-fire-verim', 'rapor-durus', 'rapor-nerede-kullanilir', 'rapor-wip', 'rapor-stok-ihtiyac', 'rapor-acik-fason', 'rapor-fason-maliyet', 'rapor-kalite-ret', 'rapor-capa-yas', 'rapor-kalibrasyon-vade', 'rapor-tedarikci-kalite', 'rapor-kadro', 'rapor-giris-cikis', 'rapor-devamsizlik', 'rapor-izin-kullanim', 'hr-rapor-icmal', 'rapor-kidem-yuku', 'rapor-crm-huni', 'rapor-crm-kazanilan', 'rapor-crm-faaliyet-gecikme', 'rapor-ebelge-ozet', 'rapor-ebelge-hata', 'rapor-gelen-ebelge', 'rapor-yonetim-pano', 'rapor-proje-maliyet', 'rapor-bakim-maliyet', 'rapor-geciken-periyodik'] },
   { prefix: '/raporlar/buyuk-defter', screens: ['rapor-buyuk-defter'] },
   { prefix: '/raporlar/nakit-akis', screens: ['rapor-nakit-akis'] },
   { prefix: '/raporlar/kasa-banka', screens: ['rapor-kasa-banka'] },
@@ -517,6 +518,7 @@ const ROUTE_POLICIES = [
   { prefix: '/raporlar/kredi-risk', screens: ['rapor-kredi-risk'] },
   { prefix: '/raporlar/kdv', screens: ['rapor-kdv'] },
   { prefix: '/raporlar/butce-gerceklesen', screens: ['rapor-butce-gerceklesen'] },
+  { prefix: '/raporlar/butce-bolumleri', screens: ['rapor-butce-bolumleri'] },
   { prefix: '/raporlar/kur-degerleme', screens: ['rapor-kur-degerleme'] },
   { prefix: '/raporlar/maliyet-merkezi', screens: ['rapor-maliyet-merkezi'] },
   { prefix: '/raporlar/gr-ir', screens: ['rapor-gr-ir'] },
@@ -528,6 +530,7 @@ const ROUTE_POLICIES = [
   { prefix: '/raporlar/sevk-geciken', screens: ['rapor-sevk-geciken'] },
   { prefix: '/raporlar/faturalanacak-irsaliye', screens: ['rapor-faturalanacak-irsaliye'] },
   { prefix: '/raporlar/satis-analiz', screens: ['rapor-satis-analiz'] },
+  { prefix: '/raporlar/satis-kalemleri', screens: ['rapor-satis-kalemleri'] },
   { prefix: '/raporlar/satis-iade', screens: ['rapor-satis-iade'] },
   { prefix: '/raporlar/teklif-donusum', screens: ['rapor-teklif-donusum'] },
   { prefix: '/raporlar/satis-karlilik', screens: ['rapor-satis-karlilik'] },
@@ -579,6 +582,11 @@ const ROUTE_POLICIES = [
   { prefix: '/raporlar/proje-maliyet', screens: ['rapor-proje-maliyet'] },
   { prefix: '/raporlar/bakim-maliyet', screens: ['rapor-bakim-maliyet'] },
   { prefix: '/raporlar/geciken-periyodik', screens: ['rapor-geciken-periyodik'] },
+  { prefix: '/raporlar/depo-bakiye', screens: ['depo-bakiye'] },
+  { prefix: '/raporlar/stok-maliyet-izleme', screens: ['stok-maliyet-izleme'] },
+  { prefix: '/raporlar/stok-maliyetlendirme', screens: ['stok-maliyetlendirme'] },
+  { prefix: '/raporlar/finans-yaslandirma', screens: ['finans-yaslandirma'] },
+  { prefix: '/raporlar/mizan', screens: ['mizan'] },
 ];
 /* eslint-enable object-curly-newline */
 
